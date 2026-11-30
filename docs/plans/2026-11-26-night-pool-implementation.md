@@ -337,6 +337,13 @@ NO UNRESOLVED DECISIONS
 | 2026-11-27 | 발견에서 연 상세 시트의 저장도 `card_saved{source:'detail',method:'detail'}` 발사(+ 첫 저장·제안 연결). 1.0.x 에선 상세 저장이 `share_saved` 만이었음 | 협의체 정의의 method 'detail'. 저장 화면·공유 진입 상세는 onSaved 미지정이라 그대로 |
 | 2026-11-27 | **1.1.0 지표는 조작 변경(gesture_scheme shortform_v1)과 온보딩 A안을 포함하므로 1.0.4와 직접 비교 시 주석 필요** | `card_swiped down` 뜻 반전, card_saved 에 상세 저장 포함, 첫 실행 화면 없음이 한 빌드에 겹쳐 원인을 나눠 볼 수 없음(실트래픽 일 1~3 명이라 A/B 불가). 버전 비교 보조 지표는 "첫 세션 1회 이상 저장한 사용자 비율" |
 | 2026-11-27 | E2E: 헬퍼 `visibleCardId`(page source y 좌표로 보이는 카드)·`swipeFeed`·`swipeTab`·`hideViaLongPress`·`selectedTab`(탭 traits Selected)·`dismissSavePromptIfAny`. not-interested(길게 누르기·케밥·위로 밀기 비숨김)·refresh-race(위 넘김 + 실제 넘어감 확인)·regression(위/아래 복귀·더블탭 비토글·좌우 탭 순서)·swipe-loading(세로 + 본 카드 ≥4 로 거짓 통과 차단) 수정. `swipe-card.test` 삭제(regression 과 중복·가로 전제), `hybrid-onboarding` → `onboarding-a-2026-11-27` 대체(강제 온보딩 걷기는 도달 불가) | 영향 분석 §5. 마지막 id = 맨 위 카드 가정은 세로 피드(덱 순서 렌더)에서 깨짐. iOS 는 testID 가 name 이라 메뉴 항목은 testID 로 찾음 |
+| 2026-11-30 | (1.1.0 QA·출시 조건) 발견 더블탭·저장 버튼은 `saveCard`(lib/store) — 저장만(취소 없음), 이미 저장이거나 같은 카드 저장 중이면 아무것도 안 하고 false. `card_saved` 는 그 안에서 새로 저장됐을 때만 1회 | **막는 버그.** `saveCurrent` 가 `toggleSaved` 를 불러서, 빠른 연속 더블탭(두 번째 호출이 첫 쓰기 뒤 `isSaved` 를 읽음)이면 두 번째가 저장을 **조용히 취소**하고 화면은 저장 표시 그대로였음(저장 목록에서 사라짐). 화면 `savedIds` 가드는 state 갱신 전이라 못 막음. 테스트 `save-card.test.ts`(이미 저장 더블탭 0건·동시 호출 1건·쓰기 실패 0건). 상세 저장(method detail)은 토글 그대로 — 저장 해제 진입로 |
+| 2026-11-30 | 첫 카드 타임아웃 뒤 비스트리밍 폴백에 12초 마감(`lib/deadline` `withDeadline`), 넘기면 오류 화면("다시 시도") + `recommendation_failed{fallback_timeout}`. 타임아웃으로 끊은 스트림의 abort 오류는 throw 하지 않고 폴백으로. 뒤에서 더 받던 중(silent)이면 화면을 덮지 않고 조용히 끝 | **막는 버그.** 서버가 응답 중 멈추면(헤더만 오고 본문 없음) 폴백도 제한 없이 매달려 스켈레톤이 끝없이 돌았음(시뮬 25초+). 최악 8 + 12 = 20초에 다시 시도 안내. 12초는 장애 겹침(+6초) 폴백 실측 10.0초가 통과하는 값 — 그보다 느리면 카드 대신 다시 시도. 테스트 `deadline.test.ts` |
+| 2026-11-30 | 네이티브 오류 수집 = PostHog `$exception`, SDK `errorTracking.autocapture` 대신 `lib/error-capture` 가 ErrorUtils 전역 핸들러·Hermes Promise 거부 추적기를 직접 걸고 `captureException` 호출(`error_source` uncaught/unhandled_rejection, fatal 은 flush). `before_send` 로 메시지 URL 쿼리·이메일·6자리+ 숫자·토큰 제거, 300자, 프레임 소스 줄·vars 제거 | 프로젝트 원격 설정이 `errorTracking.autocaptureExceptions=false` 라(웹과 공용 스위치) SDK 자동 수집은 원격 설정 로드 뒤 스스로 꺼짐. 수동 `captureException` 은 그 스위치와 무관 → 프로젝트 설정을 안 건드림. 새 계정·네이티브 모듈 없음(JS 만, posthog-react-native 4.45.7 / SDK 54 / RN 0.81 Hermes). 시뮬에서 두 종류 도착·지워짐 확인. 한계: 네이티브(Swift) 크래시 미수집, fatal 은 앱이 바로 죽으면 다음 실행에 전송될 수 있음. dev 는 RN 거부 경고 대신 console.warn |
+| 2026-11-30 | `$app_build` 를 Android 에선 `android.versionCode` 로 | 전엔 `ios.buildNumber` 만 봐서 Android 이벤트에 iOS 빌드 번호가 붙었음. SDK 가 네이티브 값을 주면 그 값 우선(시뮬 dev 빌드는 Info.plist 48) |
+| 2026-11-30 | 추천 로드 오류 화면 문구를 `loadErrorMessage`(429 / 네트워크 / 그 밖)로 | 서버 원문 `추천 요청 실패 (429) {"error":"…했습니다"}`·`fetch failed: …되었습니다` 가 그대로 보였음(DESIGN.md 격식체·원문 금지). 30분 안·위험 없음이라 바로 고침 |
+| 2026-11-30 | 우리가 끊은 스트림 요청(첫 카드 8s 타임아웃·새 로드)은 `recommendation_failed{network_error}` 로 세지 않음 | 타임아웃마다 network_error 가 1건씩 덧붙어 실패율이 부풀었음. 타임아웃은 기존 `stream_timeout` 으로 기록 |
+| 2026-11-30 | Android 는 `useThemeColors()` 도 다크 고정 + 상태 표시줄 light | 정적 `colors` 는 Android 에서 다크 고정인데 훅은 시스템 라이트를 따라가 토스트·저장 버튼이 옅은 라이트 면 + 밝은 글자로 섞였음("첫 번째 작품이에요" 거의 안 읽힘). Android 는 출시 보류라 막는 버그 아님, 위험 없어 고침. Android 라이트 테마는 별도 작업 |
 
 ### 4단계 결과 (2026-11-27, iPhone 17 Pro 시뮬 · iOS 26.5)
 
@@ -403,7 +410,7 @@ NO UNRESOLVED DECISIONS
   9. 설정 > 손쉬운 사용 > 투명도 줄이기 켜고 앱 → 불투명 대체
   10. iOS 26 미만 기기가 있으면 대체 표현 확인 (최소 지원 iOS 15.1 — 없으면 시뮬 강제 분기 결과로 갈음)
   11. 탭바: 검색 탭 = 시트 열기, 탭 전환, 프로필·저장·큐 스크롤 끝이 탭바에 가리지 않음, 홈 인디케이터와 간격
-  12. 토스트(첫 카드에서 우 스와이프 "첫 번째 작품이에요")가 위에서 내려오고 유리로 보임
+  12. 토스트(첫 카드에서 아래 스와이프 "첫 번째 작품이에요")가 위에서 내려오고 유리로 보임
   13. PostHog: TestFlight 기기 이벤트에 `$app_version` 1.1.0 · `$app_build` 49, `card_viewed`·`saved_viewed`·`not_interested`·`first_open`(새로 설치한 경우) 도착, 세션 리플레이에서 포스터·입력이 가려져 보이는지. TestFlight 이벤트는 `is_internal_build` 가 안 붙으므로(결정 기록) 제임스 기기 distinct_id 로 거를 것
 - 주의: 서버 PR #55(hiddenKeys)는 아직 main 미배포 — 앱 필터만으로 숨김이 동작하지만, 숨긴 작품이 서버 응답에 섞여 한 배치의 카드 수가 줄 수 있다. 심사 제출용 빌드는 PR #55 배포 뒤.
 
@@ -435,3 +442,14 @@ NO UNRESOLVED DECISIONS
 6. 앱 삭제 후 새로 설치 → 온보딩 화면 없이 바로 카드, 힌트 순서(1·3·5·7번째 카드), 첫 저장 직후 OTT 시트 1회, 저장 3개 뒤 취향 제안 → 설문 → 발견 복귀
 7. 1.0.4 에서 쓰던 기기 업데이트 → 저장·페르소나·온보딩 상태 그대로, OTT·취향 제안은 안 뜸(조작 힌트만)
 8. PostHog: 이벤트에 `gesture_scheme=shortform_v1`, 새 설치 기기만 `onboarding_variant=A`(first_open 포함). `card_swiped` direction up/down, `card_saved` method, `tab_swiped`, `not_interested` source long_press, `tutorial_*` step·cards_seen, `first_card_viewed`·`first_save`·`ott_prompt_*`·`taste_prompt_*` 도착
+
+### 1.1.0 출시 전 QA 결과 (2026-11-30, iPhone 17 Pro 시뮬 iOS 26.5 · Android 에뮬레이터 neq_test, 둘 다 Debug)
+
+QA 표 전문: `~/.orca/bots/bot/reports/neq-qa-20261130.md`. 위 결정 기록 2026-11-30 행들.
+
+**출시 조건 계측 4가지:** ① `$app_version`·`$app_build` 모든 이벤트 ✅ (Android 빌드 번호 수정) ② `is_internal_build` dev 빌드 ✅ (TestFlight 구분 불가는 그대로 — distinct_id 로 거름) ③ `card_saved` 저장 성공 뒤 1회·method double_tap/button/detail ✅, 이미 저장된 카드 더블탭 0건(단위 테스트 + 시뮬 이벤트) ④ 오류 수집 ✅ 새로 넣음 (`$exception`).
+
+**검증:** tsc 네이티브·웹·core 0 · vitest 네이티브 100/100(새 16: save-card 5·error-capture 5·load-error 3·deadline 3)·웹 705/705·core 116/116 · Appium 새 `qa-first-session-2026-11-30` 6/6(새 설치) · regression 13/13 · onboarding-a 2/2 · not-interested 3/3 (최종 번들), 그 전 번들에서 refresh-race 4/4 · regression-swipe-loading 2/2 · light-mode 2/2 · extended 2/2. 장애 흉내(로컬 프록시): 429·503·끊김 → 다시 시도, 빈 응답 → 인기작 카드, +3초 7.4초, +6초 18.3초, 멈춤 → 20초에 다시 시도.
+
+**새 설치 QA 주의:** iOS 시뮬에서 앱만 지우면 Supabase 세션(SecureStore=키체인)이 남아 동기화가 서버 저장분을 되살린다. 진짜 신규는 `xcrun simctl keychain <udid> reset` 까지.
+
