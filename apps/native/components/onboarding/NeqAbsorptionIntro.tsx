@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { View, StyleSheet, Image, useColorScheme } from 'react-native';
+import { View, StyleSheet, Image, useColorScheme, Platform } from 'react-native';
 import LottieView from 'lottie-react-native';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { colors } from '../../lib/tokens';
@@ -94,7 +94,7 @@ export default function NeqAbsorptionIntro({ onComplete, width, height, startDel
     >
       <LottieView
         ref={lottieRef}
-        source={ABSORPTION[scheme === 'light' ? 'light' : 'dark']}
+        source={ABSORPTION[scheme === 'light' && Platform.OS === 'ios' ? 'light' : 'dark']}
         // startDelayMs > 0 면 autoPlay 끄고 useEffect 의 setTimeout 으로 수동 play.
         // 0 일 때는 기존 동작 (mount 직후 즉시 호흡) 유지.
         autoPlay={startDelayMs === 0}

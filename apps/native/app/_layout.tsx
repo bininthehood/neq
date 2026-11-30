@@ -3,7 +3,7 @@ import { Tabs, useSegments } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { View, Pressable } from 'react-native';
+import { View, Pressable, Platform } from 'react-native';
 import { Text } from '../components/Text';
 import * as SplashScreen from 'expo-splash-screen';
 import Constants from 'expo-constants';
@@ -141,7 +141,8 @@ export default function RootLayout() {
           {/* initialMetrics — useSafeAreaInsets 측정 race 차단. splash 직후
               SafeAreaView 마진이 늦게 적용되어 콘텐츠가 줄어드는 reflow 방지. */}
           <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-            <StatusBar style="auto" />
+            {/* Android 는 다크 고정(lib/tokens useThemeColors) — 상태 표시줄 아이콘도 밝게 */}
+            <StatusBar style={Platform.OS === 'android' ? 'light' : 'auto'} />
             {/* ToastProvider — SafeAreaProvider 내부 마운트 (toast viewport 가
                 useSafeAreaInsets 사용). 탭 화면 전역에서 useToast() 접근 가능. */}
             <ToastProvider>

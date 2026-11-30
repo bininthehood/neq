@@ -62,11 +62,14 @@ import {
   clearRecHistory,
   getSaved,
   toggleSaved,
+  saveCard,
   getHiddenKeys,
   addHiddenKey,
   removeHiddenKey,
 } from '../lib/store';
 import { filterHidden, hiddenKeyOf } from '../lib/hidden-keys';
+import { loadErrorMessage } from '../lib/load-error';
+import { withDeadline, DeadlineError } from '../lib/deadline';
 import {
   classifySwipe,
   lockAxis,
@@ -112,6 +115,8 @@ import { easings, fontsV2 } from '@neq/design';
 // release/Hermes 빌드에서 reader.read() 가 에러 없이 stall 하면 스트림 await 가
 // 영영 안 끝나 SkeletonCard 영원 → 첫 카드 미도착 시 스트림 중단 + 비스트리밍 폴백.
 const FIRST_CARD_TIMEOUT_MS = 8000;
+// 첫 카드 타임아웃 뒤 비스트리밍 폴백의 제한 (2026-11-30 QA). 8s + 12s = 최악 20s 에 오류 화면.
+const FALLBACK_TIMEOUT_MS = 12000;
 // 1.1.0 숏폼식 세로 피드 — 판정은 lib/swipe-classify.ts. 넘김 = 위치 SharedValue(pageSV) 보간.
 const PAGE_MS = 280;
 const PAGE_EASING = Easing.bezier(...easings.enter);
@@ -298,7 +303,7 @@ export default function DiscoverScreen() {
   const [returnToSearchAfterDetail, setReturnToSearchAfterDetail] = useState(false);
 
   // 배치 G — 첫 카드 힌트. web `useSwipeGesture.ts:131-133` 정합:
-  //   첫 카드(topIdx===0)에서 우로 일정 거리 드래그하면 "첫 번째 작품이에요" 안내.
+  //   첫 카드(topIdx===0)에서 아래로 30px 넘게 끌면 "첫 번째 작품이에요" 안내 (1.1.0 숏폼식 — 아래 = 이전).
   // web 은 별도 firstCardHint state + top 배너지만, native 는 toast 인프라로 통합.
   // 세션당 1회만 — ref 로 중복 발사 차단 (드래그 도중 onUpdate 가 다발 호출).
   const firstCardHintShownRef = useRef(false);
@@ -507,7 +512,9 @@ export default function DiscoverScreen() {
 
         if (!firstSeen) {
           // streaming 동안 카드 0건 — error 또는 빈 응답. error 우선, 아니면 non-streaming 폴백.
-          if (streamError) throw streamError;
+          // 타임아웃으로 우리가 끊은 스트림의 abort 오류는 폴백으로 넘긴다 (2026-11-30 QA — 그대로 throw 하면
+          // AbortError 라 아래 catch 가 조용히 return → 스켈레톤이 남을 수 있었음).
+          if (streamError && !streamTimedOut) throw streamError;
           // 관측 — 타임아웃 폴백 발동 빈도. release/Hermes reader stall 추적용.
           // 새 union 추가 대신 기존 recommendation_failed + reason 컨벤션 재사용(web parity).
           if (streamTimedOut) {
@@ -518,17 +525,20 @@ export default function DiscoverScreen() {
               origin: opts?.origin ?? 'default',
             });
           }
-          // 폴백 fetch 는 원 controller.signal 로 실행 — streamController(abort됨) 와 분리돼 정상 진행.
-          const data = await fetchRecommendations({
-            filter,
-            favorites,
-            savedCount: saved.length,
-            excludeIds,
-            hiddenKeys: hidden,
-            savedTmdbIds,
-            feedback,
-            ...v2.body,
-          }, controller.signal);
+          // 폴백 fetch 는 원 controller.signal 에 묶어 실행 — streamController(abort됨) 와 분리돼 정상 진행.
+          // 2026-11-30 QA — 제한 FALLBACK_TIMEOUT_MS. 서버가 매달리면 DeadlineError → 오류 화면(다시 시도).
+          const data = await withDeadline(FALLBACK_TIMEOUT_MS, controller.signal, (signal) =>
+            fetchRecommendations({
+              filter,
+              favorites,
+              savedCount: saved.length,
+              excludeIds,
+              hiddenKeys: hidden,
+              savedTmdbIds,
+              feedback,
+              ...v2.body,
+            }, signal),
+          );
           if (controller.signal.aborted) return;
           if (opts?.silent) {
             // 2026-06-18 (P2 swipe loading fix 옵션 D — silent 폴백 분기).
@@ -580,7 +590,11 @@ export default function DiscoverScreen() {
       } catch (e) {
         // abort 시 silent — 직전 호출이 새 호출로 교체되었을 뿐, 에러 UI 노출 X.
         if (controller.signal.aborted) return;
-        if (e instanceof Error && (e.name === 'AbortError' || /aborted/i.test(e.message))) {
+        if (e instanceof DeadlineError) {
+          track('recommendation_failed', { reason: 'fallback_timeout', timeout_ms: FALLBACK_TIMEOUT_MS, silent: !!opts?.silent });
+          // 뒤에서 더 받던 중(silent)이면 보던 카드를 오류 화면으로 덮지 않는다 — 다음 넘김이 다시 받는다.
+          if (opts?.silent) return;
+        } else if (e instanceof Error && (e.name === 'AbortError' || /aborted/i.test(e.message))) {
           return;
         }
         setErrorMsg(e instanceof Error ? e.message : '알 수 없는 오류');
@@ -989,16 +1003,15 @@ export default function DiscoverScreen() {
     if (!rec || savedIds.has(rec.tmdbId)) return;
     let nowSaved: boolean;
     try {
-      nowSaved = await toggleSaved(rec);
+      // 저장만(취소 없음) + 새로 저장됐을 때만 card_saved — lib/store saveCard.
+      nowSaved = await saveCard(rec, method);
     } catch {
-      // save_failed 는 toggleSaved 가 발사. 카드 제자리 + 알림.
+      // save_failed 는 saveCard 가 발사. 카드 제자리 + 알림.
       toast.show('error', { ctx: { message: '저장하지 못했어요' } });
       return;
     }
     if (!nowSaved) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    // 이름·기존 속성 유지(주지표 연속성) + method 추가. source 값은 1.0.x swipe_down 대신 double_tap.
-    track('card_saved', { tmdb_id: rec.tmdbId, title: rec.title, source: method, method });
     setSavedIds((prev) => new Set(prev).add(rec.tmdbId));
     setSaveFlash(true);
     setTimeout(() => setSaveFlash(false), 600);
@@ -1768,7 +1781,7 @@ export default function DiscoverScreen() {
               <View style={styles.emptyTextGroup}>
                 <Text style={styles.emptyTitle}>잠시 멈췄어요</Text>
                 <Text style={styles.emptyHint}>
-                  {errorMsg || '잠시 후 다시 시도해주세요'}
+                  {loadErrorMessage(errorMsg)}
                 </Text>
               </View>
               <View style={styles.emptyActions}>

@@ -46,7 +46,11 @@ export const colors = {
 
 /** 현재 시스템 밝기의 hex 팔레트. Animated.* · useAnimatedStyle · worklet · LinearGradient 전용. */
 export function useThemeColors(): Palette {
-  return useColorScheme() === 'light' ? palette.light : palette.dark;
+  const scheme = useColorScheme();
+  // Android 는 정적 colors 가 다크 고정(DynamicColorIOS 없음) → 훅도 다크로 맞춘다. 2026-11-30 QA: 라이트 시스템에서
+  // 토스트·저장 버튼이 옅은 라이트 면 + 다크용 밝은 글자로 섞여 대비가 무너졌음. Android 라이트 테마는 별도 작업.
+  if (Platform.OS !== 'ios') return palette.dark;
+  return scheme === 'light' ? palette.light : palette.dark;
 }
 
 export {
