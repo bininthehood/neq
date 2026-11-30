@@ -18,6 +18,7 @@ import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { env } from '../lib/env';
 import { GESTURE_SCHEME, getOnboardingVariant } from '../lib/onboarding';
 import { attachPostHogInstance, detachPostHogInstance } from '../lib/analytics';
+import { installErrorCapture, scrubExceptionEvent } from '../lib/error-capture';
 
 interface Props {
   children: React.ReactNode;
@@ -27,7 +28,7 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
   const client = useMemo<PostHog | null>(() => {
     if (!env.POSTHOG_KEY) return null;
     try {
-      return new PostHog(env.POSTHOG_KEY, {
+      const ph = new PostHog(env.POSTHOG_KEY, {
         host: env.POSTHOG_HOST,
         // 익명 사용자는 person profile 생성 안 함 (web과 동일 정책 — 비용 절감)
         // 2026-11-27 (1.1.0) — 세션 리플레이. posthog-react-native-session-replay 네이티브 모듈 필요(새 빌드).
@@ -45,12 +46,24 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
         },
         // 2026-11-27 — 모든 이벤트에 앱 버전·빌드. SDK 는 expo-application(미설치, 네이티브 모듈)이
         // 있을 때만 채우므로 빌드에 내장된 app.json 값으로 보강 → 1.1.0 vs 1.0.4 비교용.
+        // Android 는 versionCode (2026-11-30 QA — 전에는 ios.buildNumber 만 봐서 Android 이벤트에 iOS 빌드 번호가 붙었음).
         customAppProperties: (props) => ({
           ...props,
           $app_version: props.$app_version ?? Constants.expoConfig?.version ?? null,
-          $app_build: props.$app_build ?? Constants.expoConfig?.ios?.buildNumber ?? null,
+          $app_build:
+            props.$app_build ??
+            (Platform.OS === 'android'
+              ? Constants.expoConfig?.android?.versionCode?.toString()
+              : Constants.expoConfig?.ios?.buildNumber) ??
+            null,
         }),
+        // 2026-11-30 — $exception 메시지·프레임에서 개인정보 제거 (lib/error-capture).
+        before_send: (e) => scrubExceptionEvent(e),
       });
+      // 2026-11-30 — 네이티브 JS 오류 수집 (1.1.0 출시 조건). 처리 안 된 오류·Promise 거부 → $exception.
+      // 첫 렌더 오류도 잡도록 effect 가 아니라 생성 직후. 1회 가드는 installErrorCapture 안.
+      installErrorCapture(ph, globalThis as never, __DEV__);
+      return ph;
     } catch {
       return null;
     }
