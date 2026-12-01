@@ -44,15 +44,6 @@ export function IconCheckPop({ size = 16, color = '#000' }: IconProps) {
   );
 }
 
-export function IconRewind({ size = 20, color = '#000' }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
-      <Polygon points="11 19 2 12 11 5 11 19" />
-      <Polygon points="22 19 13 12 22 5 22 19" />
-    </Svg>
-  );
-}
-
 // 2026-12-01 — SF Symbols `square.and.arrow.up` 톤: 선 1.6 균일·둥근 끝 (DESIGN.md Iconography).
 export function IconShare({ size = 20, color = '#000' }: IconProps) {
   return (
@@ -90,20 +81,6 @@ export function IconPlus({ size = 16, color = '#000' }: IconProps) {
     <Svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round">
       <Line x1="10" y1="4" x2="10" y2="16" />
       <Line x1="4" y1="10" x2="16" y2="10" />
-    </Svg>
-  );
-}
-
-// IconDetail — ActionBar 상세보기 버튼. web `apps/web/src/components/Icons.tsx`
-// IconDetail 정본 포팅 (2026-05-19 native↔PWA 정합 — 항목 2).
-// 기존 IconInfo(원 안에 i)를 web 의 3라인 tapering 모양으로 교체.
-// 3개 line: (4,7→20,7) sw2.2 / (4,12→16,12) sw1.5 / (4,17→12,17) sw1 — 모두 strokeLinecap square.
-export function IconDetail({ size = 22, color = '#000' }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Line x1="4" y1="7" x2="20" y2="7" stroke={color} strokeWidth={2.2} strokeLinecap="square" />
-      <Line x1="4" y1="12" x2="16" y2="12" stroke={color} strokeWidth={1.5} strokeLinecap="square" />
-      <Line x1="4" y1="17" x2="12" y2="17" stroke={color} strokeWidth={1} strokeLinecap="square" />
     </Svg>
   );
 }

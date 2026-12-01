@@ -19,6 +19,7 @@ import {
   waitForLabel,
   pageSourceContains,
   ensureOnboardedOrSkip,
+  tapCardMenuItem,
 } from './_helpers';
 
 type Appearance = 'light' | 'dark';
@@ -75,8 +76,8 @@ describe('라이트 모드 진입 (Night Pool 3단계)', () => {
       await assertNoRedBox(`${mode} 발견`);
       await capture(`light-mode-${mode}-discover`);
 
-      // 상세 — ActionBar "상세보기"
-      if (await tapByLabel('상세보기', { timeout: 4000 })) {
+      // 상세 — 카드 ⋮ 메뉴 "상세보기" (2026-12-01 액션바에서 이동)
+      if (await tapCardMenuItem('상세보기', { timeout: 4000 })) {
         await browser.pause(1500);
         await assertNoRedBox(`${mode} 상세`);
         await capture(`light-mode-${mode}-detail`);

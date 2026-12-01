@@ -1221,6 +1221,30 @@ export default function DiscoverScreen() {
     setCardMenuOpen(true);
   }
 
+  // 2026-12-01 — 액션바에서 ⋮ 메뉴로 옮긴 두 동작. 이벤트·속성 그대로(source 'action_bar' 유지 — 주지표 속성 불변).
+  function openDetailFromMenu() {
+    if (!currentRec) return;
+    setCardMenuOpen(false);
+    // W5 Task C 7.1 — web 정본 source='action_bar' (apps/web discover/page.tsx 정합).
+    track('detail_opened', {
+      tmdb_id: currentRec.tmdbId,
+      title: currentRec.title,
+      providers_count: currentRec.providers.length,
+      source: 'action_bar',
+    });
+    setDetailOpen(true);
+  }
+  function refreshFromMenu() {
+    setCardMenuOpen(false);
+    // 4차 — 큐 중 새로고침 = 해제가 아니라 같은 seed/테마로 큐 재생성
+    // (recHistory/saved 제외 적용 → 이미 본 카드 걷어낸 새 목록).
+    if (inMix && mixSeed) {
+      handleMixStart(mixSeed, mixSourceRef.current, mixTheme ?? undefined, { refresh: true });
+      return;
+    }
+    void handleRefresh();
+  }
+
   function handleMixStart(
     seed: Recommendation,
     source: MixStartSource,
@@ -1937,6 +1961,30 @@ export default function DiscoverScreen() {
               style={[styles.cardMenu, !(filterBarOpen || inMix) && styles.cardMenuRaised, cardMenuAt && { top: cardMenuAt.top, left: cardMenuAt.left, right: undefined, width: 220 }]}
               testID="card-menu"
             >
+              {/* 2026-12-01 — 액션바에서 옮긴 상세보기·새 추천은 ⋮ 로 열 때만 (길게 누르기 메뉴와 겹치지 않게) */}
+              {menuViaRef.current === 'kebab_menu' && (
+                <>
+                  <Pressable
+                    style={({ pressed }) => [styles.cardMenuItem, pressed && styles.cardMenuItemPressed]}
+                    onPress={openDetailFromMenu}
+                    accessibilityRole="button"
+                    accessibilityLabel="상세보기"
+                    testID="card-menu-detail"
+                  >
+                    <Text style={styles.cardMenuItemText}>상세보기</Text>
+                  </Pressable>
+                  <Pressable
+                    style={({ pressed }) => [styles.cardMenuItem, pressed && styles.cardMenuItemPressed]}
+                    onPress={refreshFromMenu}
+                    accessibilityRole="button"
+                    accessibilityLabel="새 추천"
+                    testID="card-menu-refresh"
+                  >
+                    <Text style={styles.cardMenuItemText}>새 추천</Text>
+                  </Pressable>
+                  <View style={styles.cardMenuDivider} />
+                </>
+              )}
               {/* 중첩 큐 금지 — 큐 중엔 "큐 시작" 없이 "관심 없음" 만 */}
               {!inMix && (
                 <Pressable
@@ -2047,28 +2095,6 @@ export default function DiscoverScreen() {
               saveFlash={saveFlash}
               onRewind={() => (inMix ? setMixTopIdx(0) : setTopIdx(0))}
               onShare={handleShare}
-              onOpenDetail={() => {
-                // W5 Task C 7.1 — ActionBar Detail 버튼은 web 정본 source='action_bar'.
-                // (web `apps/web/src/app/discover/page.tsx:683` 정합.)
-                track('detail_opened', {
-                  tmdb_id: currentRec.tmdbId,
-                  title: currentRec.title,
-                  providers_count: currentRec.providers.length,
-                  source: 'action_bar',
-                });
-                setDetailOpen(true);
-              }}
-              onRefresh={() => {
-                // 4차 — 큐 중 새로고침 = 해제가 아니라 같은 seed/테마로 큐 재생성
-                // (recHistory/saved 제외 적용 → 이미 본 카드 걷어낸 새 목록).
-                if (inMix && mixSeed) {
-                  handleMixStart(mixSeed, mixSourceRef.current, mixTheme ?? undefined, {
-                    refresh: true,
-                  });
-                  return;
-                }
-                void handleRefresh();
-              }}
               onToggleSave={toggleLike}
             />
           )}
@@ -2285,6 +2311,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm + 4,
     paddingVertical: spacing.sm,
     borderRadius: radius.toast,
+  },
+  cardMenuDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: spacing.xs,
+    marginHorizontal: spacing.sm + 4,
+    backgroundColor: colors.borderSubtle,
   },
   cardMenuItemPressed: {
     backgroundColor: colors.overlayLight,

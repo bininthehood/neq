@@ -50,6 +50,7 @@ import {
   tapByPredicate,
   visibleCardId,
   waitVisibleCardId,
+  tapCardMenuItem,
 } from './_helpers';
 
 // 2026-06-06 B-3 — testID 정확 매칭 전환 (commit B-3).
@@ -93,10 +94,9 @@ async function swipeUpOnCard(strength = 0.3): Promise<void> {
   await browser.releaseActions();
 }
 
-// "새 추천" — ActionBar.tsx:99 accessibilityLabel.
+// "새 추천" — 2026-12-01 액션바 → 카드 ⋮ 메뉴 (index.tsx card-menu-refresh).
 async function tapRefreshButton(): Promise<boolean> {
-  // 우선 a11y label, 실패 시 predicate (label OR name) fallback (메모리 트랩 #2).
-  if (await tapByLabel('새 추천', { timeout: 3000 })) return true;
+  if (await tapCardMenuItem('새 추천', { timeout: 3000 })) return true;
   return tapByPredicate(`label == "새 추천" OR name == "새 추천"`, {
     timeout: 3000,
   });
