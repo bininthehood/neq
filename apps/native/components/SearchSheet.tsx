@@ -74,6 +74,7 @@ import { IconClose } from './Icons';
 import ApertureBreathLoader from './feedback/ApertureBreathLoader';
 import { easings, fontsV2 } from '@neq/design';
 import { Illust } from './Illust';
+import { JellyPressable } from './JellyPressable';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const SHEET_MAX_HEIGHT = SCREEN_HEIGHT * 0.9;
@@ -465,7 +466,7 @@ export default function SearchSheet({
                   accessibilityLabel="검색"
                 />
                 {query.length > 0 && (
-                  <Pressable
+                  <JellyPressable
                     onPress={() => {
                       // clear 후 input 에 즉시 focus — 사용자가 새 검색어 입력
                       // 흐름이 끊기지 않도록. clear → 키보드 닫힘 회귀 방지.
@@ -477,10 +478,10 @@ export default function SearchSheet({
                     accessibilityRole="button"
                   >
                     <IconClose size={14} color={colors.textMuted} />
-                  </Pressable>
+                  </JellyPressable>
                 )}
               </View>
-              <Pressable
+              <JellyPressable
                 onPress={onClose}
                 hitSlop={8}
                 accessibilityLabel="검색 닫기"
@@ -491,7 +492,7 @@ export default function SearchSheet({
                 ]}
               >
                 <Text style={styles.cancelText}>취소</Text>
-              </Pressable>
+              </JellyPressable>
             </View>
               </View>
 
@@ -533,7 +534,7 @@ export default function SearchSheet({
                     accessibilityLabel="검색 오류"
                   />
                   <Text style={styles.statusBody}>검색 중 문제가 생겼어요</Text>
-                  <Pressable
+                  <JellyPressable
                     onPress={handleRetry}
                     accessibilityRole="button"
                     accessibilityLabel="다시 시도"
@@ -543,7 +544,7 @@ export default function SearchSheet({
                     ]}
                   >
                     <Text style={styles.retryText}>다시 시도</Text>
-                  </Pressable>
+                  </JellyPressable>
                 </View>
               )}
 
@@ -761,14 +762,14 @@ function RecentChip({
 
 function TrendingChip({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable
+    <JellyPressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${label} 검색`}
       style={({ pressed }) => [styles.trendingChip, pressed && styles.chipPressed]}
     >
       <Text style={styles.trendingChipText}>{label}</Text>
-    </Pressable>
+    </JellyPressable>
   );
 }
 
@@ -1035,7 +1036,7 @@ function PersonWorksPanel({
       <View style={styles.personWorksWrap}>
         <View style={styles.personWorksError}>
           <Text style={styles.personWorksErrorText}>필모그래피를 불러올 수 없어요</Text>
-          <Pressable
+          <JellyPressable
             onPress={onRetry}
             accessibilityRole="button"
             accessibilityLabel="다시 시도"
@@ -1045,7 +1046,7 @@ function PersonWorksPanel({
             ]}
           >
             <Text style={styles.retryText}>다시 시도</Text>
-          </Pressable>
+          </JellyPressable>
         </View>
       </View>
     );
