@@ -945,9 +945,6 @@ export default function DiscoverScreen() {
    *   - medium : 저장 취소 — web vibrate('medium')=14ms
    *   저장 확정은 success 1회 (DESIGN.md 햅틱).
    */
-  function hapticSoft() {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => {});
-  }
   function hapticLight() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
   }
@@ -1158,9 +1155,8 @@ export default function DiscoverScreen() {
   });
 
   // 한 번 탭 = 상세. 더블탭 실패를 기다리므로 최대 DOUBLE_TAP_MAX_DELAY 늦게 열린다 (영향 분석 §1 대가).
-  // 2026-12-01 — 눌림 피드백: 손가락이 닿는 순간 카드가 2.5% 줄고, 떼는 순간 soft 햅틱 + 복귀.
-  // 햅틱을 닿는 순간이 아니라 떼는 순간에 두는 이유: 모든 스와이프도 탭으로 시작해서, 닿을 때 울리면
-  // 넘길 때마다 soft → rigid 연속 발화(DESIGN.md 금지). 움직여서 탭이 실패하면 touchesUp 이 안 와 안 울린다.
+  // 2026-12-01 — 눌림 피드백: 손가락이 닿는 순간 카드가 2.5% 줄고, 떼는 순간 복귀. 햅틱은 없음
+  // (뗄 때 soft 를 두면 더블탭이 soft + success 2회 = DESIGN.md 연속 발화 금지 — 코디네이터 결정으로 뺌).
   // 250ms 더블탭 대기·detail_opened 발사 시점(onStart → handleCardTap)은 그대로.
   const tap = Gesture.Tap()
     .maxDuration(TAP_MAX_MS)
@@ -1172,7 +1168,6 @@ export default function DiscoverScreen() {
     .onTouchesUp(() => {
       'worklet';
       pressSV.value = reducedMotion ? 0 : withTiming(0, { duration: 150 });
-      runOnJS(hapticSoft)();
     })
     .onFinalize(() => {
       'worklet';
