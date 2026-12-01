@@ -36,6 +36,8 @@ interface Props {
   immersive?: boolean;
   /** hold(long-press) 활성 펄스 0~1 — top 카드만 최대 4% 눌림 */
   holdSV?: SharedValue<number>;
+  /** 탭 눌림 0~1 — top 카드만 최대 2.5% 줄어듦 (손 떼면 복귀) */
+  pressSV?: SharedValue<number>;
   sinkCardIdSV: SharedValue<number>;
   sinkIdxSV: SharedValue<number>;
   sinkP: SharedValue<number>;
@@ -73,6 +75,7 @@ export default function SwipeCard({
   dragX,
   immersive = false,
   holdSV,
+  pressSV,
   sinkCardIdSV,
   sinkIdxSV,
   sinkP,
@@ -98,6 +101,7 @@ export default function SwipeCard({
       opacity = p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4;
     }
     if (isTop && holdSV !== undefined) scale = scale * (1 - 0.04 * safe(holdSV.value));
+    if (isTop && pressSV !== undefined) scale = scale * (1 - 0.025 * safe(pressSV.value));
     return {
       transform: [
         { translateX: safe(dragX.value) },

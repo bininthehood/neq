@@ -211,6 +211,8 @@ export default function DiscoverScreen() {
   const firstCardHintGate = useSharedValue(0);
   // 2026-07-10 — hold(long-press) 활성화 펄스 (게스처 정의는 아래 longPress).
   const holdSV = useSharedValue(0);
+  // 2026-12-01 — 카드 탭 눌림 (탭 시작 즉시 살짝 줄어듦, 손 떼면 복귀). 상세는 여전히 더블탭 실패 뒤.
+  const pressSV = useSharedValue(0);
   // 방향 잠금(첫 10px 축, 0=미정) + 관심 없음 가라앉기.
   // sinkCardIdSV: 가라앉는 카드 tmdbId, sinkIdxSV: 그 덱 인덱스(뒤 카드가 한 칸 당겨 깔림).
   const axisSV = useSharedValue<Axis>(0);
@@ -935,6 +937,9 @@ export default function DiscoverScreen() {
    *   - medium : 저장 취소 — web vibrate('medium')=14ms
    *   저장 확정은 success 1회 (DESIGN.md 햅틱).
    */
+  function hapticSoft() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => {});
+  }
   function hapticLight() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
   }
@@ -1128,13 +1133,31 @@ export default function DiscoverScreen() {
     // 오픈이 UI thread 의 in-flight withTiming(리셋) 을 중단시키는 케이스에서 축소
     // 잔존 (onFinalize 리셋만으로 불충분 — 시뮬 재보고). Modal 열기 전 하드 0.
     holdSV.value = 0;
+    pressSV.value = 0; // 위와 같은 이유 — Modal 열기 전 하드 0
     setDetailOpen(true);
   }
 
   // 한 번 탭 = 상세. 더블탭 실패를 기다리므로 최대 DOUBLE_TAP_MAX_DELAY 늦게 열린다 (영향 분석 §1 대가).
+  // 2026-12-01 — 눌림 피드백: 손가락이 닿는 순간 카드가 2.5% 줄고, 떼는 순간 soft 햅틱 + 복귀.
+  // 햅틱을 닿는 순간이 아니라 떼는 순간에 두는 이유: 모든 스와이프도 탭으로 시작해서, 닿을 때 울리면
+  // 넘길 때마다 soft → rigid 연속 발화(DESIGN.md 금지). 움직여서 탭이 실패하면 touchesUp 이 안 와 안 울린다.
+  // 250ms 더블탭 대기·detail_opened 발사 시점(onStart → handleCardTap)은 그대로.
   const tap = Gesture.Tap()
     .maxDuration(TAP_MAX_MS)
     .maxDistance(TAP_MAX_DISTANCE)
+    .onBegin(() => {
+      'worklet';
+      pressSV.value = reducedMotion ? 1 : withTiming(1, { duration: 90 });
+    })
+    .onTouchesUp(() => {
+      'worklet';
+      pressSV.value = reducedMotion ? 0 : withTiming(0, { duration: 150 });
+      runOnJS(hapticSoft)();
+    })
+    .onFinalize(() => {
+      'worklet';
+      pressSV.value = reducedMotion ? 0 : withTiming(0, { duration: 150 });
+    })
     .onStart(() => {
       runOnJS(handleCardTap)();
     });
@@ -1844,6 +1867,7 @@ export default function DiscoverScreen() {
                     dragX={dragX}
                     immersive={isTop && immersive}
                     holdSV={holdSV}
+                    pressSV={pressSV}
                     sinkCardIdSV={sinkCardIdSV}
                     sinkIdxSV={sinkIdxSV}
                     sinkP={sinkP}
