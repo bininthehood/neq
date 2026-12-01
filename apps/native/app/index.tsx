@@ -1779,7 +1779,7 @@ export default function DiscoverScreen() {
             <View style={styles.emptyBlock}>
               <IconRefresh size={48} color={colors.danger} />
               <View style={styles.emptyTextGroup}>
-                <Text style={styles.emptyTitle}>잠시 멈췄어요</Text>
+                <Text style={styles.emptyTitle}>문제가 생겼어요</Text>
                 <Text style={styles.emptyHint}>
                   {loadErrorMessage(errorMsg)}
                 </Text>
