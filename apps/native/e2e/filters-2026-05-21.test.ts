@@ -88,6 +88,8 @@ async function ensureChipsVisible(): Promise<void> {
   await closeSearchSheetIfOpen();
   await closeDetailSheetIfOpen();
   await closeFilterDropdownIfOpen();
+  const { openFilterBar } = await import('./_helpers');
+  await openFilterBar();
 }
 
 // A2 race 우회 — chip 탭 retry 후 dropdown mount 확인

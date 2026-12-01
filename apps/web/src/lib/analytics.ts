@@ -128,6 +128,7 @@ export type NekoEvent =
   | "share_viewed"
   // 필터
   | "filter_changed"
+  | "filter_bar_toggled"
   // 검색
   | "search_opened"
   | "search_item_selected"

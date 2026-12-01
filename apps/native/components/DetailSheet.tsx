@@ -47,10 +47,11 @@ import type {
 import { getOTTOpenCandidates, getOTTIcon, getPrimaryCountryName, getGenreLabels } from '@neq/core';
 import { displayProviders } from '../lib/providers';
 import { ArrivalProbe } from './ArrivalProbe';
+import { JellyPressable } from './JellyPressable';
 import { GlassSurface, useGlassEnabled } from './GlassSurface';
 import { StatusBar } from 'expo-status-bar';
 import { fontsV2, easings, durations } from '@neq/design';
-import { colors, palette, radius, spacing, shadowsNative, useThemeColors } from '../lib/tokens';
+import { colors, radius, spacing, shadowsNative, useThemeColors } from '../lib/tokens';
 import { track } from '../lib/analytics';
 import { env, isArrivalProbeEnabled } from '../lib/env';
 import { isSaved, toggleSaved } from '../lib/store';
@@ -819,21 +820,11 @@ export default function DetailSheet({
                   pointerEvents="none"
                 />
                 <View style={styles.heroBody}>
-                  <View style={styles.heroBadges}>
-                    <View style={styles.ratingPill}>
-                      <Text style={styles.ratingPillText}>★ {rec.rating.toFixed(1)}</Text>
-                    </View>
-                    <View style={styles.typePill}>
-                      <Text style={styles.typePillText}>{typeBadge}</Text>
-                    </View>
-                    {/* 4차-4 (2026-07-10) — 장르 필 상위 2개 (SwipeCard badgeRow 정합).
-                        genres 미보유 데이터는 자연 생략. */}
-                    {getGenreLabels(rec.genres).slice(0, 2).map((g) => (
-                      <View key={g} style={styles.typePill}>
-                        <Text style={styles.typePillText}>{g}</Text>
-                      </View>
-                    ))}
-                  </View>
+                  {/* 2026-12-01 — 알약 칩 대신 구분점 텍스트 한 줄 (카드와 같은 규칙, anti-slop #15) */}
+                  <Text style={styles.heroMeta} numberOfLines={1}>
+                    <Text style={styles.heroRating}>★ {rec.rating.toFixed(1)}</Text>
+                    {[typeBadge, ...getGenreLabels(rec.genres).slice(0, 2)].map((m) => `  ·  ${m}`).join('')}
+                  </Text>
                   <Text style={styles.title} accessibilityRole="header" numberOfLines={2}>
                     {rec.title}
                   </Text>
@@ -1059,7 +1050,7 @@ export default function DetailSheet({
               {/* 좌측 history nav — history 가 2개 이상일 때만 row 노출 */}
               {history.length > 1 ? (
                 <View style={styles.topNavLeftGroup}>
-                  <Pressable
+                  <JellyPressable
                     style={[
                       styles.topNavBtn,
                       glass && styles.topNavBtnGlass,
@@ -1077,8 +1068,8 @@ export default function DetailSheet({
                       size={18}
                       color={canGoBack ? colors.textPrimary : colors.textMuted}
                     />
-                  </Pressable>
-                  <Pressable
+                  </JellyPressable>
+                  <JellyPressable
                     style={[
                       styles.topNavBtn,
                       glass && styles.topNavBtnGlass,
@@ -1096,7 +1087,7 @@ export default function DetailSheet({
                       size={18}
                       color={canGoForward ? colors.textPrimary : colors.textMuted}
                     />
-                  </Pressable>
+                  </JellyPressable>
                 </View>
               ) : (
                 <View />
@@ -1105,7 +1096,7 @@ export default function DetailSheet({
                   케밥과 동일 진입 패턴 — 하단 sticky CTA 의 '큐 시작' 버튼 대체. */}
               <View style={styles.topNavRightGroup}>
                 {mode !== 'share' && onStartMix ? (
-                  <Pressable
+                  <JellyPressable
                     style={[styles.topNavBtn, glass && styles.topNavBtnGlass]}
                     onPress={() => setDetailMenuOpen((v) => !v)}
                     hitSlop={12}
@@ -1115,9 +1106,9 @@ export default function DetailSheet({
                   >
                     {glass && <GlassSurface radius={22} />}
                     <IconMoreVertical size={18} color={colors.textPrimary} />
-                  </Pressable>
+                  </JellyPressable>
                 ) : null}
-                <Pressable
+                <JellyPressable
                   style={[styles.topNavBtn, glass && styles.topNavBtnGlass]}
                   onPress={closeAnimated}
                   hitSlop={12}
@@ -1126,7 +1117,7 @@ export default function DetailSheet({
                 >
                   {glass && <GlassSurface radius={22} />}
                   <IconClose size={20} color={colors.textPrimary} />
-                </Pressable>
+                </JellyPressable>
               </View>
             </View>
 
@@ -1181,11 +1172,13 @@ export default function DetailSheet({
               ]}
             >
               <View style={styles.shareCtaRow}>
-                <Pressable
+                <JellyPressable
                   style={[
                     styles.ctaPrimary,
                     savedStatus && styles.ctaPrimarySaved,
                   ]}
+                  containerStyle={styles.ctaGrow}
+                  size="large"
                   onPress={handleToggleSave}
                   accessibilityRole="button"
                   accessibilityState={{ selected: savedStatus }}
@@ -1208,20 +1201,21 @@ export default function DetailSheet({
                   >
                     {savedStatus ? '저장됨' : '저장하기'}
                   </Text>
-                </Pressable>
+                </JellyPressable>
                 {mode === 'share' ? (
-                  <Pressable
+                  <JellyPressable
                     style={styles.ctaGhost}
+                    containerStyle={styles.ctaGrow}
                     onPress={onClose}
                     accessibilityRole="button"
                     accessibilityLabel="추천 더 보기"
                   >
                     <Text style={styles.ctaGhostText}>추천 더 보기</Text>
-                  </Pressable>
+                  </JellyPressable>
                 ) : (
                   <>
                   {onHide ? (
-                    <Pressable
+                    <JellyPressable
                       style={styles.ctaHide}
                       onPress={() => onHide(rec)}
                       accessibilityRole="button"
@@ -1230,16 +1224,16 @@ export default function DetailSheet({
                       testID="detail-hide-button"
                     >
                       <Text style={styles.ctaHideText}>관심 없음</Text>
-                    </Pressable>
+                    </JellyPressable>
                   ) : null}
-                  <Pressable
+                  <JellyPressable
                     style={styles.ctaGhostSquare}
                     onPress={handleShare}
                     accessibilityRole="button"
                     accessibilityLabel={`${rec.title} 공유하기`}
                   >
                     <IconShare size={16} color={colors.textSecondary} />
-                  </Pressable>
+                  </JellyPressable>
                   </>
                 )}
               </View>
@@ -1678,7 +1672,7 @@ function RelatedListScreen({
           { paddingTop: insets.top + spacing.sm },
         ]}
       >
-        <Pressable
+        <JellyPressable
           style={styles.topNavBtn}
           onPress={onBack}
           hitSlop={12}
@@ -1686,7 +1680,7 @@ function RelatedListScreen({
           accessibilityRole="button"
         >
           <IconChevronLeft size={18} color={colors.textPrimary} />
-        </Pressable>
+        </JellyPressable>
         <Text
           style={styles.subScreenTitle}
           numberOfLines={1}
@@ -1704,7 +1698,7 @@ function RelatedListScreen({
         <View style={styles.subScreenStatus}>
           <Text style={styles.subScreenStatusText}>작품을 불러오지 못했어요</Text>
           {onRetry ? (
-            <Pressable
+            <JellyPressable
               onPress={onRetry}
               hitSlop={8}
               accessibilityRole="button"
@@ -1715,7 +1709,7 @@ function RelatedListScreen({
               ]}
             >
               <Text style={styles.subScreenRetryText}>다시 시도</Text>
-            </Pressable>
+            </JellyPressable>
           ) : null}
         </View>
       ) : works.length === 0 ? (
@@ -1856,12 +1850,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
+    ...shadowsNative.soft,
   },
   // 2026-06-15 (build 27) — disabled 상태 (회색, 사용자 결정). hidden 아님.
   // surfaceRaised 그대로 두고 opacity 만 낮춰 면적 인지는 유지, 색채 위계만 강등.
   // 아이콘 색은 button 자체가 아닌 IconChevron color prop 으로 textMuted 전달.
   // 히어로·본문 위에 뜨는 헤더 버튼 — 유리 (DESIGN.md Material). 비활성은 아이콘 색만.
-  topNavBtnGlass: { backgroundColor: 'transparent' },
+  // 유리는 그림자 없이(투명 면 그림자 금지) — 대체 raised 면만 soft 잉크 그림자 (topNavBtn 에 포함)
+  topNavBtnGlass: { backgroundColor: 'transparent', shadowOpacity: 0 },
   topNavBtnDisabled: {
     opacity: 0.55,
   },
@@ -1884,33 +1880,16 @@ const styles = StyleSheet.create({
     right: spacing.lg - 2, // 22
     bottom: spacing.lg,
   },
-  heroBadges: {
-    flexDirection: 'row',
-    gap: spacing.xs + 2,
+  heroMeta: {
     marginBottom: spacing.sm,
-  },
-  // C3 — rating pill hero bottom badges row inline.
-  ratingPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.badge,
-    backgroundColor: 'rgba(4,20,24,0.55)',
-  },
-  ratingPillText: {
-    color: colors.lime, // 포스터 위 어두운 받침 — 테마 무관 밝은 라임
-    fontSize: 12,
-    fontFamily: fontsV2.dataMedium,
-  },
-  typePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.badge,
-    backgroundColor: 'rgba(4,20,24,0.55)',
-  },
-  typePillText: {
-    color: palette.dark.textPrimary, // 어두운 받침 — 테마 무관 밝은 글자
-    fontSize: 12,
     fontFamily: fontsV2.bodySemi,
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  heroRating: {
+    fontFamily: fontsV2.dataMedium,
+    fontSize: 14,
+    color: colors.textPrimary,
   },
   // C3 — title Instrument Serif 28/32 overlay
   title: {
@@ -2084,8 +2063,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
   },
+  // JellyPressable — flex 는 바깥(containerStyle)에, 면은 안쪽
+  ctaGrow: { flex: 1 },
   ctaPrimary: {
-    flex: 1,
     flexDirection: 'row',
     gap: spacing.xs + 2, // 8 — IconSave + label
     paddingVertical: 14,
@@ -2108,7 +2088,6 @@ const styles = StyleSheet.create({
     color: colors.limeText,
   },
   ctaGhost: {
-    flex: 1,
     flexDirection: 'row',
     gap: spacing.xs + 2,
     paddingVertical: 14,

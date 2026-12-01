@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   View,
   Pressable,
@@ -6,7 +6,16 @@ import {
   ScrollView,
   Modal,
   Alert,
+  useWindowDimensions,
+  type PressableProps,
 } from 'react-native';
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { Text } from './Text';
 import {
   TYPE_LABELS,
@@ -19,10 +28,11 @@ import {
   type FilterYear,
   type FilterRating,
 } from '@neq/core';
-import { colors, fontsV2, radius, spacing, shadowsNative } from '../lib/tokens';
+import { colors, fontsV2, radius, spacing, useThemeColors } from '../lib/tokens';
 import { IconCheck, IconChevronDown } from './Icons';
-import { Chip as ChipBase, chipIconColor } from './Chip';
-import { GlassGroup } from './GlassSurface';
+import { GlassGroup, GlassSurface, useGlassEnabled } from './GlassSurface';
+import { JellyPressable } from './JellyPressable';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 
 type DropdownKey = 'type' | 'origin' | 'year' | 'rating' | 'ott' | null;
 
@@ -56,6 +66,8 @@ interface Props {
    * 케밥 탭)은 본 컴포넌트의 Modal backdrop 이 이미 차단.
    */
   onDropdownOpen?: () => void;
+  /** 2026-12-01 — 걸린 필터가 있을 때 줄 끝 '초기화'. 호스트가 전 필터를 기본값으로 되돌린다. */
+  onReset: () => void;
 }
 
 const TYPE_OPTIONS: FilterType[] = ['all', 'movie', 'series', 'variety'];
@@ -80,10 +92,16 @@ export default function FilterChips({
   onMyOTTToggle,
   onMyOTTSetupNavigate,
   onDropdownOpen,
+  onReset,
 }: Props) {
+  const t = useThemeColors();
   const [openDropdown, setOpenDropdown] = useState<DropdownKey>(null);
-  // 2026-05-20 — chip row 의 viewport 절대 좌표 측정. dropdown 패널 위치 결정용.
-  // openDropdown 변경 시 측정 → Modal 안 panel top = chipRowRect.y + chipRowRect.h.
+  // 닫힘 애니메이션 동안 메뉴 내용을 붙잡아 두는 키 — 애니메이션이 끝나면 null (Modal 내림).
+  const [shownDropdown, setShownDropdown] = useState<DropdownKey>(null);
+  // 메뉴를 누른 칩 아래에 붙이기 위한 칩 왼쪽 x (window 좌표)
+  const [anchorX, setAnchorX] = useState(0);
+  const { width: windowWidth } = useWindowDimensions();
+  // 2026-05-20 — chip row 의 viewport 절대 좌표 측정. 메뉴 위치 결정용.
   const wrapRef = useRef<View>(null);
   const [chipRowRect, setChipRowRect] = useState<{ y: number; h: number } | null>(
     null,
@@ -96,7 +114,8 @@ export default function FilterChips({
         ? [...filterOTTs][0]
         : `OTT ${filterOTTs.size}개`;
 
-  function toggle(key: DropdownKey) {
+  function toggle(key: DropdownKey, x: number) {
+    setAnchorX(x);
     setOpenDropdown((prev) => {
       const next = prev === key ? null : key;
       // 열 때만 측정 — closed → open 전이.
@@ -110,58 +129,63 @@ export default function FilterChips({
       return next;
     });
   }
+  useEffect(() => {
+    if (openDropdown !== null) setShownDropdown(openDropdown);
+  }, [openDropdown]);
+  const close = () => setOpenDropdown(null);
 
-  function Chip({
-    active,
-    isOpen,
-    label,
-    kind,
-    onPress,
-  }: {
-    active: boolean;
-    isOpen: boolean;
-    label: string;
-    // 안정적 식별자 (라벨이 동적이라 a11y/E2E 매칭 용).
-    kind: '유형' | '국가' | '년도' | '별점' | 'OTT';
-    onPress: () => void;
-  }) {
+  // 필터 칩 (2026-12-01 제임스 결정 A) — 옅은 유리 칩, 걸리면 아쿠아 틴트 + 굵게.
+  // 안 걸림 = 필터 이름, 걸림 = 값 이름. VoiceOver 는 "유형 필터, 전체" (label + value).
+  // ⚠ 컴포넌트가 아니라 함수로 부른다 — 렌더마다 새 컴포넌트 타입이면 유리가 다시 마운트돼 깜빡인다.
+  function filterChip(
+    kind: '유형' | '국가' | '년도' | '별점' | 'OTT',
+    dropdown: Exclude<DropdownKey, null>,
+    label: string,
+    active: boolean,
+  ) {
+    const isOpen = openDropdown === dropdown;
     return (
-      <ChipBase
-        glass
-        onPress={onPress}
+      <GlassChip
+        key={dropdown}
+        active={active}
+        tint={t.aquaDim}
+        onPress={(e) => toggle(dropdown, e.nativeEvent.pageX - e.nativeEvent.locationX)}
         disabled={disabled}
-        label={label}
-        selected={active}
+        accessibilityRole="button"
         accessibilityLabel={`${kind} 필터`}
-        accessibilityState={{ expanded: isOpen, selected: active }}
-        trailing={<IconChevronDown size={12} color={chipIconColor(active)} />}
-      />
+        accessibilityValue={{ text: active ? label : '전체' }}
+        accessibilityState={{ expanded: isOpen, selected: active, disabled }}
+      >
+        <Text style={[styles.chipText, active && styles.chipTextActive, disabled && styles.dim]} numberOfLines={1}>
+          {label}
+        </Text>
+        <View style={disabled && styles.dim}>
+          <IconChevronDown size={11} color={active ? t.aquaText : t.textSecondary} />
+        </View>
+      </GlassChip>
     );
   }
 
-  function Option({
-    active,
-    label,
-    onPress,
-    disabled: optDisabled = false,
-  }: {
-    active: boolean;
-    label: string;
-    onPress: () => void;
+  function option(
+    key: string,
+    active: boolean,
+    label: string,
+    onPress: () => void,
     /** 2026-06-10 (Phase C #6) — OTT 옵션이 결과 모집단에 없을 때 dim/비활성. */
-    disabled?: boolean;
-  }) {
+    optDisabled = false,
+  ) {
     return (
       <Pressable
+        key={key}
         onPress={onPress}
         disabled={optDisabled}
         accessibilityRole="button"
         accessibilityLabel={`${label} 선택`}
         accessibilityState={{ selected: active, disabled: optDisabled }}
-        style={[
+        style={({ pressed }) => [
           styles.option,
-          active && styles.optionActive,
-          optDisabled && styles.optionDisabled,
+          pressed && styles.optionPressed,
+          optDisabled && styles.dim,
         ]}
       >
         <Text
@@ -170,224 +194,181 @@ export default function FilterChips({
             active && styles.optionTextActive,
             optDisabled && styles.optionTextDisabled,
           ]}
+          numberOfLines={1}
         >
           {label}
         </Text>
+        {active ? <IconCheck size={16} color={colors.aquaText} /> : null}
       </Pressable>
     );
   }
 
+  const myOTTOn = myOTTToggle && myOTTAvailable;
+  const anyActive =
+    myOTTOn ||
+    filterType !== 'all' ||
+    filterOrigin !== 'all' ||
+    filterYear !== 'all' ||
+    filterRating !== 'all' ||
+    filterOTTs.size > 0;
+
   return (
     <View ref={wrapRef} style={styles.wrap}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipScroll}
-      >
-        {/* 4단계 — 칩 줄 = 유리 묶음 1개 (D9) */}
-        <GlassGroup style={styles.chipRow} spacing={spacing.sm}>
-        {/* 2026-06-18 ("내 OTT 만 보기" 토글 — 1.0.3 train) — chip row 의 leftmost.
-            기존 5칩 (유형/국가/년도/별점/OTT) 은 dropdown picker → 시각: border-bottom amber.
-            본 chip 은 단발 액션 토글 → 시각 구분 위해 *filled chip*:
-              ON  : background = accent / text = textInverse / IconCheck 표시
-              OFF : background = transparent + border / text = textPrimary
-              dis : opacity 0.5 + textMuted (subscribedOtt 0건)
-            DESIGN.md L227 Quiet Ink + L466 IconCheck SVG (raw ✓ 글리프 금지) 정합. */}
-        <ChipBase
-          glass
-          onPress={() => {
-            if (disabled) return;
-            if (!myOTTAvailable) {
-              // subscribedOtt 0건 — Alert + Profile 네비게이션 (사용자 결정 #3).
-              Alert.alert(
-                '내 OTT 설정',
-                '먼저 구독 중인 OTT 를 알려주세요.\n프로필에서 설정할 수 있어요.',
-                [
-                  { text: '취소', style: 'cancel' },
-                  { text: '설정하기', onPress: onMyOTTSetupNavigate },
-                ],
-              );
-              return;
-            }
-            onMyOTTToggle(!myOTTToggle);
-          }}
-          disabled={disabled}
-          label="내 OTT"
-          selected={myOTTToggle && myOTTAvailable}
-          accessibilityRole="switch"
-          accessibilityLabel="내 OTT 만 보기"
-          accessibilityState={{
-            checked: myOTTToggle,
-            disabled: disabled || !myOTTAvailable,
-          }}
-          leading={
-            myOTTToggle && myOTTAvailable ? (
-              <IconCheck size={12} color={colors.textInverse} />
-            ) : undefined
-          }
-        />
-        <Chip
-          active={filterType !== 'all'}
-          isOpen={openDropdown === 'type'}
-          label={TYPE_LABELS[filterType]}
-          kind="유형"
-          onPress={() => toggle('type')}
-        />
-        <Chip
-          active={filterOrigin !== 'all'}
-          isOpen={openDropdown === 'origin'}
-          label={ORIGIN_LABELS[filterOrigin]}
-          kind="국가"
-          onPress={() => toggle('origin')}
-        />
-        <Chip
-          active={filterYear !== 'all'}
-          isOpen={openDropdown === 'year'}
-          label={YEAR_LABELS[filterYear]}
-          kind="년도"
-          onPress={() => toggle('year')}
-        />
-        <Chip
-          active={filterRating !== 'all'}
-          isOpen={openDropdown === 'rating'}
-          label={RATING_LABELS[filterRating]}
-          kind="별점"
-          onPress={() => toggle('rating')}
-        />
-        {/* 2026-06-10 (Phase C #6) — OTT 칩 항상 고정 노출.
-            이전: `availableOTTs.length > 0` gate 로 결과 0 이면 칩 자체 숨김 → 점진 reveal 슬롭.
-            현재: OTT_OPTIONS 7종 항상 mount, dropdown 내부 옵션이 availableOTTs 기준 disabled.
-            DESIGN.md L230 시각 앵커 유지 + L266 동시 움직임 최대 3개 정합. */}
-        <Chip
-          active={filterOTTs.size > 0}
-          isOpen={openDropdown === 'ott'}
-          label={ottLabel}
-          kind="OTT"
-          onPress={() => toggle('ott')}
-        />
-        </GlassGroup>
-      </ScrollView>
+      <View style={styles.rowWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+        >
+          {/* 칩 줄 = 유리 묶음 1개 (D9) */}
+          <GlassGroup style={styles.row} spacing={CHIP_GAP}>
+            {/* 2026-06-18 ("내 OTT 만 보기" 토글 — 1.0.3 train) — 줄의 맨 왼쪽.
+                토글이라 펼침 표시(▾) 대신 체크 — ON 이면 ✓ + 아쿠아 채움. 구독 OTT 0건이면 흐리게 + 탭 시 안내. */}
+            <GlassChip
+              active={myOTTOn}
+              tint={t.aquaDim}
+              onPress={() => {
+                if (disabled) return;
+                if (!myOTTAvailable) {
+                  // subscribedOtt 0건 — Alert + Profile 네비게이션 (사용자 결정 #3).
+                  Alert.alert(
+                    '내 OTT 설정',
+                    '먼저 구독 중인 OTT 를 알려주세요.\n프로필에서 설정할 수 있어요.',
+                    [
+                      { text: '취소', style: 'cancel' },
+                      { text: '설정하기', onPress: onMyOTTSetupNavigate },
+                    ],
+                  );
+                  return;
+                }
+                onMyOTTToggle(!myOTTToggle);
+              }}
+              disabled={disabled}
+              accessibilityRole="switch"
+              accessibilityLabel="내 OTT 만 보기"
+              accessibilityState={{
+                checked: myOTTToggle,
+                disabled: disabled || !myOTTAvailable,
+              }}
+            >
+              {myOTTOn ? <IconCheck size={12} color={t.aquaText} /> : null}
+              <Text
+                style={[
+                  styles.chipText,
+                  myOTTOn && styles.chipTextActive,
+                  (disabled || !myOTTAvailable) && styles.dim,
+                ]}
+              >
+                내 OTT
+              </Text>
+            </GlassChip>
+            {filterChip('유형', 'type', TYPE_LABELS[filterType], filterType !== 'all')}
+            {filterChip('국가', 'origin', ORIGIN_LABELS[filterOrigin], filterOrigin !== 'all')}
+            {filterChip('년도', 'year', YEAR_LABELS[filterYear], filterYear !== 'all')}
+            {filterChip('별점', 'rating', RATING_LABELS[filterRating], filterRating !== 'all')}
+            {/* 2026-06-10 (Phase C #6) — OTT 항상 고정 노출, 메뉴 안 옵션이 availableOTTs 기준 disabled. */}
+            {filterChip('OTT', 'ott', ottLabel, filterOTTs.size > 0)}
+          </GlassGroup>
+        </ScrollView>
+        {/* 줄 끝 '초기화' — 걸린 필터가 있을 때만, 가로 스크롤 밖에 고정 */}
+        {anyActive ? (
+          <View style={styles.resetWrap}>
+            <GlassChip
+              tint={t.aquaDim}
+              onPress={onReset}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityLabel="필터 초기화"
+            >
+              <Text style={[styles.chipText, styles.resetText, disabled && styles.dim]}>초기화</Text>
+            </GlassChip>
+          </View>
+        ) : null}
+      </View>
 
-      {/* 2026-05-20 — dropdown 외부 탭 시 닫기 (사용자 보고). PWA FilterChips 는
-          `<div className="fixed inset-0" onClick={close}>` backdrop + panel 패턴.
-          native 정합 위해 Modal(transparent, animationType=none) 안에 backdrop
-          Pressable + panel. panel 위치는 chip row 의 measureInWindow 결과로 결정. */}
+      {/* 2026-05-20 — 메뉴 바깥 탭 시 닫기. Modal(transparent) 안 backdrop + 메뉴.
+          2026-12-01 (결정 A) — 누른 칩 아래 리퀴드 글래스 팝오버(iOS 메뉴 모양, 현재 값에 ✓).
+          새 네이티브 의존성(UIMenu 계열)은 빌드 위험이라 쓰지 않음. */}
       <Modal
-        visible={openDropdown !== null}
+        visible={shownDropdown !== null}
         transparent
         animationType="none"
         statusBarTranslucent
-        onRequestClose={() => setOpenDropdown(null)}
+        onRequestClose={close}
       >
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={() => setOpenDropdown(null)}
-          accessibilityLabel="필터 닫기"
-        >
-          {/* panel 자체 Pressable 로 wrap → 안 클릭이 backdrop 까지 propagation
-              안 됨. onPress 빈 함수 = 이벤트 흡수만. accessible={false} 로 자식
-              Option 들이 a11y tree 에 leaf 로 노출되게 한다 (Pressable wrap 이
-              기본적으로 자식 a11y 흡수). */}
+        {/* 닫기 영역과 메뉴는 형제 — 감싸면 접근성 요소인 닫기 영역이 메뉴 옵션을 흡수해
+            VoiceOver·Appium 에서 옵션이 안 보였음 (2026-12-01 확인). */}
+        <View style={StyleSheet.absoluteFill}>
           <Pressable
-            onPress={() => {}}
-            accessible={false}
-            style={[
-              styles.panel,
-              {
-                position: 'absolute',
-                top: chipRowRect
-                  ? chipRowRect.y + chipRowRect.h + 4
-                  : 100,
-                left: spacing.md,
-                right: spacing.md,
-              },
-            ]}
+            style={StyleSheet.absoluteFill}
+            onPress={close}
+            accessibilityLabel="필터 닫기"
+          />
+          <MenuPopover
+            open={openDropdown !== null}
+            onHidden={() => setShownDropdown(null)}
+            top={chipRowRect ? chipRowRect.y + chipRowRect.h + 2 : 100}
+            left={Math.max(
+              spacing.sm + 4,
+              Math.min(anchorX, windowWidth - MENU_WIDTH - (spacing.sm + 4)),
+            )}
           >
-          {openDropdown === 'type' &&
-            TYPE_OPTIONS.map((t) => (
-              <Option
-                key={t}
-                active={filterType === t}
-                label={t === 'all' ? '전체' : TYPE_LABELS[t]}
-                onPress={() => {
-                  onFilterChange(t, filterOrigin);
-                  setOpenDropdown(null);
-                }}
-              />
-            ))}
-          {openDropdown === 'origin' &&
-            ORIGIN_OPTIONS.map((o) => (
-              <Option
-                key={o}
-                active={filterOrigin === o}
-                label={o === 'all' ? '전체' : ORIGIN_LABELS[o]}
-                onPress={() => {
-                  onFilterChange(filterType, o);
-                  setOpenDropdown(null);
-                }}
-              />
-            ))}
-          {openDropdown === 'year' &&
-            YEAR_OPTIONS.map((y) => (
-              <Option
-                key={y}
-                active={filterYear === y}
-                label={y === 'all' ? '전체' : YEAR_LABELS[y]}
-                onPress={() => {
-                  onYearChange(y);
-                  setOpenDropdown(null);
-                }}
-              />
-            ))}
-          {openDropdown === 'rating' &&
-            RATING_OPTIONS.map((r) => (
-              <Option
-                key={r}
-                active={filterRating === r}
-                label={r === 'all' ? '전체' : RATING_LABELS[r]}
-                onPress={() => {
-                  onRatingChange(r);
-                  setOpenDropdown(null);
-                }}
-              />
-            ))}
-          {openDropdown === 'ott' && (
-            <>
-              <Option
-                active={filterOTTs.size === 0}
-                label="모든 OTT"
-                onPress={() => {
+            {shownDropdown === 'type' &&
+              TYPE_OPTIONS.map((v) =>
+                option(v, filterType === v, v === 'all' ? '전체' : TYPE_LABELS[v], () => {
+                  onFilterChange(v, filterOrigin);
+                  close();
+                }),
+              )}
+            {shownDropdown === 'origin' &&
+              ORIGIN_OPTIONS.map((v) =>
+                option(v, filterOrigin === v, v === 'all' ? '전체' : ORIGIN_LABELS[v], () => {
+                  onFilterChange(filterType, v);
+                  close();
+                }),
+              )}
+            {shownDropdown === 'year' &&
+              YEAR_OPTIONS.map((v) =>
+                option(v, filterYear === v, v === 'all' ? '전체' : YEAR_LABELS[v], () => {
+                  onYearChange(v);
+                  close();
+                }),
+              )}
+            {shownDropdown === 'rating' &&
+              RATING_OPTIONS.map((v) =>
+                option(v, filterRating === v, v === 'all' ? '전체' : RATING_LABELS[v], () => {
+                  onRatingChange(v);
+                  close();
+                }),
+              )}
+            {shownDropdown === 'ott' && (
+              <>
+                {option('all', filterOTTs.size === 0, '모든 OTT', () => {
                   onOTTChange(new Set());
-                  setOpenDropdown(null);
-                }}
-              />
-              {/* 2026-06-10 (Phase C #6) — OTT_OPTIONS 7종 전부 mount.
-                  availableOTTs 에 없는 OTT 는 disabled (text-muted + opacity 0.5).
-                  사용자가 사전 의도("Disney+ 만 보고 싶다")를 잃지 않도록 selected 상태는
-                  유지하되 비활성화 — 결과 0 시 dim 시각으로 "이번 추천엔 매칭 없음" 신호.
-                  DESIGN.md L230 시각 앵커 유지. */}
-              {OTT_OPTIONS.map((ott) => {
-                const selected = filterOTTs.has(ott);
-                const isAvailable = availableOTTs.includes(ott);
-                return (
-                  <Option
-                    key={ott}
-                    active={selected}
-                    label={ott}
-                    disabled={!isAvailable}
-                    onPress={() => {
+                  close();
+                })}
+                {/* 2026-06-10 (Phase C #6) — OTT_OPTIONS 7종 전부, availableOTTs 에 없는 OTT 는 disabled.
+                    다중 선택이라 탭해도 메뉴 유지. */}
+                {OTT_OPTIONS.map((ott) => {
+                  const selected = filterOTTs.has(ott);
+                  return option(
+                    ott,
+                    selected,
+                    ott,
+                    () => {
                       const next = new Set(filterOTTs);
                       if (selected) next.delete(ott);
                       else next.add(ott);
                       onOTTChange(next);
-                    }}
-                  />
-                );
-              })}
-            </>
-          )}
-          </Pressable>
-        </Pressable>
+                    },
+                    !availableOTTs.includes(ott),
+                  );
+                })}
+              </>
+            )}
+          </MenuPopover>
+        </View>
       </Modal>
     </View>
   );
@@ -396,59 +377,127 @@ export default function FilterChips({
 // Re-export for callers that build available OTT list.
 export { OTT_OPTIONS };
 
+/** 유리 칩 한 개 — 높이 32(터치 44), 반경 = 칩 규칙 14, 테두리 없음(유리 하이라이트가 가장자리). */
+function GlassChip({
+  active = false,
+  tint,
+  children,
+  ...rest
+}: Omit<PressableProps, 'style' | 'children'> & { active?: boolean; tint: string; children: ReactNode }) {
+  return (
+    <JellyPressable hitSlop={6} {...rest} style={styles.chip}>
+      <GlassSurface radius={radius.chip} tint={active ? tint : undefined} />
+      {children}
+    </JellyPressable>
+  );
+}
+
+/**
+ * 리퀴드 글래스 팝오버 — 열 때 160ms 스케일(0.9→1)·내용 페이드, 닫을 때 120ms 역방향 후 onHidden.
+ * 유리 자체에는 opacity 를 걸지 않는다(유리가 안 그려짐 — GlassSurface 주석). 대체 표현(불투명)일 땐 통째로 페이드.
+ * reduced motion = 즉시.
+ */
+function MenuPopover({
+  open,
+  top,
+  left,
+  onHidden,
+  children,
+}: {
+  open: boolean;
+  top: number;
+  left: number;
+  onHidden: () => void;
+  children: ReactNode;
+}) {
+  const reduced = useReducedMotion();
+  const glass = useGlassEnabled();
+  const p = useSharedValue(0);
+  useEffect(() => {
+    if (open) {
+      p.value = withTiming(1, { duration: reduced ? 0 : 160, easing: Easing.out(Easing.cubic) });
+    } else {
+      p.value = withTiming(0, { duration: reduced ? 0 : 120, easing: Easing.in(Easing.quad) }, (done) => {
+        if (done) runOnJS(onHidden)();
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, reduced]);
+  const shell = useAnimatedStyle(() => ({
+    opacity: glass ? 1 : p.value,
+    transform: [{ scale: 0.9 + 0.1 * p.value }],
+  }));
+  const content = useAnimatedStyle(() => ({ opacity: p.value }));
+
+  return (
+    <Animated.View style={[styles.panel, { top, left }, shell]}>
+      <GlassSurface radius={MENU_RADIUS} />
+      <Animated.View style={content}>{children}</Animated.View>
+    </Animated.View>
+  );
+}
+
+const CHIP_GAP = spacing.sm - 2;
+const MENU_WIDTH = 200;
+const MENU_RADIUS = radius.card;
+
 const styles = StyleSheet.create({
   wrap: {
     flexShrink: 0,
     position: 'relative',
     zIndex: 10,
   },
-  chipScroll: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-  },
-  chipRow: {
+  rowWrap: { flexDirection: 'row', alignItems: 'center' },
+  scroll: { flex: 1 },
+  scrollContent: { paddingHorizontal: spacing.sm + 4, paddingVertical: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: CHIP_GAP },
+  resetWrap: { paddingRight: spacing.sm + 4 },
+  chip: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    alignItems: 'center',
+    gap: 3,
+    height: 32,
+    paddingHorizontal: spacing.sm + 3,
+    borderRadius: radius.chip,
   },
+  // 비활성은 글자·아이콘만 흐리게 — 유리 조상에 opacity 금지
+  dim: { opacity: 0.5 },
+  chipText: {
+    fontFamily: fontsV2.bodySemi,
+    fontSize: 12,
+    color: colors.textPrimary,
+  },
+  chipTextActive: {
+    fontFamily: fontsV2.bodyHeavy,
+    color: colors.aquaText,
+  },
+  resetText: { color: colors.textSecondary },
+  // 팝오버 — 바탕은 GlassSurface(테두리 없음). 그림자는 유리 자체 것, 대체 표현이면 GlassSurface 의 soft.
+  // 투명한 이 뷰에 shadow 를 걸면 오프스크린 렌더라 걸지 않는다(DESIGN.md 깊이 표현).
   panel: {
     position: 'absolute',
-    top: '100%',
-    left: spacing.md,
-    right: spacing.md,
-    padding: spacing.sm + 4,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    backgroundColor: colors.surfaceRaised,
-    borderRadius: radius.toast,
-    // T-2 — dropdown 그림자 var(--shadow-dropdown). shadowsNative 헬퍼 경유.
-    ...shadowsNative.dropdown,
-    zIndex: 100,
+    width: MENU_WIDTH,
+    paddingVertical: 6,
+    borderRadius: MENU_RADIUS,
+    transformOrigin: 'top left',
   },
   option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 44,
+    marginHorizontal: 6,
     paddingHorizontal: spacing.sm + 4,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.full,
-    backgroundColor: 'transparent',
+    borderRadius: radius.chip,
   },
-  // 2026-05-06 결정 — 칩 selected = solid amber fill + inverse text.
-  // accentDim 면 패턴(이전 결정 잔재)은 anti-slop #6 예외 2(reason 한정) 위반.
-  // web FilterChips: background var(--accent) + color var(--text-inverse).
-  optionActive: {
-    backgroundColor: colors.lime,
-  },
+  optionPressed: { backgroundColor: colors.textPrimaryDim },
   optionText: {
-    color: colors.textSecondary,
-    fontSize: 13,
-    fontFamily: fontsV2.bodySemi,
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontFamily: fontsV2.body,
   },
   optionTextActive: {
-    color: colors.textInverse,
-  },
-  // 2026-06-10 (Phase C #6) — OTT 옵션 비활성 시각 — text-muted + opacity 0.5.
-  // DESIGN.md L227 Quiet Ink: 추가 카피/아이콘 없이 단순 dim. 사용자에게 "결과 없음" 신호.
-  optionDisabled: {
-    opacity: 0.5,
+    fontFamily: fontsV2.bodySemi,
   },
   optionTextDisabled: {
     color: colors.textMuted,

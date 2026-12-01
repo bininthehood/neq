@@ -9,19 +9,19 @@ import Animated, {
 } from 'react-native-reanimated';
 import { colors, radius, spacing, easings, durations, shadowsNative, useThemeColors } from '../lib/tokens';
 import { GlassGroup, GlassSurface, useGlassEnabled } from './GlassSurface';
-import { IconRewind, IconShare, IconDetail, IconRefresh, IconSave } from './Icons';
+import { IconArrowUp, IconShare, IconSave } from './Icons';
 
 interface Props {
   isSaved: boolean;
   canRewind?: boolean;
   onRewind?: () => void;
   onShare: () => void;
-  onOpenDetail: () => void;
-  onRefresh: () => void;
   onToggleSave: () => void;
   /** Stage 4 D1: save 직후 번쩍 강조 (600ms 자동 해제 호출자 책임) */
   saveFlash?: boolean;
 }
+// 2026-12-01 협의체 — 왼쪽 4개 → 2개(공유·처음으로 ↑). 상세보기·새 추천은 카드 ⋮ 메뉴로.
+// 작은 둘은 36pt(터치 44 = hitSlop), 저장 56 만 크게 — 크기 차이로 위계.
 // 1.1.0 숏폼식 조작 — 아래 끌기가 저장이 아니라 이전 작품이라 끌기 비례 확대(5단계 1.14배) 삭제. 번쩍(1.15)만 남김.
 
 const SPRING_BEZIER = Easing.bezier(...easings.spring);
@@ -32,8 +32,6 @@ const ActionBar = forwardRef<View, Props>(function ActionBar(
     canRewind = false,
     onRewind,
     onShare,
-    onOpenDetail,
-    onRefresh,
     onToggleSave,
     saveFlash = false,
   },
@@ -66,30 +64,17 @@ const ActionBar = forwardRef<View, Props>(function ActionBar(
       {/* 4단계 — 액션바 = 유리 묶음 1개 (D9). 비활성은 아이콘만 흐리게(유리 조상 opacity 금지). */}
       <GlassGroup style={styles.wrapInner} spacing={spacing.sm}>
       <View style={styles.left}>
-        <JellyPressable
-          style={styles.iconBtn}
-          onPress={onRewind}
-          disabled={!canRewind}
-          accessibilityLabel="처음으로"
-          hitSlop={4}
-        >
-          <GlassSurface radius={22} />
-          <View style={!canRewind && styles.iconDisabled}>
-            <IconRewind size={18} color={colors.textPrimary} />
-          </View>
+        <JellyPressable style={styles.iconBtn} onPress={onShare} accessibilityRole="button" accessibilityLabel="공유" hitSlop={4}>
+          <GlassSurface radius={18} />
+          <IconShare size={17} color={colors.textPrimary} />
         </JellyPressable>
-        <JellyPressable style={styles.iconBtn} onPress={onShare} accessibilityLabel="공유" hitSlop={4}>
-          <GlassSurface radius={22} />
-          <IconShare size={18} color={colors.textPrimary} />
-        </JellyPressable>
-        <JellyPressable style={styles.iconBtn} onPress={onOpenDetail} accessibilityLabel="상세보기" hitSlop={4}>
-          <GlassSurface radius={22} />
-          <IconDetail size={18} color={colors.textPrimary} />
-        </JellyPressable>
-        <JellyPressable style={styles.iconBtn} onPress={onRefresh} accessibilityLabel="새 추천" hitSlop={4}>
-          <GlassSurface radius={22} />
-          <IconRefresh size={18} color={colors.textPrimary} />
-        </JellyPressable>
+        {/* 처음 작품으로 — 첫 카드에선 할 일이 없어 숨김(2번째 카드부터). 공유 오른쪽이라 나타나도 공유는 제자리. */}
+        {canRewind && (
+          <JellyPressable style={styles.iconBtn} onPress={onRewind} accessibilityRole="button" accessibilityLabel="처음으로" hitSlop={4}>
+            <GlassSurface radius={18} />
+            <IconArrowUp size={17} color={colors.textPrimary} />
+          </JellyPressable>
+        )}
       </View>
 
       <JellyPressable
@@ -148,18 +133,16 @@ const styles = StyleSheet.create({
   },
   left: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: spacing.sm + 4, // 36 버튼 + hitSlop 4 가 서로 겹치지 않게
+    paddingLeft: 4,
   },
-  // 원형 버튼 44. 배경은 GlassSurface(유리 또는 raised 면 + 부드러운 그림자 대체).
+  // 원형 버튼 36(터치 44 = hitSlop 4). 배경은 GlassSurface(유리 또는 raised 면 + 부드러운 그림자 대체), 테두리 없음.
   iconBtn: {
-    width: 44,
-    height: 44,
+    width: 36,
+    height: 36,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  iconDisabled: {
-    opacity: 0.4,
   },
   saveHit: {
     width: 56,

@@ -22,6 +22,7 @@ import {
   swipeFeed,
   hideViaLongPress,
   dismissSavePromptIfAny,
+  tapCardMenuItem,
 } from './_helpers';
 
 describe('관심 없음 (1.1.0 길게 누르기)', () => {
@@ -65,7 +66,7 @@ describe('관심 없음 (1.1.0 길게 누르기)', () => {
 
   it('② 상세 시트 "관심 없음" + 케밥 메뉴 + ③ 새로고침 후 재노출 없음', async () => {
     const id = await waitVisibleCardId();
-    expect(await tapByLabel('상세보기', { timeout: 4000 })).toBe(true);
+    expect(await tapCardMenuItem('상세보기', { timeout: 4000 })).toBe(true);
     await browser.pause(1500);
     await capture('not-interested-detail-button');
     // iOS 는 testID 가 accessibility id(name) 라 ~라벨 대신 testID 로 찾는다 (라벨 "관심 없음" 은 VoiceOver 용)
@@ -88,7 +89,7 @@ describe('관심 없음 (1.1.0 길게 누르기)', () => {
     await capture('not-interested-kebab-pulled');
 
     await browser.pause(3200); // 토스트가 새 추천 버튼과 겹치지 않게 사라질 때까지
-    expect(await tapByLabel('새 추천', { timeout: 4000 })).toBe(true);
+    expect(await tapCardMenuItem('새 추천', { timeout: 4000 })).toBe(true);
     await waitVisibleCardId(30000);
     await browser.pause(4000); // 스트리밍 남은 카드 도착
     const after = await feedCardIds();

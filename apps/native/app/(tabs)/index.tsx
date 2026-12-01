@@ -187,6 +187,8 @@ export default function DiscoverScreen() {
   const [filterYear, setFilterYear] = useState<FilterYear>('all');
   const [filterRating, setFilterRating] = useState<FilterRating>('all');
   const [filterOTTs, setFilterOTTs] = useState<Set<string>>(new Set());
+  // 2026-12-01 — 필터 칩 줄은 기본 숨김, 헤더 필터 아이콘으로 열고 닫는다 (협의체).
+  const [filterBarOpen, setFilterBarOpen] = useState(false);
 
   // 2026-06-18 ("내 OTT 만 보기" 토글 — 1.0.3 train).
   // ON 시 prevFilterOTTsRef 에 이전 filterOTTs 보존 → filterOTTs = subscribedOtt 매핑 셋.
@@ -1219,6 +1221,30 @@ export default function DiscoverScreen() {
     setCardMenuOpen(true);
   }
 
+  // 2026-12-01 — 액션바에서 ⋮ 메뉴로 옮긴 두 동작. 이벤트·속성 그대로(source 'action_bar' 유지 — 주지표 속성 불변).
+  function openDetailFromMenu() {
+    if (!currentRec) return;
+    setCardMenuOpen(false);
+    // W5 Task C 7.1 — web 정본 source='action_bar' (apps/web discover/page.tsx 정합).
+    track('detail_opened', {
+      tmdb_id: currentRec.tmdbId,
+      title: currentRec.title,
+      providers_count: currentRec.providers.length,
+      source: 'action_bar',
+    });
+    setDetailOpen(true);
+  }
+  function refreshFromMenu() {
+    setCardMenuOpen(false);
+    // 4차 — 큐 중 새로고침 = 해제가 아니라 같은 seed/테마로 큐 재생성
+    // (recHistory/saved 제외 적용 → 이미 본 카드 걷어낸 새 목록).
+    if (inMix && mixSeed) {
+      handleMixStart(mixSeed, mixSourceRef.current, mixTheme ?? undefined, { refresh: true });
+      return;
+    }
+    void handleRefresh();
+  }
+
   function handleMixStart(
     seed: Recommendation,
     source: MixStartSource,
@@ -1759,6 +1785,21 @@ export default function DiscoverScreen() {
         onPersonaSwitch={handlePersonaSwitch}
         onAddPersona={() => router.push('/profile')}
         onSearchOpen={openSearch}
+        showFilter={!inMix}
+        filterOpen={filterBarOpen}
+        filterCount={
+          (filterType !== 'all' ? 1 : 0) +
+          (filterOrigin !== 'all' ? 1 : 0) +
+          (filterYear !== 'all' ? 1 : 0) +
+          (filterRating !== 'all' ? 1 : 0) +
+          (filterOTTs.size > 0 ? 1 : 0)
+        }
+        onFilterToggle={() => {
+          const open = !filterBarOpen;
+          setFilterBarOpen(open);
+          if (!open) setCardMenuOpen(false);
+          track('filter_bar_toggled', { open });
+        }}
       />
 
       <View
@@ -1895,7 +1936,7 @@ export default function DiscoverScreen() {
             믹스 중엔 숨김 (중첩 믹스는 후속 과제). */}
         {(state === 'ready' || inMix) && cardsToShow.length > 0 && (
           <Pressable
-            style={styles.cardMenuBtn}
+            style={[styles.cardMenuBtn, !(filterBarOpen || inMix) && styles.cardMenuBtnRaised]}
             onPress={() => handleCardMenuPress('kebab_menu')}
             hitSlop={8}
             accessibilityRole="button"
@@ -1917,9 +1958,33 @@ export default function DiscoverScreen() {
               testID="card-menu-backdrop"
             />
             <View
-              style={[styles.cardMenu, cardMenuAt && { top: cardMenuAt.top, left: cardMenuAt.left, right: undefined, width: 220 }]}
+              style={[styles.cardMenu, !(filterBarOpen || inMix) && styles.cardMenuRaised, cardMenuAt && { top: cardMenuAt.top, left: cardMenuAt.left, right: undefined, width: 220 }]}
               testID="card-menu"
             >
+              {/* 2026-12-01 — 액션바에서 옮긴 상세보기·새 추천은 ⋮ 로 열 때만 (길게 누르기 메뉴와 겹치지 않게) */}
+              {menuViaRef.current === 'kebab_menu' && (
+                <>
+                  <Pressable
+                    style={({ pressed }) => [styles.cardMenuItem, pressed && styles.cardMenuItemPressed]}
+                    onPress={openDetailFromMenu}
+                    accessibilityRole="button"
+                    accessibilityLabel="상세보기"
+                    testID="card-menu-detail"
+                  >
+                    <Text style={styles.cardMenuItemText}>상세보기</Text>
+                  </Pressable>
+                  <Pressable
+                    style={({ pressed }) => [styles.cardMenuItem, pressed && styles.cardMenuItemPressed]}
+                    onPress={refreshFromMenu}
+                    accessibilityRole="button"
+                    accessibilityLabel="새 추천"
+                    testID="card-menu-refresh"
+                  >
+                    <Text style={styles.cardMenuItemText}>새 추천</Text>
+                  </Pressable>
+                  <View style={styles.cardMenuDivider} />
+                </>
+              )}
               {/* 중첩 큐 금지 — 큐 중엔 "큐 시작" 없이 "관심 없음" 만 */}
               {!inMix && (
                 <Pressable
@@ -1983,7 +2048,8 @@ export default function DiscoverScreen() {
                 testID="mix-release"
               />
             </View>
-          ) : (
+          ) : filterBarOpen ? (
+            <Animated.View entering={FILTER_BAR_ENTER}>
             <FilterChips
               filterType={filterType}
               filterOrigin={filterOrigin}
@@ -2003,8 +2069,13 @@ export default function DiscoverScreen() {
               onMyOTTSetupNavigate={handleMyOTTSetupNavigate}
               // 4차 — 필터 dropdown 열림 시 케밥 인메뉴 닫기 (동시 오픈 방지).
               onDropdownOpen={() => setCardMenuOpen(false)}
+              // 2026-12-01 — 줄 끝 '초기화'. otts 를 넘기므로 내 OTT 토글도 applyFilterChange 안에서 꺼진다.
+              onReset={() =>
+                applyFilterChange({ type: 'all', origin: 'all', year: 'all', rating: 'all', otts: new Set() })
+              }
             />
-          )}
+            </Animated.View>
+          ) : null}
 
         </View>
 
@@ -2028,28 +2099,6 @@ export default function DiscoverScreen() {
               saveFlash={saveFlash}
               onRewind={() => (inMix ? setMixTopIdx(0) : setTopIdx(0))}
               onShare={handleShare}
-              onOpenDetail={() => {
-                // W5 Task C 7.1 — ActionBar Detail 버튼은 web 정본 source='action_bar'.
-                // (web `apps/web/src/app/discover/page.tsx:683` 정합.)
-                track('detail_opened', {
-                  tmdb_id: currentRec.tmdbId,
-                  title: currentRec.title,
-                  providers_count: currentRec.providers.length,
-                  source: 'action_bar',
-                });
-                setDetailOpen(true);
-              }}
-              onRefresh={() => {
-                // 4차 — 큐 중 새로고침 = 해제가 아니라 같은 seed/테마로 큐 재생성
-                // (recHistory/saved 제외 적용 → 이미 본 카드 걷어낸 새 목록).
-                if (inMix && mixSeed) {
-                  handleMixStart(mixSeed, mixSourceRef.current, mixTheme ?? undefined, {
-                    refresh: true,
-                  });
-                  return;
-                }
-                void handleRefresh();
-              }}
               onToggleSave={toggleLike}
             />
           )}
@@ -2187,8 +2236,18 @@ export default function DiscoverScreen() {
   );
 }
 
-// 칩 줄(top 8 + 높이 44) 아래 케밥 버튼
+// 칩 줄(top 8 + 높이 44) 아래 케밥 버튼. 칩 줄이 숨으면 카드 위 14 로 올라간다.
 const CARD_MENU_TOP = 60;
+const CARD_MENU_TOP_RAISED = 14;
+// 필터 칩 줄 등장 — 위에서 살짝 내려온다. opacity 금지(유리 조상 opacity = 유리 미렌더), transform 만.
+// 동작 줄이기면 Reanimated 가 시스템 설정을 따라 즉시 표시.
+const FILTER_BAR_ENTER = () => {
+  'worklet';
+  return {
+    initialValues: { transform: [{ translateY: -12 }] },
+    animations: { transform: [{ translateY: withTiming(0, { duration: 250, easing: Easing.bezier(0.25, 1, 0.5, 1) }) }] },
+  };
+};
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
@@ -2231,6 +2290,8 @@ const styles = StyleSheet.create({
     // 배경은 GlassSurface (유리 묶음 1개 — 칩 줄·액션바·탭바와 합쳐 발견 화면 4묶음, D9)
     zIndex: 20,
   },
+  cardMenuBtnRaised: { top: CARD_MENU_TOP_RAISED },
+  cardMenuRaised: { top: CARD_MENU_TOP_RAISED + 52 },
   // 인라인 메뉴 — 케밥 바로 아래 anchor. surface + border, Quiet Ink (그림자/amber 無).
   cardMenuBackdrop: {
     ...StyleSheet.absoluteFillObject,
@@ -2254,6 +2315,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm + 4,
     paddingVertical: spacing.sm,
     borderRadius: radius.toast,
+  },
+  cardMenuDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: spacing.xs,
+    marginHorizontal: spacing.sm + 4,
+    backgroundColor: colors.borderSubtle,
   },
   cardMenuItemPressed: {
     backgroundColor: colors.overlayLight,

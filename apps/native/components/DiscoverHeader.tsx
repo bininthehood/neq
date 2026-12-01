@@ -10,8 +10,8 @@ import {
 import { Text } from './Text';
 import Svg, { Path, Polyline } from 'react-native-svg';
 import type { Persona } from '../lib/types';
-import { colors, fontsV2, radius, spacing } from '../lib/tokens';
-import { IconSearch } from './Icons';
+import { colors, fontsV2, radius, shadowsNative, spacing } from '../lib/tokens';
+import { IconFilter, IconPlus, IconSearch } from './Icons';
 import { WORDMARK_ASSET, WORDMARK_ASPECT_RATIO } from './onboarding/data';
 
 /**
@@ -22,7 +22,7 @@ import { WORDMARK_ASSET, WORDMARK_ASPECT_RATIO } from './onboarding/data';
  * 책임:
  *   - 워드마크 표시 (좌)
  *   - 페르소나 전환 chip (중앙, `personas.length > 1` 일 때만 — web 정합)
- *   - 검색 버튼 (우)
+ *   - 필터 토글(걸린 필터 개수 점) + 검색 버튼 (우) — 2026-12-01
  *
  * 페르소나 dropdown:
  *   web 은 `createPortal` 로 body 마운트 (헤더 wrapper overflow:hidden clipping 회피).
@@ -43,6 +43,12 @@ interface DiscoverHeaderProps {
   /** dropdown "+ 새 취향 추가" — Profile 로 라우팅 */
   onAddPersona: () => void;
   onSearchOpen: () => void;
+  /** 2026-12-01 — 필터 칩 줄 보이기/숨기기 (기본 숨김). 큐 중엔 숨김(showFilter=false). */
+  showFilter?: boolean;
+  filterOpen?: boolean;
+  /** 걸린 필터 개수 — 0 보다 크면 아이콘에 점 + 개수 */
+  filterCount?: number;
+  onFilterToggle?: () => void;
 }
 
 const MAX_PERSONAS = 3;
@@ -87,6 +93,10 @@ export default function DiscoverHeader({
   onPersonaSwitch,
   onAddPersona,
   onSearchOpen,
+  showFilter = false,
+  filterOpen = false,
+  filterCount = 0,
+  onFilterToggle,
 }: DiscoverHeaderProps) {
   const [open, setOpen] = useState(false);
   // chip 좌표 — measureInWindow 결과. dropdown 을 chip 바로 아래 가운데 정렬.
@@ -167,16 +177,38 @@ export default function DiscoverHeader({
         </Pressable>
       )}
 
-      {/* 2026-11-27 — 프로필 → 검색으로 되돌림 (프로필은 탭바, 제임스 요청). */}
-      <Pressable
-        style={styles.searchBtn}
-        onPress={onSearchOpen}
-        accessibilityRole="button"
-        accessibilityLabel="검색 열기"
-        hitSlop={8}
-      >
-        <IconSearch size={20} color={colors.textMuted} />
-      </Pressable>
+      <View style={styles.trailing}>
+        {/* 2026-12-01 — 필터 토글 (협의체: 검색 옆, 걸린 필터는 점 + 개수). */}
+        {showFilter && (
+          <Pressable
+            style={[styles.iconBtn, filterOpen && styles.iconBtnOn]}
+            onPress={onFilterToggle}
+            accessibilityRole="button"
+            accessibilityLabel="필터"
+            accessibilityState={{ expanded: filterOpen }}
+            accessibilityValue={filterCount > 0 ? { text: `${filterCount}개 적용` } : undefined}
+            testID="filter-toggle"
+            hitSlop={4}
+          >
+            <IconFilter size={20} color={filterOpen ? colors.aquaText : colors.textMuted} />
+            {filterCount > 0 && (
+              <View style={styles.badge} pointerEvents="none">
+                <Text style={styles.badgeText}>{filterCount}</Text>
+              </View>
+            )}
+          </Pressable>
+        )}
+        {/* 2026-11-27 — 프로필 → 검색으로 되돌림 (프로필은 탭바, 제임스 요청). */}
+        <Pressable
+          style={styles.iconBtn}
+          onPress={onSearchOpen}
+          accessibilityRole="button"
+          accessibilityLabel="검색 열기"
+          hitSlop={4}
+        >
+          <IconSearch size={20} color={colors.textMuted} />
+        </Pressable>
+      </View>
 
       {/* persona dropdown — RN Modal 로 portal 대체. backdrop 탭 시 닫힘. */}
       <Modal
@@ -246,7 +278,8 @@ export default function DiscoverHeader({
                     pressed && styles.optionPressed,
                   ]}
                 >
-                  <Text style={styles.addOptionLabel}>+ 새 취향 추가</Text>
+                  <IconPlus size={16} color={colors.aquaText} />
+                  <Text style={styles.addOptionLabel}>새 취향 추가</Text>
                 </Pressable>
               ) : (
                 <Text style={styles.maxNotice}>
@@ -315,13 +348,43 @@ const styles = StyleSheet.create({
   chipLabelOpen: {
     color: colors.aquaText,
   },
-  searchBtn: {
+  trailing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginRight: -spacing.sm, // 아이콘 글리프 오른쪽 끝을 콘텐츠 여백에 맞춤
+  },
+  // 헤더 아이콘 버튼 40 (헤더 48 안). 열림 = 현재 탭과 같은 옅은 아쿠아 원 (DESIGN.md Iconography)
+  iconBtn: {
     width: 40,
     height: 40,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // dropdown — web 의 createPortal listbox 정합.
+  iconBtnOn: {
+    backgroundColor: colors.aquaDim,
+  },
+  // 걸린 필터 개수 — 라임 점(채움 위 글자 = textInverse). 숫자는 Recursive
+  badge: {
+    position: 'absolute',
+    top: 4,
+    right: 3,
+    minWidth: 16,
+    height: 16,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.lime,
+  },
+  badgeText: {
+    fontFamily: fontsV2.dataMedium,
+    fontSize: 10,
+    lineHeight: 12,
+    color: colors.textInverse,
+  },
+  // dropdown — RN Modal 로 띄우는 떠 있는 면 (Night Pool: surface + 잉크 그림자, 테두리 없음).
   modalBackdrop: {
     flex: 1,
   },
@@ -329,13 +392,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     paddingVertical: spacing.xs + 2,
     borderRadius: radius.toast,
-    backgroundColor: colors.surfaceRaised,
-    // shadow-lg 근사 — Quiet Ink: 과한 glow 금지, 옅은 elevation.
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.32,
-    shadowRadius: 16,
-    elevation: 8,
+    // 떠 있는 면 = surface + 청록 잉크 dropdown 그림자 (DESIGN.md 깊이 표현)
+    backgroundColor: colors.surface,
+    ...shadowsNative.dropdown,
   },
   dropdownHeader: {
     paddingHorizontal: spacing.md,
@@ -375,12 +434,14 @@ const styles = StyleSheet.create({
   addOption: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.sm,
     paddingHorizontal: spacing.md,
     height: 44,
   },
   addOptionLabel: {
-    fontSize: 12,
-    color: colors.textMeta,
+    fontSize: 14,
+    fontFamily: fontsV2.bodySemi,
+    color: colors.aquaText,
   },
   maxNotice: {
     paddingHorizontal: spacing.md,

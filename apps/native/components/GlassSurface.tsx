@@ -57,18 +57,25 @@ export function useGlassEnabled(): boolean {
   return GLASS_API && !reduced;
 }
 
-/** 부모를 채우는 유리(또는 대체) 배경 층. 터치는 통과한다. */
-export function GlassSurface({ radius, style }: { radius: number; style?: StyleProp<ViewStyle> }) {
+/**
+ * 부모를 채우는 유리(또는 대체) 배경 층. 터치는 통과한다.
+ * `tint` — 기본 유리 틴트 대신 쓸 색(예: 걸린 필터의 aquaDim). 대체 표현에선 불투명 면 위에 한 겹 덮는다.
+ */
+export function GlassSurface({ radius, style, tint }: { radius: number; style?: StyleProp<ViewStyle>; tint?: string }) {
   const glass = useGlassEnabled();
   const t = useThemeColors();
   if (!glass) {
-    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fallback, { borderRadius: radius }, style]} />;
+    return (
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fallback, { borderRadius: radius }, style]}>
+        {tint ? <View style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: tint }]} /> : null}
+      </View>
+    );
   }
   return (
     <GlassView
       pointerEvents="none"
       glassEffectStyle="regular"
-      tintColor={t.glassTint}
+      tintColor={tint ?? t.glassTint}
       style={[StyleSheet.absoluteFill, { borderRadius: radius }, style]}
     />
   );

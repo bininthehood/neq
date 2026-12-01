@@ -39,6 +39,7 @@ import DetailSheet from '../../components/DetailSheet';
 import SearchSheet from '../../components/SearchSheet';
 import { IconSearch, IconArchive, IconBang, IconCheckPop, IconBookmark } from '../../components/Icons';
 import { Button } from '../../components/Button';
+import { JellyPressable } from '../../components/JellyPressable';
 import { GlassSurface, useGlassEnabled } from '../../components/GlassSurface';
 import { TAB_BAR_SPACE } from '../../lib/tab-bar';
 import Animated, {
@@ -576,7 +577,7 @@ export default function SavedScreen() {
           <Text style={styles.title}>Saved</Text>
         </View>
         {/* 2026-11-27 — 헤더 우상단 = 검색 (프로필은 탭바, 제임스 요청). */}
-        <Pressable
+        <JellyPressable
           style={styles.searchBtn}
           onPress={() => {
             track('search_opened');
@@ -588,7 +589,7 @@ export default function SavedScreen() {
           hitSlop={8}
         >
           <IconSearch size={18} color={colors.textMuted} />
-        </Pressable>
+        </JellyPressable>
         {/* viewMode segmented (grid/list/preview). items 비어있으면 숨김.
             absolute fill + alignItems/justifyContent center → header 정중앙.
             pointerEvents="box-none" 으로 wrap 빈 영역은 터치 통과 (좌·우 슬롯 누를 수 있게). */}
@@ -650,7 +651,7 @@ export default function SavedScreen() {
           {/* #6 — 연·월 모드 in-screen 토글 (캘린더 아이콘). ON 이면 아래 가로 스크러버
               노출. 필터 sheet 밖으로 꺼내 직관적 접근. active = accent 색(단순 아이콘 색
               — 면/칩 amber 아님, 카운트 영향 최소). */}
-          <Pressable
+          <JellyPressable
             onPress={() => setMonthMode((v) => !v)}
             accessibilityRole="switch"
             accessibilityLabel="연·월별 보기"
@@ -664,11 +665,11 @@ export default function SavedScreen() {
               // 보호. OTT dot + activeChip + loved bg 와 동시 노출 시 amber 초과 방지.
               color={monthMode ? colors.textPrimary : colors.textSecondary}
             />
-          </Pressable>
+          </JellyPressable>
           {/* "필터 ▾" 트리거 — OTT 선택 + 정렬을 sheet 안으로 격하 (연·월은 위 토글로 분리).
               web SavedFilters 의 sheet 트리거 정합. 활성 시 accent dot 표시. */}
           {showFilterTrigger && (
-            <Pressable
+            <JellyPressable
               onPress={() => setFilterSheetOpen(true)}
               accessibilityRole="button"
               accessibilityLabel="필터 열기"
@@ -679,7 +680,7 @@ export default function SavedScreen() {
               <Text style={styles.filterTriggerText}>필터</Text>
               <IconChevronDown size={10} color={colors.textSecondary} />
               {hasActiveFilter && <View style={styles.filterTriggerDot} />}
-            </Pressable>
+            </JellyPressable>
           )}
         </View>
       )}
@@ -711,7 +712,7 @@ export default function SavedScreen() {
           (장르 해제는 칩바 '전체', 연·월 해제는 스크러버 '전체' 존으로 처리 — 여기 중복 안 함.) */}
       {items.length > 0 && ottFilter !== null && (
         <View style={styles.activeChipsRow}>
-          <Pressable
+          <JellyPressable
             onPress={() => setOttFilter(null)}
             accessibilityRole="button"
             accessibilityLabel={`${ottFilter} 필터 제거`}
@@ -730,7 +731,7 @@ export default function SavedScreen() {
             })()}
             <Text style={styles.activeChipText}>{ottFilter}</Text>
             <Text style={styles.activeChipX}>✕</Text>
-          </Pressable>
+          </JellyPressable>
         </View>
       )}
 
@@ -1255,38 +1256,40 @@ function PosterCard({
       {/* 좌상단 reaction 입력 버튼 — 노란 느낌표(!) 배지 (2026-07-10, 구 '봤어요?'
           텍스트 칩 대체 — amber 글리프로 탭 유도). '시청'(해제)은 텍스트 유지. */}
       {!isReporting && !report && (
-        <Pressable
+        <JellyPressable
           onPress={() => onStartReport(rec.tmdbId)}
           accessibilityRole="button"
           accessibilityLabel={`${rec.title} 시청 리포트 작성`}
-          style={[styles.reportBang, styles.reportBangFloat]}
+          style={[styles.reportBang, styles.reportBangLift]}
+          containerStyle={styles.reportBangFloat}
           hitSlop={8}
         >
           <View style={styles.reportBangTilt}><IconBang size={15} color={colors.aquaText} /></View>
-        </Pressable>
+        </JellyPressable>
       )}
       {/* 2026-07-10 — 완료 배지: '✓ 시청' 칩 → 느낌표 배지와 동형 원형 ✓.
           탭 = 관리 시트 (리포트 취소 / 아카이브). */}
       {!isReporting && report && (
-        <Pressable
+        <JellyPressable
           onPress={() => onDoneBadgePress(rec.tmdbId)}
           accessibilityRole="button"
           accessibilityLabel={`${rec.title} 시청 리포트 관리`}
           accessibilityState={{ selected: true }}
-          style={[styles.reportBang, styles.reportBangFloat]}
+          style={[styles.reportBang, styles.reportBangLift]}
+          containerStyle={styles.reportBangFloat}
           hitSlop={8}
         >
           <View style={styles.reportBangTilt}>
             <IconCheckPop size={14} color={colors.aquaText} />
           </View>
-        </Pressable>
+        </JellyPressable>
       )}
 
       {/* 2026-05-20 — 우상단 아카이브 토글 (PWA SavedList 정합). report 있거나 이미
           archived 일 때만 노출. long-press ActionSheet 와 동시 제공 — 명시적 UI 진입로. */}
       {/* 2026-07-10 — 리포트 작성작의 아카이브 진입로는 ✓ 관리 시트로 통합. 칩은 archived 해제 전용. */}
       {!isReporting && isArchived && (
-        <Pressable
+        <JellyPressable
           onPress={() => onArchiveToggle(rec.tmdbId)}
           accessibilityRole="button"
           accessibilityLabel={
@@ -1294,13 +1297,14 @@ function PosterCard({
           }
           accessibilityState={{ selected: isArchived }}
           style={styles.archiveChip}
+          containerStyle={styles.archiveChipPos}
           hitSlop={4}
         >
           <IconArchive
             size={14}
             color={isArchived ? colors.aquaText : colors.textMuted}
           />
-        </Pressable>
+        </JellyPressable>
       )}
 
       {/* 2026-07-10 — reaction 입력은 하단 시트로 이동 (saved.tsx 리포트 시트). */}
@@ -1406,7 +1410,7 @@ function ListCard({
       {!isReporting && (
         <View style={styles.listTrailing}>
           {!report ? (
-            <Pressable
+            <JellyPressable
               onPress={() => onStartReport(rec.tmdbId)}
               accessibilityRole="button"
               accessibilityLabel={`${rec.title} 시청 리포트 작성`}
@@ -1414,9 +1418,9 @@ function ListCard({
               hitSlop={8}
             >
               <View style={styles.reportBangTilt}><IconBang size={15} color={colors.aquaText} /></View>
-            </Pressable>
+            </JellyPressable>
           ) : (
-            <Pressable
+            <JellyPressable
               onPress={() => onDoneBadgePress(rec.tmdbId)}
               accessibilityRole="button"
               accessibilityLabel={`${rec.title} 시청 리포트 관리`}
@@ -1427,7 +1431,7 @@ function ListCard({
               <View style={styles.reportBangTilt}>
                 <IconCheckPop size={14} color={colors.aquaText} />
               </View>
-            </Pressable>
+            </JellyPressable>
           )}
         </View>
       )}
@@ -1436,7 +1440,7 @@ function ListCard({
           이미 archived 일 때만 노출. long-press ActionSheet 와 동시 제공. */}
       {/* 2026-07-10 — 리포트 작성작의 아카이브 진입로는 ✓ 관리 시트로 통합. 칩은 archived 해제 전용. */}
       {!isReporting && isArchived && (
-        <Pressable
+        <JellyPressable
           onPress={() => onArchiveToggle(rec.tmdbId)}
           accessibilityRole="button"
           accessibilityLabel={
@@ -1450,7 +1454,7 @@ function ListCard({
             size={14}
             color={isArchived ? colors.aquaText : colors.textMuted}
           />
-        </Pressable>
+        </JellyPressable>
       )}
 
       {/* 2026-07-10 — reaction 입력은 하단 시트로 이동 (saved.tsx 리포트 시트). */}
@@ -1804,6 +1808,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.surfaceRaised,
   },
+  // 포스터 위 떠 있는 배지 — 불투명 면이라 soft 잉크 그림자 (DESIGN.md 깊이 표현)
+  reportBangLift: { ...shadowsNative.soft },
   reportBangFloat: {
     position: 'absolute',
     top: spacing.xs,
@@ -1813,10 +1819,13 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '8deg' }],
   },
   // 2026-05-20 — 우상단 archive 토글 칩 (PWA SavedList 정합).
-  archiveChip: {
+  // JellyPressable — 위치는 바깥(containerStyle), 면은 안쪽 (squash 기준점이 버튼 중심)
+  archiveChipPos: {
     position: 'absolute',
     top: spacing.xs,
     right: spacing.xs,
+  },
+  archiveChip: {
     width: 32,
     height: 32,
     alignItems: 'center',
