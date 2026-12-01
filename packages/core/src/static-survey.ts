@@ -91,7 +91,7 @@ function contextKey(context: PersonaContext): ContextKey {
 const MOVIE_ALONE: SurveyStepOutput[] = [
   {
     question: '어떤 페이스가 좋아요?',
-    axisHint: '페이스 (pace)',
+    axisHint: '페이스',
     axisCategory: 'pace',
     options: [
       { id: 'a', label: '빠르게 몰입', hint: '긴장감 있는 전개' },
@@ -103,7 +103,7 @@ const MOVIE_ALONE: SurveyStepOutput[] = [
   },
   {
     question: '어떤 결말을 더 좋아해요?',
-    axisHint: '결말 (closure)',
+    axisHint: '결말',
     axisCategory: 'closure',
     options: [
       { id: 'a', label: '명쾌한 마무리', hint: '모든 게 해결되는' },
@@ -115,7 +115,7 @@ const MOVIE_ALONE: SurveyStepOutput[] = [
   },
   {
     question: '어떤 주제를 견딜 수 있어요?',
-    axisHint: '주제 무게 (theme weight)',
+    axisHint: '주제 무게',
     axisCategory: 'theme',
     options: [
       { id: 'a', label: '무거운 주제', hint: '죽음·전쟁·심리 등' },
@@ -133,7 +133,7 @@ const MOVIE_ALONE: SurveyStepOutput[] = [
 const MOVIE_TOGETHER: SurveyStepOutput[] = [
   {
     question: '같이 보는 사람과 무엇을 공유하고 싶어요?',
-    axisHint: '공유 동기 (shared context)',
+    axisHint: '공유 동기',
     axisCategory: 'context',
     options: [
       { id: 'a', label: '같이 웃기', hint: '코미디·가벼운 분위기' },
@@ -145,7 +145,7 @@ const MOVIE_TOGETHER: SurveyStepOutput[] = [
   },
   {
     question: '러닝타임은 얼마가 적당해요?',
-    axisHint: '러닝타임 (rhythm)',
+    axisHint: '러닝타임',
     axisCategory: 'rhythm',
     options: [
       { id: 'a', label: '90분 이하', hint: '짧고 가볍게' },
@@ -157,7 +157,7 @@ const MOVIE_TOGETHER: SurveyStepOutput[] = [
   },
   {
     question: '어떤 분위기가 어울려요?',
-    axisHint: '분위기 (tone)',
+    axisHint: '분위기',
     axisCategory: 'tone',
     options: [
       { id: 'a', label: '따뜻한 분위기', hint: '편안한 감정' },
@@ -175,7 +175,7 @@ const MOVIE_TOGETHER: SurveyStepOutput[] = [
 const SERIES_ALONE: SurveyStepOutput[] = [
   {
     question: '한 번에 얼마나 보고 싶어요?',
-    axisHint: '시청 호흡 (rhythm)',
+    axisHint: '시청 호흡',
     axisCategory: 'rhythm',
     options: [
       { id: 'a', label: '몰아보기', hint: '한 시즌 통째로' },
@@ -187,7 +187,7 @@ const SERIES_ALONE: SurveyStepOutput[] = [
   },
   {
     question: '몇 시즌까지 견딜 수 있어요?',
-    axisHint: '시즌 길이 (pace)',
+    axisHint: '시즌 길이',
     axisCategory: 'pace',
     options: [
       { id: 'a', label: '1 시즌 단편', hint: '명확한 결말' },
@@ -199,7 +199,7 @@ const SERIES_ALONE: SurveyStepOutput[] = [
   },
   {
     question: '캐릭터가 어떻길 바라요?',
-    axisHint: '캐릭터 깊이 (character)',
+    axisHint: '캐릭터 깊이',
     axisCategory: 'character',
     options: [
       { id: 'a', label: '한 명에 깊이 몰입', hint: '주인공 서사' },
@@ -217,7 +217,7 @@ const SERIES_ALONE: SurveyStepOutput[] = [
 const SERIES_TOGETHER: SurveyStepOutput[] = [
   {
     question: '같이 보는 사람의 취향은 어때요?',
-    axisHint: '동반자 취향 (context)',
+    axisHint: '동반자 취향',
     axisCategory: 'context',
     options: [
       { id: 'a', label: '비슷해요', hint: '큰 갈등 없음' },
@@ -229,7 +229,7 @@ const SERIES_TOGETHER: SurveyStepOutput[] = [
   },
   {
     question: '새 시즌 기다리는 게 괜찮아요?',
-    axisHint: '갱신 인내심 (rhythm)',
+    axisHint: '갱신 인내심',
     axisCategory: 'rhythm',
     options: [
       { id: 'a', label: '완결작 선호', hint: '기다리기 싫어요' },
@@ -241,7 +241,7 @@ const SERIES_TOGETHER: SurveyStepOutput[] = [
   },
   {
     question: '같이 볼 때 어떤 장르가 안전해요?',
-    axisHint: '안전 장르 (world)',
+    axisHint: '안전 장르',
     axisCategory: 'world',
     options: [
       { id: 'a', label: '드라마·로맨스', hint: '감정선 위주' },
@@ -259,7 +259,7 @@ const SERIES_TOGETHER: SurveyStepOutput[] = [
 const VARIETY_ALONE: SurveyStepOutput[] = [
   {
     question: '혼자 볼 때 예능은 어떤 역할이에요?',
-    axisHint: '시청 동기 (context)',
+    axisHint: '시청 동기',
     axisCategory: 'context',
     options: [
       { id: 'a', label: '배경 음악처럼', hint: '집안일하며 흘려보기' },
@@ -271,7 +271,7 @@ const VARIETY_ALONE: SurveyStepOutput[] = [
   },
   {
     question: '어떤 형식이 더 끌려요?',
-    axisHint: '예능 형식 (world)',
+    axisHint: '예능 형식',
     axisCategory: 'world',
     options: [
       { id: 'a', label: '관찰 예능', hint: '일상·여행' },
@@ -283,7 +283,7 @@ const VARIETY_ALONE: SurveyStepOutput[] = [
   },
   {
     question: '출연자는 누가 좋아요?',
-    axisHint: '출연자 선호 (character)',
+    axisHint: '출연자 선호',
     axisCategory: 'character',
     options: [
       { id: 'a', label: '익숙한 얼굴', hint: '오래 본 출연자' },
@@ -301,7 +301,7 @@ const VARIETY_ALONE: SurveyStepOutput[] = [
 const VARIETY_TOGETHER: SurveyStepOutput[] = [
   {
     question: '같이 볼 때 무엇이 가장 중요해요?',
-    axisHint: '공유 가치 (context)',
+    axisHint: '공유 가치',
     axisCategory: 'context',
     options: [
       { id: 'a', label: '같이 웃기', hint: '폭소 위주' },
@@ -313,7 +313,7 @@ const VARIETY_TOGETHER: SurveyStepOutput[] = [
   },
   {
     question: '주로 언제 봐요?',
-    axisHint: '시청 시간대 (rhythm)',
+    axisHint: '시청 시간대',
     axisCategory: 'rhythm',
     options: [
       { id: 'a', label: '저녁 식사 중', hint: '식탁에서' },
@@ -325,7 +325,7 @@ const VARIETY_TOGETHER: SurveyStepOutput[] = [
   },
   {
     question: '한 회 길이는 어느 정도가 좋아요?',
-    axisHint: '회차 길이 (pace)',
+    axisHint: '회차 길이',
     axisCategory: 'pace',
     options: [
       { id: 'a', label: '30분 이내', hint: '짧고 부담 없게' },

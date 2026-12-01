@@ -290,7 +290,7 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* 헤더 — 좌:title / 우:search. web profile/page.tsx 헤더 정합 (3탭 공통 search). */}
       <View style={styles.header}>
-        <Text style={styles.title}>Profile</Text>
+        <Text style={styles.title}>프로필</Text>
         {/* 2026-11-27 — 프로필이 다시 탭이 되어 닫기 대신 검색 (제임스 요청, f2f60b7 의 반대). */}
         <Pressable
           style={styles.searchBtn}
@@ -641,9 +641,9 @@ const styles = StyleSheet.create({
   title: {
     color: colors.textPrimary,
     fontSize: 28,
-    letterSpacing: -0.7,
+    letterSpacing: -1, // 2xl -0.035em
     lineHeight: 36,
-    fontFamily: fontsV2.en,
+    fontFamily: fontsV2.title, // 한글 제목 SUIT 900 (Unbounded 는 한글 글리프 없음)
   },
   searchBtn: {
     width: 44,
