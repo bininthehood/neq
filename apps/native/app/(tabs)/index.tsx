@@ -2069,6 +2069,10 @@ export default function DiscoverScreen() {
               onMyOTTSetupNavigate={handleMyOTTSetupNavigate}
               // 4차 — 필터 dropdown 열림 시 케밥 인메뉴 닫기 (동시 오픈 방지).
               onDropdownOpen={() => setCardMenuOpen(false)}
+              // 2026-12-01 — 줄 끝 '초기화'. otts 를 넘기므로 내 OTT 토글도 applyFilterChange 안에서 꺼진다.
+              onReset={() =>
+                applyFilterChange({ type: 'all', origin: 'all', year: 'all', rating: 'all', otts: new Set() })
+              }
             />
             </Animated.View>
           ) : null}
