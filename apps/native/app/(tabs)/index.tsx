@@ -270,6 +270,9 @@ export default function DiscoverScreen() {
   const inMix = mixSeed !== null;
   // 카드 케밥(⋮) 인라인 메뉴 — 1차 MIX 칩이 "별점 밑 chip 같다" 는 피드백으로 교체.
   const [cardMenuOpen, setCardMenuOpen] = useState(false);
+  // 2026-12-01 — 길게 누르기 메뉴는 손가락 근처에서 연다 (케밥으로 열면 null → 케밥 아래 기존 자리).
+  const [cardMenuAt, setCardMenuAt] = useState<{ left: number; top: number } | null>(null);
+  const stackWRef = useRef(0);
 
   // top 전환 시 hold 램프 하드 리셋 (onFinalize 이중 안전망). 일반·큐 덱 공통.
   useEffect(() => {
@@ -1189,8 +1192,16 @@ export default function DiscoverScreen() {
   // 2026-07-10 — hold(long-press) = 케밥 메뉴 열기. holdSV 는 활성화 순간 펄스
   // (SwipeCard worklet 소비 — 선언은 상단 SharedValue 클러스터).
   // 1.1.0 — 길게 누르기 메뉴 = "관심 없음" (+ 일반 덱이면 "큐 시작"). 큐 중에도 연다 (숨김은 큐 덱에도 걸림).
-  function handleHoldMenuOpen() {
-    handleCardMenuPress('long_press');
+  function handleHoldMenuOpen(x: number, y: number) {
+    // 메뉴를 손가락 위에 띄워 손에 가리지 않게. 위 공간이 없으면 아래로, 좌우는 화면 안으로.
+    const MENU_W = 220;
+    const menuH = inMix ? 60 : 104;
+    const W = stackWRef.current || 390;
+    const H = feedH.value || 700;
+    const left = Math.min(Math.max(x - MENU_W / 2, 12), W - MENU_W - 12);
+    const above = y - menuH - 24;
+    const top = above >= 12 ? above : Math.min(y + 24, H - menuH - 12);
+    handleCardMenuPress('long_press', { left, top });
   }
 
   // 2026-07-10 v2 — active 효과 단순화 (사용자 결정). 사전 램프(onBegin 시작)는
@@ -1200,13 +1211,13 @@ export default function DiscoverScreen() {
   const longPress = Gesture.LongPress()
     .minDuration(450)
     .maxDistance(12)
-    .onStart(() => {
+    .onStart((e) => {
       'worklet';
       holdSV.value = withSequence(
         withTiming(1, { duration: 110 }),
         withTiming(0, { duration: 190 }),
       );
-      runOnJS(handleHoldMenuOpen)();
+      runOnJS(handleHoldMenuOpen)(e.x, e.y);
     });
 
   // 2026-07-08 — Seeded Mix 2차: 케밥 메뉴 → 믹스 시작 (덱 주입).
@@ -1214,9 +1225,10 @@ export default function DiscoverScreen() {
   // 선점/DetailSheet 오픈과 원천 분리.
   // 메뉴를 연 경로 — not_interested source (협의체 정의 'long_press', 케밥 버튼은 'kebab_menu')
   const menuViaRef = useRef<'long_press' | 'kebab_menu'>('kebab_menu');
-  function handleCardMenuPress(via: 'long_press' | 'kebab_menu' = 'kebab_menu') {
+  function handleCardMenuPress(via: 'long_press' | 'kebab_menu' = 'kebab_menu', at: { left: number; top: number } | null = null) {
     if (!currentRec) return;
     menuViaRef.current = via;
+    setCardMenuAt(at);
     hapticLight();
     setCardMenuOpen(true);
   }
@@ -1775,6 +1787,7 @@ export default function DiscoverScreen() {
         style={styles.stackWrap}
         onLayout={(e) => {
           feedH.value = e.nativeEvent.layout.height;
+          stackWRef.current = e.nativeEvent.layout.width;
         }}
       >
         {/* 4차-2 — 큐 하이라이트: 솔리드 컨테이너 + 카드 4px 패딩 인셋.
@@ -1926,7 +1939,10 @@ export default function DiscoverScreen() {
               accessibilityLabel="메뉴 닫기"
               testID="card-menu-backdrop"
             />
-            <View style={styles.cardMenu} testID="card-menu">
+            <View
+              style={[styles.cardMenu, cardMenuAt && { top: cardMenuAt.top, left: cardMenuAt.left, right: undefined, width: 220 }]}
+              testID="card-menu"
+            >
               {/* 중첩 큐 금지 — 큐 중엔 "큐 시작" 없이 "관심 없음" 만 */}
               {!inMix && (
                 <Pressable
