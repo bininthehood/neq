@@ -479,5 +479,6 @@ export async function openFilterBar(): Promise<boolean> {
 export async function tapCardMenuItem(label: string, opts: { timeout?: number } = {}): Promise<boolean> {
   if (!(await tapByLabel('card-menu-button', { timeout: opts.timeout ?? 4000 }))) return false;
   await browser.pause(300);
-  return tapByLabel(label, { timeout: 2000 });
+  // 메뉴 항목은 testID(card-menu-detail 등)가 iOS name 을 덮으므로 ~라벨 대신 label predicate
+  return tapByPredicate(`label == "${label}" OR name == "${label}"`, { timeout: 2000 });
 }
