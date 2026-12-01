@@ -21,19 +21,18 @@ export const GESTURE_SCHEME = 'shortform_v1';
 
 // ── 조작 힌트 ──────────────────────────────────────────
 
-export type HintStep = 'swipe_up_next' | 'double_tap_save' | 'swipe_tab' | 'long_press_hide';
-export const HINT_ORDER: HintStep[] = ['swipe_up_next', 'double_tap_save', 'swipe_tab', 'long_press_hide'];
+// 2026-12-01 — 'swipe_tab'(좌우 탭 이동) 제거. 예전 설치의 저장 목록에 남아 있어도 HINT_ORDER 에 없으니 무시된다.
+export type HintStep = 'swipe_up_next' | 'double_tap_save' | 'long_press_hide';
+export const HINT_ORDER: HintStep[] = ['swipe_up_next', 'double_tap_save', 'long_press_hide'];
 /** 이 카드 수(이번 세션에서 본 카드)부터 보여 준다. 첫 카드 · 3번째 카드 · 그 뒤로 한 장씩 띄워서. */
 export const HINT_MIN_CARDS: Record<HintStep, number> = {
   swipe_up_next: 1,
   double_tap_save: 3,
-  swipe_tab: 5,
-  long_press_hide: 7,
+  long_press_hide: 5,
 };
 export const HINT_COPY: Record<HintStep, string> = {
   swipe_up_next: '위로 넘기면 다음 작품이에요',
   double_tap_save: '두 번 톡 치면 저장돼요',
-  swipe_tab: '옆으로 밀면 큐·저장으로 가요',
   long_press_hide: '길게 누르면 관심 없음을 고를 수 있어요',
 };
 
@@ -53,7 +52,7 @@ export async function getHintsDone(): Promise<HintStep[]> {
   }
 }
 
-// 다른 탭(큐·저장의 좌우 스와이프)에서도 완료를 알려야 해서 모듈 구독.
+// 완료 목록 구독 — 발견 화면이 힌트 상태를 다시 그릴 때 쓴다.
 type Listener = (done: HintStep[]) => void;
 const listeners = new Set<Listener>();
 export function subscribeHintsDone(fn: Listener): () => void {

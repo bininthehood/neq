@@ -10,7 +10,6 @@ import { colors, fontsV2 } from '../../lib/tokens';
  *
  * - 아이콘: _design-handoff 정본 SVG 를 템플릿 PNG 로 구운 것(assets/tabs, 25pt @1~3x). 색은 OS 가 칠한다.
  * - 접근성 라벨 = Label 글자(발견·큐·저장·프로필) — E2E tapTab/selectedTab 그대로.
- * - 좌우 스와이프 탭 이동은 router.navigate 라 그대로.
  */
 export default function TabsLayout() {
   return (

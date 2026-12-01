@@ -31,8 +31,6 @@ interface Props {
   pageSV: SharedValue<number>;
   feedH: SharedValue<number>;
   dragY: SharedValue<number>;
-  /** 좌우(탭 이동) 끌기 예고 — 카드가 조금만 따라온다 */
-  dragX: SharedValue<number>;
   immersive?: boolean;
   /** hold(long-press) 활성 펄스 0~1 — top 카드만 최대 4% 눌림 */
   holdSV?: SharedValue<number>;
@@ -72,7 +70,6 @@ export default function SwipeCard({
   pageSV,
   feedH,
   dragY,
-  dragX,
   immersive = false,
   holdSV,
   pressSV,
@@ -104,7 +101,6 @@ export default function SwipeCard({
     if (isTop && pressSV !== undefined) scale = scale * (1 - 0.025 * safe(pressSV.value));
     return {
       transform: [
-        { translateX: safe(dragX.value) },
         { translateY: safe(ty) },
         { scale: safe(scale, 1) },
       ],

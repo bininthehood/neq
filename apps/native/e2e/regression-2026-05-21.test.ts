@@ -16,7 +16,7 @@ import path from 'node:path';
 import {
   waitVisibleCardId,
   swipeFeed,
-  swipeTab,
+  swipeSideways,
   isCardSaved,
   selectedTab,
   dismissSavePromptIfAny,
@@ -410,7 +410,7 @@ describe('P0 — 최근 변경 회귀 (ce94e02 + 0499bb3 revert)', () => {
 // P1 — 핵심 사용자 플로우
 // ──────────────────────────────────────────────────────────
 describe('P1 — 핵심 사용자 플로우', () => {
-  // 2026-11-27 — 1.1.0 숏폼식 조작: 위 = 다음, 아래 = 이전, 더블탭 = 저장, 좌우 = 탭 이동.
+  // 2026-11-27 — 1.1.0 숏폼식 조작: 위 = 다음, 아래 = 이전, 더블탭 = 저장, 좌우 = 아무 동작 없음(2026-12-01).
   // (옛 "좌 = Pass / 우 = Save" 케이스는 이제 탭 이동이라 오류 없음만 보고 통과하던 거짓 통과였음)
   it('Discover — 위로 넘기기 → 다음 작품, 아래로 → 같은 작품 복귀', async () => {
     await dismissSavePromptIfAny();
@@ -452,25 +452,16 @@ describe('P1 — 핵심 사용자 플로우', () => {
     expect(await isCardSaved()).toBe(false);
   });
 
-  it('좌우 스와이프 = 탭 이동 (발견 → 큐 → 저장 → 큐 → 발견)', async () => {
+  it('좌우 스와이프 = 아무 동작 없음 (탭·카드 그대로)', async () => {
     expect(await selectedTab()).toBe('발견');
-    await swipeTab('left');
-    await browser.pause(1000);
-    expect(await selectedTab()).toBe('큐');
-    await swipeTab('left');
-    await browser.pause(1000);
-    expect(await selectedTab()).toBe('저장');
-    // 저장이 끝 — 더 밀어도 그대로 (프로필은 순서에 없음)
-    await swipeTab('left');
-    await browser.pause(1000);
-    expect(await selectedTab()).toBe('저장');
-    await swipeTab('right');
-    await browser.pause(1000);
-    expect(await selectedTab()).toBe('큐');
-    await swipeTab('right');
-    await browser.pause(1000);
-    expect(await selectedTab()).toBe('발견');
-    await capture('p1-04-tab-swipe-back');
+    const id = await waitVisibleCardId();
+    for (const dir of ['left', 'right'] as const) {
+      await swipeSideways(dir);
+      await browser.pause(1000);
+      expect(await selectedTab()).toBe('발견');
+      expect(await waitVisibleCardId()).toBe(id);
+    }
+    await capture('p1-04-sideways-noop');
   });
 
   it('Discover — 카드 탭 → DetailSheet 진입', async () => {

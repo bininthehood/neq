@@ -74,8 +74,6 @@ import {
   classifySwipe,
   lockAxis,
   resolveAxis,
-  tabAfterSwipe,
-  TAB_EVENT_NAME,
   DOUBLE_TAP_MAX_DELAY,
   TAP_MAX_DISTANCE,
   TAP_MAX_MS,
@@ -121,7 +119,6 @@ const FALLBACK_TIMEOUT_MS = 12000;
 // 1.1.0 숏폼식 세로 피드 — 판정은 lib/swipe-classify.ts. 넘김 = 위치 SharedValue(pageSV) 보간.
 const PAGE_MS = 280;
 const PAGE_EASING = Easing.bezier(...easings.enter);
-const SNAPBACK_MS = 200;
 // 관심 없음 퇴장 — 작아지며(0.6) 어둡게 가라앉기, 220ms ease-in (DESIGN.md Motion).
 const HIDE_SINK_MS = 220;
 // 마운트 창: 이전 1장 + 현재 + 다음 3장. 빠르게 연속으로 넘겨 React commit 이 2장 늦어도 빈 화면 없음.
@@ -177,7 +174,6 @@ export default function DiscoverScreen() {
   // 제스처가 요청한 마지막 topIdx — 이 값과 다른 topIdx commit(처음으로·되돌리기·새 로드·큐 전환)은 점프.
   const gestureTopRef = useRef(0);
   const inMixRef = useRef(false);
-  const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
   const [savedIds, setSavedIds] = useState<Set<number>>(new Set());
   // Night Pool 5단계 — "관심 없음" 숨김 키 (movie:1 / tv:1). 덱 파생 단계에서 거른다.
@@ -355,7 +351,6 @@ export default function DiscoverScreen() {
       if (!opts?.silent) {
         setRecs([]);
         setTopIdx(0);
-        dragX.value = 0;
         dragY.value = 0;
       }
       invalidatePrefetchCache();
@@ -611,7 +606,7 @@ export default function DiscoverScreen() {
         setState('error');
       }
     },
-    // dragX / dragY 는 SharedValue ref 이므로 stable. 의존성 0 유지.
+    // dragY 는 SharedValue ref 이므로 stable. 의존성 0 유지.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
@@ -755,7 +750,7 @@ export default function DiscoverScreen() {
     }
   }, [persona.activePersonaId, load]);
 
-  // 조작 힌트 완료 목록 + 온보딩 변형. 큐·저장 탭의 좌우 스와이프 완료도 구독으로 받는다.
+  // 조작 힌트 완료 목록 + 온보딩 변형.
   useEffect(() => {
     void getHintsDone().then(setHintsDone);
     return subscribeHintsDone(setHintsDone);
@@ -964,16 +959,6 @@ export default function DiscoverScreen() {
       track('card_swiped', { direction: action === 'next' ? 'up' : 'down', tmdb_id: rec.tmdbId, title: rec.title });
     }
     if (action === 'next') completeHint('swipe_up_next');
-  }
-
-  /** 좌우 스와이프 = 탭 이동 (발견 ↔ 큐 ↔ 저장). 발견에서 오른쪽(이전 탭)은 없음. */
-  function onTabSwipe(action: 'tab_next' | 'tab_prev') {
-    const to = tabAfterSwipe('index', action);
-    if (!to) return;
-    hapticLight();
-    track('tab_swiped', { from: TAB_EVENT_NAME.index, to: TAB_EVENT_NAME[to] });
-    completeHint('swipe_tab');
-    router.navigate(to === 'mix' ? '/mix' : '/saved');
   }
 
   // ── 조작 힌트 (온보딩 A안) ──
@@ -1270,9 +1255,7 @@ export default function DiscoverScreen() {
     setMixCandidatesLoaded(false);
     mixQueueRef.current = [];
     mixHydratingRef.current = false;
-    cancelAnimation(dragX);
     cancelAnimation(dragY);
-    dragX.value = 0;
     dragY.value = 0;
 
     // DetailSheet 의 related fetch 패턴 재사용 — variety 는 TMDB TV(series) 매핑.
@@ -1355,9 +1338,7 @@ export default function DiscoverScreen() {
     setMixDeck([]);
     setMixTopIdx(0);
     setMixCandidatesLoaded(false);
-    cancelAnimation(dragX);
     cancelAnimation(dragY);
-    dragX.value = 0;
     dragY.value = 0;
   }
 
@@ -1604,12 +1585,10 @@ export default function DiscoverScreen() {
       // 방향 잠금: 처음 10px 움직인 축으로 고정 (그 전엔 큰 쪽).
       axisSV.value = lockAxis(axisSV.value, e.translationX, e.translationY);
       if (resolveAxis(axisSV.value, e.translationX, e.translationY) === 1) {
-        // 좌우 = 탭 이동 예고 — 카드는 조금만 따라온다.
+        // 좌우 = 아무 동작 없음 (2026-12-01) — 카드는 제자리.
         dragY.value = 0;
-        dragX.value = Math.max(-36, Math.min(36, e.translationX * 0.2));
         return;
       }
-      dragX.value = 0;
       const target = pageTargetSV.value;
       const atFirst = target <= 0;
       const atEnd = target >= deckLenSV.value;
@@ -1633,7 +1612,6 @@ export default function DiscoverScreen() {
         hasPrev: target > 0,
         hasNext: target < deckLenSV.value,
       });
-      dragX.value = withTiming(0, { duration: SNAPBACK_MS, easing: PAGE_EASING });
       if (action === 'next' || action === 'prev') {
         const t = target + (action === 'next' ? 1 : -1);
         settlePage(t);
@@ -1642,7 +1620,6 @@ export default function DiscoverScreen() {
       }
       // 제자리 복귀 (보간 중 잡았다 놓은 경우도 target 으로)
       settlePage(target);
-      if (action === 'tab_next' || action === 'tab_prev') runOnJS(onTabSwipe)(action);
     })
     .onFinalize(() => {
       // 취소(시스템 제스처 등)로 끝나도 위치가 어중간하게 남지 않게
@@ -1868,7 +1845,7 @@ export default function DiscoverScreen() {
         )}
 
         {(state === 'ready' || inMix) && feedWindow.length > 0 && (
-          // 1.1.0 — 더블탭(저장)·탭(상세)·팬(넘김·탭 이동) 은 배타, longPress(메뉴)는 시간 조건이 달라 병행.
+          // 1.1.0 — 더블탭(저장)·탭(상세)·팬(위·아래 넘김) 은 배타, longPress(메뉴)는 시간 조건이 달라 병행.
           // 한 번 탭은 더블탭 실패를 기다린다 (DOUBLE_TAP_MAX_DELAY).
           <GestureDetector
             gesture={Gesture.Simultaneous(Gesture.Exclusive(doubleTap, tap, pan), longPress)}
@@ -1889,7 +1866,6 @@ export default function DiscoverScreen() {
                     pageSV={pageSV}
                     feedH={feedH}
                     dragY={dragY}
-                    dragX={dragX}
                     immersive={isTop && immersive}
                     holdSV={holdSV}
                     pressSV={pressSV}

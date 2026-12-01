@@ -49,15 +49,17 @@ describe('조작 힌트 — 한 번에 하나씩', () => {
   it('앞 힌트가 안 끝났으면 뒤 힌트로 건너뛰지 않음', () => {
     expect(nextHint([], 10)).toBe('swipe_up_next');
   });
-  it('이후 좌우 탭 이동 → 길게 누르기 → 끝', () => {
-    expect(nextHint(['swipe_up_next', 'double_tap_save'], 5)).toBe('swipe_tab');
-    expect(nextHint(['swipe_up_next', 'double_tap_save', 'swipe_tab'], 7)).toBe('long_press_hide');
+  it('이후 길게 누르기(5번째 카드) → 끝', () => {
+    expect(nextHint(['swipe_up_next', 'double_tap_save'], 4)).toBeNull();
+    expect(nextHint(['swipe_up_next', 'double_tap_save'], 5)).toBe('long_press_hide');
+    expect(nextHint(['swipe_up_next', 'double_tap_save', 'long_press_hide'], 99)).toBeNull();
+    // 예전 설치에 남은 'swipe_tab' 은 무시
     expect(nextHint(['swipe_up_next', 'double_tap_save', 'swipe_tab', 'long_press_hide'], 99)).toBeNull();
   });
   it('완료 저장은 한 번만', async () => {
-    expect(await markHintDone('swipe_tab')).toBe(true);
-    expect(await markHintDone('swipe_tab')).toBe(false);
-    expect(await getHintsDone()).toEqual(['swipe_tab']);
+    expect(await markHintDone('long_press_hide')).toBe(true);
+    expect(await markHintDone('long_press_hide')).toBe(false);
+    expect(await getHintsDone()).toEqual(['long_press_hide']);
   });
 });
 

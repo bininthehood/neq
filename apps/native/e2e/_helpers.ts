@@ -366,7 +366,7 @@ export async function ensureOnboardedOrSkip(): Promise<boolean> {
 }
 
 // ── 1.1.0 숏폼식 세로 피드 (2026-11-27) ──────────────────────────────
-// 위 = 다음, 아래 = 이전, 좌우 = 탭 이동, 더블탭 = 저장, 길게 누르기 = 메뉴(관심 없음).
+// 위 = 다음, 아래 = 이전, 좌우 = 아무 동작 없음, 더블탭 = 저장, 길게 누르기 = 메뉴(관심 없음).
 // 피드는 이전 1장 + 현재 + 다음 3장을 마운트하고 화면 밖 카드는 y 가 ±화면높이 → page source 의
 // y 좌표로 "지금 보이는 카드"를 고른다 (렌더 순서로 맨 위 카드를 고르던 옛 방식은 더 이상 안 맞음).
 
@@ -412,8 +412,8 @@ export async function swipeFeed(dir: 'up' | 'down', opts: { duration?: number } 
   });
 }
 
-/** 좌우 = 탭 이동. 'left' = 손가락 왼쪽 = 다음 탭(발견 → 큐 → 저장). */
-export async function swipeTab(dir: 'left' | 'right'): Promise<void> {
+/** 좌우 끌기 — 2026-12-01 부터 아무 동작 없음(탭·카드 그대로)을 확인할 때 쓴다. */
+export async function swipeSideways(dir: 'left' | 'right'): Promise<void> {
   const { width, height } = await browser.getWindowSize();
   const y = Math.round(height * 0.5);
   const l = Math.round(width * 0.15);
