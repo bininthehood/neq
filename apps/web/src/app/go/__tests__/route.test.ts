@@ -1,0 +1,73 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { GET } from "../route";
+
+const fetchMock = vi.fn();
+
+function req(qs: string, ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)") {
+  return new NextRequest(`https://neq.me/go?${qs}`, { headers: { "user-agent": ua } });
+}
+function captured() {
+  return JSON.parse(fetchMock.mock.calls[0][1].body);
+}
+
+beforeEach(() => {
+  fetchMock.mockReset().mockResolvedValue(new Response("{}"));
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+  vi.stubEnv("APPSTORE_PROVIDER_TOKEN", "");
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe("GET /go", () => {
+  it.each(["friends", "friends2", "community", "ig_bio", "web_landing"])("허용 출처 %s 그대로 기록·ct", async (s) => {
+    const res = await GET(req(`utm_source=${s}&utm_campaign=launch`));
+    expect(res.status).toBe(302);
+    const loc = new URL(res.headers.get("location")!);
+    expect(loc.host).toBe("apps.apple.com");
+    expect(loc.pathname).toBe("/app/apple-store/id6773622396");
+    expect(loc.searchParams.get("ct")).toBe(s);
+    expect(loc.searchParams.get("mt")).toBe("8");
+    const body = captured();
+    expect(body.event).toBe("store_redirect");
+    expect(body.properties).toMatchObject({ source: s, campaign: "launch", ua_platform: "ios", is_internal: false });
+  });
+
+  it("기타·누락 출처는 other 로 기록하고 리다이렉트는 정상", async () => {
+    for (const qs of ["utm_source=ig_post", ""]) {
+      fetchMock.mockClear();
+      const res = await GET(req(qs, "Mozilla/5.0 (Linux; Android 14)"));
+      expect(res.status).toBe(302);
+      expect(new URL(res.headers.get("location")!).searchParams.get("ct")).toBe("other");
+      expect(captured().properties).toMatchObject({ source: "other", campaign: null, ua_platform: "android" });
+    }
+  });
+
+  it("internal=1 이면 is_internal=true, 데스크톱 판별", async () => {
+    await GET(req("utm_source=ig_bio&internal=1", "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)"));
+    expect(captured().properties).toMatchObject({ is_internal: true, ua_platform: "desktop" });
+  });
+
+  it("pt 는 env 있을 때만", async () => {
+    let loc = new URL((await GET(req("utm_source=ig_bio"))).headers.get("location")!);
+    expect(loc.searchParams.has("pt")).toBe(false);
+    vi.stubEnv("APPSTORE_PROVIDER_TOKEN", "12345");
+    loc = new URL((await GET(req("utm_source=ig_bio"))).headers.get("location")!);
+    expect(loc.searchParams.get("pt")).toBe("12345");
+  });
+
+  it("PostHog 실패해도 302", async () => {
+    fetchMock.mockRejectedValue(new Error("down"));
+    expect((await GET(req("utm_source=ig_bio"))).status).toBe(302);
+  });
+
+  it("속성에 IP·UA 원문 없음", async () => {
+    await GET(req("utm_source=ig_bio"));
+    const s = JSON.stringify(captured());
+    expect(s).not.toContain("iPhone OS");
+    expect(captured().properties.$process_person_profile).toBe(false);
+  });
+});
