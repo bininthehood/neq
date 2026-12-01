@@ -49,6 +49,9 @@ const CARD_INK = ['rgba(4,20,24,0)', 'rgba(4,20,24,0.82)', 'rgba(4,20,24,0.96)']
 const ON_INK = palette.dark;
 // 위 잉크 — 테두리 대신 포스터 위 칩·헤더 버튼 받침 + 깊이 (2026-12-01 카드 유리 테두리 제거)
 const TOP_INK = ['rgba(4,20,24,0.42)', 'rgba(4,20,24,0)'] as const;
+// 친구 메모 쪽지 — 포스터 위라 테마 무관. 종이 = 청록 기운 흰색, 잉크 = 청록 잉크(본문색) — 14:1
+const MEMO_PAPER = '#EEF6F4';
+const MEMO_INK = '#0F2A2F';
 const HANGUL = /[\u3131-\uD79D]/;
 /** 액션바(64)와 떠 있는 탭바가 카드 아래를 덮으므로 정보 영역을 그만큼 올린다 (index.tsx·SkeletonCard 와 공유). */
 export const CARD_BOTTOM_OVERLAY = 64 + TAB_BAR_SPACE;
@@ -364,21 +367,24 @@ const styles = StyleSheet.create({
     gap: 6,
     alignItems: 'center',
   },
-  // 친구 메모 — 카드 우상단(케밥 44 아래), 라임 채움, SUIT 800 12, -6°, radius 12 (DESIGN.md States)
+  // 친구 메모 — 카드 우상단, 위치·문구 그대로. 2026-12-01: 라임 알약 → 종이 쪽지 + 잉크 글씨,
+  // 기울기 -6° → -2°, 모서리 작게(쪽지). 종이색은 청록 기운 흰색(크림·베이지 금지, DESIGN.md 피해야 할 인상).
+  // 제임스 확인 중 — 되돌리기 쉽게 이 블록만 따로 커밋.
   memoSticker: {
     position: 'absolute',
     top: MEMO_TOP,
     right: 16,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-    backgroundColor: ON_INK.lime,
-    transform: [{ rotate: '-6deg' }],
+    paddingTop: 5,
+    paddingBottom: 6,
+    borderRadius: 3,
+    backgroundColor: MEMO_PAPER,
+    transform: [{ rotate: '-2deg' }],
   },
   memoText: {
     fontFamily: fontsV2.bodyHeavy,
     fontSize: 12,
-    color: ON_INK.textInverse,
+    color: MEMO_INK,
   },
   // 더블탭 저장 "찜!" 스티커 — 카드 위쪽 가운데. 색은 palette.dark 문자열(Animated 정적 style 규칙)
   dragSticker: {
