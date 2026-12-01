@@ -93,6 +93,8 @@ describe("'내 OTT 만 보기' Discover 토글 (1.0.3 train)", () => {
     await tapTab('발견');
     await browser.pause(1500);
     await closeFilterDropdownIfOpen();
+    const { openFilterBar } = await import('./_helpers');
+    await openFilterBar();
     await capture('myott-00-initial');
   });
 

@@ -53,12 +53,43 @@ export function IconRewind({ size = 20, color = '#000' }: IconProps) {
   );
 }
 
+// 2026-12-01 — SF Symbols `square.and.arrow.up` 톤: 선 1.6 균일·둥근 끝 (DESIGN.md Iconography).
 export function IconShare({ size = 20, color = '#000' }: IconProps) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path d="M4 14v6a2 2 0 002 2h12a2 2 0 002-2v-6" stroke={color} strokeWidth={1.2} strokeLinecap="square" />
-      <Line x1="12" y1="3" x2="12" y2="16" stroke={color} strokeWidth={2} strokeLinecap="square" />
-      <Polyline points="8 7 12 3 16 7" stroke={color} strokeWidth={1.2} fill="none" strokeLinecap="square" />
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M8 10H7a2 2 0 00-2 2v7a2 2 0 002 2h10a2 2 0 002-2v-7a2 2 0 00-2-2h-1" />
+      <Line x1="12" y1="3" x2="12" y2="14" />
+      <Polyline points="8.5 6.5 12 3 15.5 6.5" />
+    </Svg>
+  );
+}
+
+// 2026-12-01 — 처음 작품으로 (SF `arrow.up`). 조작이 위·아래 넘김이라 위쪽 화살표.
+export function IconArrowUp({ size = 20, color = '#000' }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Line x1="12" y1="20" x2="12" y2="4" />
+      <Polyline points="5.5 10.5 12 4 18.5 10.5" />
+    </Svg>
+  );
+}
+
+// 2026-12-01 — 발견 헤더 필터 토글 (SF `line.3.horizontal.decrease` 톤).
+export function IconFilter({ size = 20, color = '#000' }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round">
+      <Line x1="3" y1="5.5" x2="17" y2="5.5" />
+      <Line x1="5.5" y1="10" x2="14.5" y2="10" />
+      <Line x1="8" y1="14.5" x2="12" y2="14.5" />
+    </Svg>
+  );
+}
+
+export function IconPlus({ size = 16, color = '#000' }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round">
+      <Line x1="10" y1="4" x2="10" y2="16" />
+      <Line x1="4" y1="10" x2="16" y2="10" />
     </Svg>
   );
 }

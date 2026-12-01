@@ -466,3 +466,18 @@ export async function selectedTab(): Promise<string | null> {
   }
   return null;
 }
+
+/** 2026-12-01 — 발견 필터 칩 줄은 기본 숨김. 칩이 안 보이면 헤더 필터 아이콘으로 연다. */
+export async function openFilterBar(): Promise<boolean> {
+  if ((await browser.getPageSource()).includes('유형 필터')) return true;
+  if (!(await tapByLabel('filter-toggle', { timeout: 4000 }))) return false;
+  await browser.pause(500);
+  return (await browser.getPageSource()).includes('유형 필터');
+}
+
+/** 2026-12-01 — 상세보기·새 추천은 카드 ⋮ 메뉴로 이동. 메뉴를 열고 항목을 누른다. */
+export async function tapCardMenuItem(label: string, opts: { timeout?: number } = {}): Promise<boolean> {
+  if (!(await tapByLabel('card-menu-button', { timeout: opts.timeout ?? 4000 }))) return false;
+  await browser.pause(300);
+  return tapByLabel(label, { timeout: 2000 });
+}
