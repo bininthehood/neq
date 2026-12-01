@@ -14,7 +14,7 @@ import {
 } from 'posthog-react-native';
 import Constants from 'expo-constants';
 import { AccessibilityInfo, Platform } from 'react-native';
-import { isLiquidGlassAvailable } from 'expo-glass-effect';
+import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { env } from '../lib/env';
 import { GESTURE_SCHEME, getOnboardingVariant } from '../lib/onboarding';
 import { attachPostHogInstance, detachPostHogInstance } from '../lib/analytics';
@@ -91,6 +91,12 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
         glass = isLiquidGlassAvailable();
       } catch {}
       client.register({ glass_available: glass });
+      // 2026-12-01 — GlassSurface 판정의 두 번째 조건(UIGlassEffect 런타임 존재). false 면 대체 면.
+      let glassApi = false;
+      try {
+        glassApi = isGlassEffectAPIAvailable();
+      } catch {}
+      client.register({ glass_effect_api: glassApi });
       AccessibilityInfo.isReduceTransparencyEnabled()
         .then((v) => client.register({ reduce_transparency: v }))
         .catch(() => {});
