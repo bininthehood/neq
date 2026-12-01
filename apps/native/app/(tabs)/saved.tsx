@@ -578,7 +578,7 @@ export default function SavedScreen() {
                 title/search 는 양 끝 (justify-content: space-between). */}
       <View style={styles.header}>
         <View style={styles.titleSlot}>
-          <Text style={styles.title}>저장</Text>
+          <Text style={styles.title}>Saved</Text>
         </View>
         {/* 2026-11-27 — 헤더 우상단 = 검색 (프로필은 탭바, 제임스 요청). */}
         <Pressable
@@ -1505,9 +1505,9 @@ const styles = StyleSheet.create({
   title: {
     color: colors.textPrimary,
     fontSize: 28,
-    letterSpacing: -1, // 2xl -0.035em
+    letterSpacing: -0.7,
     lineHeight: 36,
-    fontFamily: fontsV2.title, // 한글 제목 SUIT 900 (Unbounded 는 한글 글리프 없음)
+    fontFamily: fontsV2.en,
   },
   // viewMode segmented 컨테이너 + 버튼 (3-way grid/list/preview).
   segmented: {
