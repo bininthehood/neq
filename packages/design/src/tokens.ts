@@ -210,6 +210,14 @@ export interface ShadowNativeStyle {
 }
 
 export const shadowsNative = {
+  // 2026-12-01 테두리 대신 깊이 — 청록 잉크 그림자, 넓고 옅게 (다크·라이트 공용)
+  soft: {
+    shadowColor: '#04141A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    elevation: 4,
+  },
   // 0 1px 3px rgba(0,0,0,0.20)
   sm: {
     shadowColor: '#000',

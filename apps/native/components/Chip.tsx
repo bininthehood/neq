@@ -63,16 +63,13 @@ const styles = StyleSheet.create({
     height: CHIP_HEIGHT,
     paddingHorizontal: spacing.sm + 4,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.surfaceRaised,
   },
   chipSelected: {
     backgroundColor: colors.lime,
-    borderColor: colors.lime,
   },
-  // 유리 칩 — 배경·테두리는 GlassSurface 가 그린다
-  chipGlass: { backgroundColor: 'transparent', borderWidth: 0 },
+  // 유리 칩 — 배경은 GlassSurface 가 그린다
+  chipGlass: { backgroundColor: 'transparent' },
   // 비활성은 글자만 흐리게 — 유리 조상에 opacity 를 걸면 유리가 안 그려진다(GlassSurface 주석)
   textDisabled: { opacity: 0.5 },
   text: {

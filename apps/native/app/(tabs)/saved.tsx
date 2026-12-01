@@ -970,7 +970,7 @@ export default function SavedScreen() {
             key={o.key}
             style={({ pressed }) => [
               styles.reportOption,
-              { backgroundColor: o.bg, borderColor: o.border },
+              { backgroundColor: o.bg },
               pressed && { opacity: 0.8 },
             ]}
             onPress={() => {
@@ -1508,8 +1508,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
     borderRadius: 999,
     padding: 2,
   },
@@ -1620,8 +1618,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 999,
     backgroundColor: colors.aquaDim,
-    borderWidth: 1,
-    borderColor: colors.aquaBorder,
   },
   activeChipIcon: {
     width: 14,
@@ -1745,7 +1741,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: radius.toast,
-    borderWidth: 1,
     marginBottom: spacing.sm,
   },
   reportOptionText: {

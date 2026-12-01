@@ -254,15 +254,12 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 4,
     backgroundColor: colors.surface,
     borderRadius: radius.toast,
-    borderWidth: 1,
     marginBottom: spacing.xs + 2,
   },
   personaRowActive: {
-    borderColor: colors.aquaBorder,
+    backgroundColor: colors.aquaDim,
   },
-  personaRowInactive: {
-    borderColor: colors.borderSubtle,
-  },
+  personaRowInactive: {},
   personaRowPressed: {
     opacity: 0.7,
   },
@@ -305,8 +302,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     backgroundColor: colors.surface,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
     borderStyle: 'dashed',
     alignItems: 'center',
     marginTop: spacing.xs,
@@ -356,8 +351,6 @@ const styles = StyleSheet.create({
   },
   modalInput: {
     backgroundColor: colors.surfaceSunken,
-    borderWidth: 1,
-    borderColor: colors.border,
     borderRadius: radius.full,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 4,

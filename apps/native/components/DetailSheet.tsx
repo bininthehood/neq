@@ -1835,8 +1835,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.toast,
     ...shadowsNative.dropdown,
     zIndex: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   detailMenuItem: {
     paddingHorizontal: spacing.sm + 4,
@@ -1858,14 +1856,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   // 2026-06-15 (build 27) — disabled 상태 (회색, 사용자 결정). hidden 아님.
   // surfaceRaised 그대로 두고 opacity 만 낮춰 면적 인지는 유지, 색채 위계만 강등.
   // 아이콘 색은 button 자체가 아닌 IconChevron color prop 으로 textMuted 전달.
   // 히어로·본문 위에 뜨는 헤더 버튼 — 유리 (DESIGN.md Material). 비활성은 아이콘 색만.
-  topNavBtnGlass: { backgroundColor: 'transparent', borderWidth: 0 },
+  topNavBtnGlass: { backgroundColor: 'transparent' },
   topNavBtnDisabled: {
     opacity: 0.55,
   },
@@ -1977,8 +1973,6 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     overflow: 'hidden',
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 6,
@@ -2058,8 +2052,6 @@ const styles = StyleSheet.create({
     minHeight: 44, // 모바일 터치 타겟
     backgroundColor: colors.surfaceRaised,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   providerChipIcon: {
     width: 20,
@@ -2101,17 +2093,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.lime,
-    borderWidth: 1,
-    borderColor: colors.lime,
     minHeight: 48,
   },
-  // 저장됨 상태 — #5: 배경 투명 + accent text/icon 유지 → "떠 있는" 느낌.
-  // solid pill(surface-raised) 제거, accent-border 로만 윤곽. subtle shadow 로 부양감.
-  // amber 카운트 제외 (Save = 브랜드 닻, DESIGN.md L37).
+  // 저장됨 상태 — raised 면 + 라임 글자. 2026-12-01 테두리 제거(윤곽선 → 면 대비).
   ctaPrimarySaved: {
-    backgroundColor: 'transparent',
-    borderColor: colors.limeText,
-    ...shadowsNative.sm,
+    backgroundColor: colors.surfaceRaised,
   },
   ctaPrimaryText: {
     color: colors.textInverse,
@@ -2130,8 +2116,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
     minHeight: 48,
   },
   // 2026-06-11 (build 21) — detail mode 의 공유 버튼. 라벨 제거, 아이콘만 + 44×44 square.
@@ -2145,8 +2129,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   // 관심 없음 — 저장(라임 primary) 옆 보조 버튼. 치우는 동작이라 라임·아쿠아 없이 중성 면.
   ctaHide: {
@@ -2156,8 +2138,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   ctaHideText: {
     color: colors.textPrimary,
@@ -2225,8 +2205,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.thumb,
     overflow: 'hidden',
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
     marginBottom: 6,
   },
   // D-1 (2026-05-19 정합 audit) — web `<PosterFallback size="xs" />` 정본 포팅.
@@ -2239,8 +2217,6 @@ const styles = StyleSheet.create({
     gap: 4,
     padding: 6,
     backgroundColor: colors.surfaceSunken,
-    borderWidth: 1,
-    borderColor: colors.border,
     borderStyle: 'dashed',
   },
   // 제목 — Instrument Serif italic, text-base(16), weight 500,
@@ -2323,8 +2299,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.thumb,
     overflow: 'hidden',
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
     marginBottom: 8,
   },
   // 2026-06-15 (build 27 fix iter2) — 3-col grid 전환에 따른 폰트 한 단계 축소.
@@ -2362,8 +2336,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfaceRaised,
   },
   subScreenRetryText: {
     color: colors.textPrimary,

@@ -290,15 +290,12 @@ const styles = StyleSheet.create({
     height: 36,
     paddingHorizontal: spacing.sm + 4,
     borderRadius: radius.full,
-    borderWidth: 1,
   },
   chipIdle: {
-    backgroundColor: colors.surface,
-    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfaceRaised,
   },
   chipOpen: {
     backgroundColor: colors.aquaDim,
-    borderColor: colors.aquaBorder,
   },
   chipPressed: {
     opacity: 0.85,
@@ -333,8 +330,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs + 2,
     borderRadius: radius.toast,
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
     // shadow-lg 근사 — Quiet Ink: 과한 glow 금지, 옅은 elevation.
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },

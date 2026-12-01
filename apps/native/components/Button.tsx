@@ -1,8 +1,8 @@
 /**
  * 공용 버튼 (Night Pool).
  * - primary: 라임 채움 + textInverse — 주요 CTA 전용. 한 화면 라임 채움 3개 이하(anti-slop #11).
- * - secondary: raised 면 + 1px border — 4단계 유리 전 대체 모양.
- * - ghost: 투명 + 1px border.
+ * - secondary: raised 면 (테두리 없음 — 2026-12-01 면 대비로 깊이).
+ * - ghost: 투명, 글자만 (iOS plain 버튼).
  * 높이 44(sm 36 + hitSlop), 알약형, SUIT 600. 젤리 프레스.
  */
 import { type ReactNode } from 'react';
@@ -69,13 +69,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
     borderRadius: radius.full,
-    borderWidth: 1,
   },
   md: { minHeight: 44, paddingHorizontal: spacing.lg },
   sm: { minHeight: 36, paddingHorizontal: spacing.md },
-  primary: { backgroundColor: colors.lime, borderColor: colors.lime },
-  secondary: { backgroundColor: colors.surfaceRaised, borderColor: colors.border },
-  ghost: { backgroundColor: 'transparent', borderColor: colors.border },
+  primary: { backgroundColor: colors.lime },
+  secondary: { backgroundColor: colors.surfaceRaised },
+  ghost: { backgroundColor: 'transparent' },
   disabled: { opacity: 0.45 },
   label: { fontFamily: fontsV2.bodySemi, fontSize: 15 },
   labelSm: { fontSize: 13 },

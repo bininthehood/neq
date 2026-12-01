@@ -155,8 +155,6 @@ const styles = StyleSheet.create({
   },
   buttonIdle: {
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.aquaBorder,
   },
   buttonDone: {
     backgroundColor: colors.surface,

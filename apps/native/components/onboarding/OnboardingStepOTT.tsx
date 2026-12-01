@@ -98,7 +98,6 @@ export default function OnboardingStepOTT({
                 styles.row,
                 {
                   backgroundColor: on ? colors.surfaceRaised : colors.surface,
-                  borderColor: on ? colors.limeText : colors.border,
                   opacity: isComingSoon ? 0.5 : pressed ? 0.92 : 1,
                 },
               ]}
@@ -201,7 +200,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 10,
-    borderWidth: 1,
   },
   logo: {
     width: 36,

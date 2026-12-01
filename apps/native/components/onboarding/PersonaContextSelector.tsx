@@ -153,8 +153,7 @@ function Pill({
       style={({ pressed }) => [
         styles.pill,
         {
-          backgroundColor: selected ? colors.lime : colors.surface,
-          borderColor: selected ? colors.lime : colors.border,
+          backgroundColor: selected ? colors.lime : colors.surfaceRaised,
         },
         pressed && { opacity: 0.85 },
       ]}
@@ -209,7 +208,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 999,
-    borderWidth: 1,
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',

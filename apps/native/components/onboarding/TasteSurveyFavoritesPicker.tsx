@@ -427,8 +427,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.surfaceSunken,
     color: colors.textPrimary,
     fontSize: fontSizePx.sm,

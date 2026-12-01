@@ -84,8 +84,7 @@ export default function OnboardingStepTaste({ onNext, initialGenres = [] }: Prop
               style={({ pressed }) => [
                 styles.chip,
                 {
-                  backgroundColor: on ? colors.lime : colors.surface,
-                  borderColor: on ? colors.lime : colors.border,
+                  backgroundColor: on ? colors.lime : colors.surfaceRaised,
                   opacity: pressed ? 0.85 : 1,
                 },
               ]}
@@ -173,7 +172,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 11,
     borderRadius: 22,
-    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
   },

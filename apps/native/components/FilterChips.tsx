@@ -421,8 +421,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     backgroundColor: colors.surfaceRaised,
     borderRadius: radius.toast,
-    borderWidth: 1,
-    borderColor: colors.border,
     // T-2 — dropdown 그림자 var(--shadow-dropdown). shadowsNative 헬퍼 경유.
     ...shadowsNative.dropdown,
     zIndex: 100,

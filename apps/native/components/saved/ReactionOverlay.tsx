@@ -25,35 +25,30 @@ export const REACTION_OPTIONS: {
   label: string;
   bg: string;
   color: string;
-  border: string;
 }[] = [
   {
     key: 'loved',
     label: '인생작',
     bg: colors.limeDim,
     color: colors.textPrimary,
-    border: colors.limeDim,
   },
   {
     key: 'good',
     label: '괜찮았어',
-    bg: colors.surface,
+    bg: colors.surfaceRaised,
     color: colors.textSecondary,
-    border: colors.border,
   },
   {
     key: 'meh',
     label: '별로였어',
-    bg: colors.surface,
+    bg: colors.surfaceRaised,
     color: colors.textMeta,
-    border: colors.border,
   },
   {
     key: 'dropped',
     label: '안 맞았어',
     bg: colors.dangerDim,
     color: colors.danger,
-    border: 'transparent',
   },
 ];
 
@@ -108,7 +103,6 @@ export default function ReactionOverlay({
                 styles.reactionBtn,
                 {
                   backgroundColor: r.bg,
-                  borderColor: r.border,
                 },
                 pressed && { transform: [{ scale: 0.95 }] },
               ]}
@@ -167,7 +161,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.toast,
-    borderWidth: 1,
   },
   reactionLabel: {
     fontSize: 12,

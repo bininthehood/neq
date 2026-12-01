@@ -104,8 +104,7 @@ const styles = StyleSheet.create({
   },
   quoteWrap: {
     backgroundColor: colors.aquaDim,
-    borderLeftWidth: 2,
-    borderLeftColor: colors.aquaText,
+    borderRadius: radius.toast,
     paddingHorizontal: 20,
     paddingVertical: 20,
     marginBottom: spacing.lg,
@@ -160,9 +159,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: 'transparent',
+    backgroundColor: colors.surfaceRaised,
   },
   retryLabel: {
     color: colors.textSecondary,

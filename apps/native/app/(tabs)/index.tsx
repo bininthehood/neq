@@ -2246,8 +2246,6 @@ const styles = StyleSheet.create({
     maxWidth: 260,
     padding: spacing.sm,
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
     borderRadius: radius.toast,
     zIndex: 30,
     ...shadowsNative.dropdown,

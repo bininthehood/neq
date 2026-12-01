@@ -103,10 +103,10 @@ const ActionBar = forwardRef<View, Props>(function ActionBar(
           style={[
             styles.saveBtn,
             saveActive
-              ? { backgroundColor: t.lime, borderColor: t.lime }
+              ? { backgroundColor: t.lime }
               : glass
-                ? { backgroundColor: 'transparent', borderColor: 'transparent', shadowOpacity: 0 } // 유리는 그림자 없이(투명 면 그림자 = 오프스크린 렌더)
-                : { backgroundColor: t.surfaceRaised, borderColor: t.border },
+                ? { backgroundColor: 'transparent', shadowOpacity: 0 } // 유리는 그림자 없이(투명 면 그림자 = 오프스크린 렌더)
+                : { backgroundColor: t.surfaceRaised },
             saveFlash && [styles.saveBtnFlash, { shadowColor: t.lime }],
             saveBtnAnimStyle,
           ]}
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
   },
-  // 원형 버튼 44. 배경은 GlassSurface(유리 또는 raised + 1px border 대체).
+  // 원형 버튼 44. 배경은 GlassSurface(유리 또는 raised 면 + 부드러운 그림자 대체).
   iconBtn: {
     width: 44,
     height: 44,
@@ -170,7 +170,6 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: radius.save,
-    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadowsNative.md,

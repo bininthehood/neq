@@ -36,12 +36,7 @@ export default function OnboardingStepHello({ onNext, initialName = '' }: Props)
         <Text style={styles.heading}>먼저, 어떻게 부를까요?</Text>
         <Text style={styles.subtitle}>리포트와 추천 메시지에 사용해요</Text>
 
-        <View
-          style={[
-            styles.inputBox,
-            { borderColor: hasValue ? colors.aquaBorder : colors.border },
-          ]}
-        >
+        <View style={styles.inputBox}>
           <Text style={styles.inputLabel}>이름</Text>
           <TextInput
             value={name}
@@ -113,7 +108,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 10,
     backgroundColor: colors.surface,
-    borderWidth: 1,
   },
   inputLabel: {
     fontFamily: fontsV2.bodySemi,

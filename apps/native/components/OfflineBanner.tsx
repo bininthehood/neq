@@ -46,7 +46,7 @@ export function OfflineBanner() {
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
         testID="offline-banner"
-        style={[styles.card, !glass && { backgroundColor: t.surfaceRaised, borderColor: t.border, borderWidth: 1 }]}
+        style={[styles.card, !glass && { backgroundColor: t.surfaceRaised }]}
       >
         {glass && <GlassSurface radius={radius.toast} />}
         <View style={styles.dot} />
