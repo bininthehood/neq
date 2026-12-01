@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import {
   View,
-  Text,
   Pressable,
   StyleSheet,
   ScrollView,
 } from 'react-native';
+import { Text } from '../Text';
 import { Image } from 'expo-image';
 import { getOTTIcon } from '@neq/core';
-import { colors, spacing, fonts, fontSizePx } from '../../lib/tokens';
+import { colors, spacing, fontSizePx, fontsV2, radius } from '../../lib/tokens';
 import { setSubscribedOtt } from '../../lib/store';
 import { OTT_OPTIONS } from './data';
 import { IconCheck } from '../Icons';
@@ -29,11 +29,14 @@ const OTT_ICON_LOOKUP: Record<string, string> = {
 interface Props {
   onNext: () => void;
   initialProviders?: number[];
+  /** 1.1.0 — 저장 뒤 OTT 제안 시트에서 재사용할 때 "시작하기" 대신 */
+  submitLabel?: string;
 }
 
 export default function OnboardingStepOTT({
   onNext,
   initialProviders = [],
+  submitLabel = '시작하기',
 }: Props) {
   // 2026-06-11 — comingSoon OTT 는 initial state 에서 자동 제외 (재진입 시 안전).
   // 기존 사용자가 Coupang Play 선택 상태로 onboarding 재진입해도 자동 deselect.
@@ -95,7 +98,6 @@ export default function OnboardingStepOTT({
                 styles.row,
                 {
                   backgroundColor: on ? colors.surfaceRaised : colors.surface,
-                  borderColor: on ? colors.accent : colors.border,
                   opacity: isComingSoon ? 0.5 : pressed ? 0.92 : 1,
                 },
               ]}
@@ -123,12 +125,12 @@ export default function OnboardingStepOTT({
                   style={[
                     styles.check,
                     {
-                      backgroundColor: on ? colors.accent : 'transparent',
-                      borderColor: on ? colors.accent : colors.border,
+                      backgroundColor: on ? colors.lime : 'transparent',
+                      borderColor: on ? colors.limeText : colors.border,
                     },
                   ]}
                 >
-                  {on && <IconCheck size={12} color={colors.bg} />}
+                  {on && <IconCheck size={12} color={colors.textInverse} />}
                 </View>
               )}
             </Pressable>
@@ -143,7 +145,7 @@ export default function OnboardingStepOTT({
           style={({ pressed }) => [
             styles.cta,
             {
-              backgroundColor: hasSelection ? colors.accent : colors.surfaceRaised,
+              backgroundColor: hasSelection ? colors.lime : colors.surfaceRaised,
               opacity: pressed && hasSelection ? 0.85 : 1,
             },
           ]}
@@ -151,10 +153,10 @@ export default function OnboardingStepOTT({
           <Text
             style={[
               styles.ctaLabel,
-              { color: hasSelection ? colors.bg : colors.textMuted },
+              { color: hasSelection ? colors.textInverse : colors.textMuted },
             ]}
           >
-            시작하기
+            {submitLabel}
           </Text>
         </Pressable>
         <Pressable onPress={skip} style={styles.skipBtn}>
@@ -173,11 +175,10 @@ const styles = StyleSheet.create({
   },
   heading: {
     color: colors.textPrimary,
-    fontFamily: fonts.displayReg,
-    fontStyle: 'italic',
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.4,
+    fontFamily: fontsV2.title,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.98,
     marginBottom: spacing.sm + 2,
   },
   subtitle: {
@@ -199,7 +200,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 10,
-    borderWidth: 1,
   },
   logo: {
     width: 36,
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   comingSoonLabel: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 11,
     fontWeight: '500',
   },
@@ -246,10 +246,10 @@ const styles = StyleSheet.create({
   cta: {
     width: '100%',
     paddingVertical: 15,
-    borderRadius: 10,
+    borderRadius: radius.full,
     alignItems: 'center',
   },
-  ctaLabel: { fontSize: 14, fontWeight: '600' },
+  ctaLabel: { fontSize: 15, fontFamily: fontsV2.bodySemi },
   skipBtn: { alignItems: 'center', paddingVertical: 12 },
-  skipLabel: { color: colors.textSecondary, fontSize: 12 },
+  skipLabel: { color: colors.textSecondary, fontSize: 13 },
 });

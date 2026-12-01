@@ -12,8 +12,13 @@ import {
   PostHog,
   PostHogProvider as RNPostHogProvider,
 } from 'posthog-react-native';
+import Constants from 'expo-constants';
+import { AccessibilityInfo, Platform } from 'react-native';
+import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { env } from '../lib/env';
+import { GESTURE_SCHEME, getOnboardingVariant } from '../lib/onboarding';
 import { attachPostHogInstance, detachPostHogInstance } from '../lib/analytics';
+import { installErrorCapture, scrubExceptionEvent } from '../lib/error-capture';
 
 interface Props {
   children: React.ReactNode;
@@ -23,11 +28,42 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
   const client = useMemo<PostHog | null>(() => {
     if (!env.POSTHOG_KEY) return null;
     try {
-      return new PostHog(env.POSTHOG_KEY, {
+      const ph = new PostHog(env.POSTHOG_KEY, {
         host: env.POSTHOG_HOST,
         // 익명 사용자는 person profile 생성 안 함 (web과 동일 정책 — 비용 절감)
-        enableSessionReplay: false,
+        // 2026-11-27 (1.1.0) — 세션 리플레이. posthog-react-native-session-replay 네이티브 모듈 필요(새 빌드).
+        // 마스킹은 SDK 기본값을 명시해 고정 (기본이 바뀌어도 꺼지지 않게). 콘솔 로그는 수집 안 함 —
+        // 작품 제목 등 track 페이로드가 dev 로그에 찍히므로.
+        enableSessionReplay: env.POSTHOG_REPLAY_SAMPLE_RATE > 0,
+        sessionReplayConfig: {
+          maskAllTextInputs: true,
+          maskAllImages: true,
+          maskAllSandboxedViews: true,
+          captureLog: false,
+          captureNetworkTelemetry: true,
+          throttleDelayMs: 1000,
+          sampleRate: env.POSTHOG_REPLAY_SAMPLE_RATE,
+        },
+        // 2026-11-27 — 모든 이벤트에 앱 버전·빌드. SDK 는 expo-application(미설치, 네이티브 모듈)이
+        // 있을 때만 채우므로 빌드에 내장된 app.json 값으로 보강 → 1.1.0 vs 1.0.4 비교용.
+        // Android 는 versionCode (2026-11-30 QA — 전에는 ios.buildNumber 만 봐서 Android 이벤트에 iOS 빌드 번호가 붙었음).
+        customAppProperties: (props) => ({
+          ...props,
+          $app_version: props.$app_version ?? Constants.expoConfig?.version ?? null,
+          $app_build:
+            props.$app_build ??
+            (Platform.OS === 'android'
+              ? Constants.expoConfig?.android?.versionCode?.toString()
+              : Constants.expoConfig?.ios?.buildNumber) ??
+            null,
+        }),
+        // 2026-11-30 — $exception 메시지·프레임에서 개인정보 제거 (lib/error-capture).
+        before_send: (e) => scrubExceptionEvent(e),
       });
+      // 2026-11-30 — 네이티브 JS 오류 수집 (1.1.0 출시 조건). 처리 안 된 오류·Promise 거부 → $exception.
+      // 첫 렌더 오류도 잡도록 effect 가 아니라 생성 직후. 1회 가드는 installErrorCapture 안.
+      installErrorCapture(ph, globalThis as never, __DEV__);
+      return ph;
     } catch {
       return null;
     }
@@ -36,6 +72,29 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
   useEffect(() => {
     if (!client) return;
     attachPostHogInstance(client);
+    // 2026-11-27 — 내부 사용자 표시. dev 빌드(__DEV__)만 확실히 판별된다 (스토어 빌드는 설정 안 함).
+    // TestFlight 는 스토어와 같은 production 바이너리라 JS·빌드 env 로 구분 불가 (계획 결정 기록 참조).
+    // 네이티브 익명 사용자는 사람 프로필이 없어 사람 속성이 저장되지 않는다 → 모든 이벤트에 붙는 슈퍼 속성으로.
+    if (__DEV__) client.register({ is_internal_build: true });
+    // 1.1.0 — 조작 체계(card_swiped down 의 뜻이 1.0.x 저장 → 이전 작품) + 온보딩 A안 (협의체 정의).
+    // onboarding_variant 는 1.1.0 신규 설치만 'A' — 없으면 기존 흐름. 첫 실행은 _layout 이 first_open 직전에 등록.
+    client.register({ gesture_scheme: GESTURE_SCHEME });
+    void getOnboardingVariant().then((v) => {
+      if (v) client.register({ onboarding_variant: v });
+    });
+    // 2026-11-27 — 실기기에서 유리가 실제로 켜졌는지 (1.1.0(49) "평평해 보임" 피드백).
+    // glass_available = isLiquidGlassAvailable() 원값(iOS 26 + Xcode 26 빌드), 투명도 줄이기면 대체 면이 그려진다.
+    // 슈퍼 속성이라 매 실행 덮어씀 — OS 업데이트·설정 변경도 따라간다.
+    if (Platform.OS === 'ios') {
+      let glass = false;
+      try {
+        glass = isLiquidGlassAvailable();
+      } catch {}
+      client.register({ glass_available: glass });
+      AccessibilityInfo.isReduceTransparencyEnabled()
+        .then((v) => client.register({ reduce_transparency: v }))
+        .catch(() => {});
+    }
     return () => {
       detachPostHogInstance();
     };

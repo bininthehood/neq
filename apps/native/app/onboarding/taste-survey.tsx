@@ -1,4 +1,4 @@
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native';
@@ -23,6 +23,8 @@ import { colors } from '../../lib/tokens';
  */
 export default function TasteSurveyRoute() {
   const router = useRouter();
+  // 1.1.0 온보딩 A안 — 발견의 "취향 더 알려 주기" 제안에서 왔으면 발견으로 돌아간다.
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const [mountKey, setMountKey] = useState<number>(() => Date.now());
   const isFirstFocusRef = useRef(true);
 
@@ -37,7 +39,8 @@ export default function TasteSurveyRoute() {
   );
 
   function close() {
-    router.replace('/profile');
+    // 2026-12-01 dismissTo — 루트 Stack 아래 (tabs) 로 돌아가 탭 선택 (replace 는 탭 라우트를 새로 쌓거나 탭을 못 바꿈)
+    router.dismissTo(from === 'discover' ? '/' : '/profile');
   }
 
   return (

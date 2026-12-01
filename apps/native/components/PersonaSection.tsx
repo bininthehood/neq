@@ -4,13 +4,12 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
+import { Text, TextInput } from './Text';
 import type { Persona } from '../lib/types';
 import { colors, radius, spacing } from '../lib/tokens';
-import { fonts } from '@neq/design';
+import { fontsV2 } from '@neq/design';
 import { IconClose } from './Icons';
 
 /**
@@ -242,11 +241,9 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   sectionTitle: {
-    color: colors.textMuted,
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontFamily: fontsV2.bodySemi,
     marginBottom: spacing.sm + 4,
   },
   personaRow: {
@@ -256,16 +253,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 4,
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    borderRadius: radius.toast,
     marginBottom: spacing.xs + 2,
   },
   personaRowActive: {
-    borderColor: colors.accentBorder,
+    backgroundColor: colors.aquaDim,
   },
-  personaRowInactive: {
-    borderColor: colors.borderSubtle,
-  },
+  personaRowInactive: {},
   personaRowPressed: {
     opacity: 0.7,
   },
@@ -276,14 +270,14 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   personaNameActive: {
-    color: colors.accent,
+    color: colors.aquaText,
   },
   personaFavorites: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 12,
   },
   activeMark: {
-    color: colors.accent,
+    color: colors.aquaText,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -307,9 +301,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 4,
     paddingHorizontal: spacing.md,
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.full,
     borderStyle: 'dashed',
     alignItems: 'center',
     marginTop: spacing.xs,
@@ -318,11 +310,11 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   createBtnText: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 13,
   },
   maxNotice: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 11,
     paddingHorizontal: 4,
     marginTop: spacing.xs,
@@ -336,20 +328,19 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: colors.overlay,
   },
   modalCard: {
     width: '100%',
     maxWidth: 360,
     backgroundColor: colors.surfaceRaised,
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     padding: spacing.lg,
   },
   modalTitle: {
     color: colors.textPrimary,
     fontSize: 17,
-    fontFamily: fonts.display,
-    fontWeight: '700',
+    fontFamily: fontsV2.title,
     marginBottom: spacing.xs,
   },
   modalDesc: {
@@ -360,9 +351,7 @@ const styles = StyleSheet.create({
   },
   modalInput: {
     backgroundColor: colors.surfaceSunken,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 4,
     color: colors.textPrimary,
@@ -376,7 +365,7 @@ const styles = StyleSheet.create({
   modalBtn: {
     flex: 1,
     paddingVertical: spacing.sm + 4,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -391,7 +380,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   modalBtnConfirm: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.lime,
   },
   modalBtnDisabled: {
     backgroundColor: colors.surface,

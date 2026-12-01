@@ -5,11 +5,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
-import { colors, fonts, fontSizePx, spacing } from '../../lib/tokens';
+import { Text, TextInput } from '../Text';
+import { colors, palette, fontSizePx, spacing, fontsV2, radius } from '../../lib/tokens';
 import { env } from '../../lib/env';
 import { getTrendingCached } from '../../lib/data-prefetch';
 import { FALLBACK_FAVORITES } from '@neq/core';
@@ -291,7 +290,7 @@ export default function TasteSurveyFavoritesPicker({ onNext, onSkip }: Props) {
                   accessibilityLabel={`${item.title} ${isSelected ? '선택 해제' : '선택'}`}
                   style={[
                     styles.resultRow,
-                    isSelected && { backgroundColor: colors.accentDim },
+                    isSelected && { backgroundColor: colors.aquaDim },
                   ]}
                 >
                   {item.posterUrl ? (
@@ -331,11 +330,11 @@ export default function TasteSurveyFavoritesPicker({ onNext, onSkip }: Props) {
           accessibilityState={{ disabled: !canNext }}
           style={({ pressed }) => [
             styles.cta,
-            { backgroundColor: canNext ? colors.accent : colors.surfaceRaised },
+            { backgroundColor: canNext ? colors.lime : colors.surfaceRaised },
             pressed && canNext && { opacity: 0.85 },
           ]}
         >
-          <Text style={[styles.ctaLabel, { color: canNext ? colors.bg : colors.textMuted }]}>
+          <Text style={[styles.ctaLabel, { color: canNext ? colors.textInverse : colors.textMuted }]}>
             {reachedMin ? '다음' : `${RECOMMENDED_SELECT - selected.length}개 더 권장`}
           </Text>
         </Pressable>
@@ -367,11 +366,10 @@ const styles = StyleSheet.create({
   },
   heading: {
     color: colors.textPrimary,
-    fontFamily: fonts.displayReg,
-    fontStyle: 'italic',
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.4,
+    fontFamily: fontsV2.title,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.98,
     marginBottom: spacing.sm,
   },
   subtitle: {
@@ -413,15 +411,15 @@ const styles = StyleSheet.create({
   },
   removeBadgeText: {
     color: colors.textPrimary,
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: 11,
+    lineHeight: 13,
   },
   posterPlaceholder: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   posterFallbackText: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 11,
   },
   searchInput: {
@@ -429,8 +427,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.surfaceSunken,
     color: colors.textPrimary,
     fontSize: fontSizePx.sm,
@@ -448,13 +444,13 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
   },
   searchingText: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: fontSizePx.sm,
     textAlign: 'center',
     paddingVertical: 16,
   },
   sectionLabel: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 11,
     marginBottom: spacing.sm,
   },
@@ -475,7 +471,7 @@ const styles = StyleSheet.create({
   },
   gridCellSelected: {
     borderWidth: 2,
-    borderColor: colors.accent,
+    borderColor: colors.aquaText,
   },
   gridPoster: {
     width: '100%',
@@ -489,10 +485,10 @@ const styles = StyleSheet.create({
     right: 0,
     paddingHorizontal: 6,
     paddingVertical: 4,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(4,20,24,0.6)',
   },
   gridLabel: {
-    color: colors.textPrimary,
+    color: palette.dark.textPrimary, // 포스터 위 잉크 받침 — 테마 무관 밝은 글자
     fontSize: 11,
   },
   checkBadge: {
@@ -502,12 +498,12 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.lime,
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkBadgeText: {
-    color: colors.bg,
+    color: colors.textInverse,
     fontSize: 11,
     lineHeight: 13,
     fontWeight: '700',
@@ -522,7 +518,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   moreBtnText: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 12,
     fontWeight: '500',
   },
@@ -546,14 +542,14 @@ const styles = StyleSheet.create({
     fontSize: fontSizePx.sm,
   },
   resultYear: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 11,
   },
   resultCheck: {
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.lime,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -569,10 +565,10 @@ const styles = StyleSheet.create({
   cta: {
     width: '100%',
     paddingVertical: 15,
-    borderRadius: 10,
+    borderRadius: radius.full,
     alignItems: 'center',
   },
-  ctaLabel: { fontSize: 14, fontWeight: '600' },
+  ctaLabel: { fontSize: 15, fontFamily: fontsV2.bodySemi },
   // 2026-05-27 (sub-bug c) — 다른 onboarding step skip 패턴 정합. border 제거 + 텍스트만.
   skipBtn: {
     width: '100%',

@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   Pressable,
-  TextInput,
   StyleSheet,
   ActivityIndicator,
   FlatList,
 } from 'react-native';
+import { Text, TextInput, type TextInputHandle } from '../Text';
 import { Image } from 'expo-image';
 import { prefetchPosters } from '../../lib/image-prefetch';
 import { GENRE_CHIPS, type GenreChip } from './data';
@@ -18,7 +17,7 @@ import { env } from '../../lib/env';
 import { getAccountPrefs } from '../../lib/store';
 import { addSaved, archiveItem } from '../../lib/store';
 import { track } from '../../lib/analytics';
-import { colors, spacing, radius, fontSizePx } from '../../lib/tokens';
+import { colors, spacing, radius, fontSizePx, fontsV2 } from '../../lib/tokens';
 import type { Recommendation } from '../../lib/types';
 
 /**
@@ -68,7 +67,7 @@ export default function OnboardingStepFavorites({ onNext }: Props) {
   const [results, setResults] = useState<SearchItem[]>([]);
   const [searching, setSearching] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const searchInputRef = useRef<TextInput>(null);
+  const searchInputRef = useRef<TextInputHandle>(null);
 
   // mount: 직전 Genre 단계의 tasteGenres 슬러그 로드 + 장르별 추천 fetch
   useEffect(() => {
@@ -407,7 +406,7 @@ export default function OnboardingStepFavorites({ onNext }: Props) {
                     ListFooterComponent={
                       feed?.loading ? (
                         <View style={styles.carouselFooter}>
-                          <ActivityIndicator size="small" color={colors.accent} />
+                          <ActivityIndicator size="small" color={colors.aquaText} />
                         </View>
                       ) : null
                     }
@@ -477,14 +476,14 @@ export default function OnboardingStepFavorites({ onNext }: Props) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   header: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  title: { color: colors.textPrimary, fontSize: 26, fontWeight: '700', marginBottom: spacing.xs, lineHeight: 32 },
+  title: { color: colors.textPrimary, fontSize: 28, fontFamily: fontsV2.title, letterSpacing: -0.98, marginBottom: spacing.xs, lineHeight: 34 },
   subtitle: { color: colors.textSecondary, fontSize: fontSizePx.sm, lineHeight: 22 },
 
   slots: { flexDirection: 'row', gap: spacing.xs, marginTop: spacing.md, marginBottom: spacing.sm, paddingHorizontal: spacing.lg },
   slotFilled: { position: 'relative', width: 56, height: 80 },
-  slotImage: { width: 56, height: 80, borderRadius: radius.sm, backgroundColor: colors.surface },
+  slotImage: { width: 56, height: 80, borderRadius: radius.thumb, backgroundColor: colors.surface },
   slotPlaceholder: { alignItems: 'center', justifyContent: 'center' },
-  slotPlaceholderText: { color: colors.textMuted, fontSize: fontSizePx.xs },
+  slotPlaceholderText: { color: colors.textMeta, fontSize: fontSizePx.xs },
   slotRemove: {
     position: 'absolute',
     top: -6,
@@ -492,7 +491,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: colors.danger ?? '#d54e4e',
+    backgroundColor: colors.danger,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -500,11 +499,9 @@ const styles = StyleSheet.create({
   slotEmpty: {
     width: 56,
     height: 80,
-    borderRadius: radius.sm,
+    borderRadius: radius.thumb,
     backgroundColor: colors.surface,
-    borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -515,9 +512,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     paddingRight: spacing.sm,
   },
   searchInput: {
@@ -540,32 +535,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     padding: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: 'transparent',
+    borderRadius: radius.toast,
   },
-  searchResultSelected: { backgroundColor: colors.accentDim ?? 'rgba(218,165,32,0.15)', borderColor: colors.accent },
-  searchResultImage: { width: 48, height: 72, borderRadius: radius.sm, backgroundColor: colors.surface },
+  searchResultSelected: { backgroundColor: colors.aquaDim },
+  searchResultImage: { width: 48, height: 72, borderRadius: radius.badge, backgroundColor: colors.surface },
   searchResultTitle: { color: colors.textPrimary, fontSize: fontSizePx.base, fontWeight: '500' },
-  searchResultYear: { color: colors.textMuted, fontSize: fontSizePx.sm, marginTop: 2 },
-  checkMark: { color: colors.accent, fontSize: 18, marginLeft: 'auto' },
+  searchResultYear: { color: colors.textMeta, fontSize: fontSizePx.sm, marginTop: 2 },
+  checkMark: { color: colors.aquaText, fontSize: 18, marginLeft: 'auto' },
 
   carouselSection: {},
   carouselLabel: { color: colors.textPrimary, fontSize: fontSizePx.sm, fontWeight: '600', paddingHorizontal: spacing.lg, marginBottom: spacing.xs },
-  carouselLoading: { color: colors.textMuted, fontSize: fontSizePx.xs, paddingHorizontal: spacing.lg },
+  carouselLoading: { color: colors.textMeta, fontSize: fontSizePx.xs, paddingHorizontal: spacing.lg },
   carousel: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: 4 },
   carouselItem: { width: 80 },
   carouselImageWrap: {
     width: 80,
     height: 112,
-    borderRadius: radius.sm,
+    borderRadius: radius.thumb,
     overflow: 'hidden',
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
     position: 'relative',
   },
-  carouselImageSelected: { borderColor: colors.accent, borderWidth: 1.5 },
+  carouselImageSelected: { borderColor: colors.aquaText, borderWidth: 1.5 },
   carouselCheck: {
     position: 'absolute',
     top: 4,
@@ -573,12 +564,12 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.lime,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  carouselCheckText: { color: colors.bg, fontSize: 12, lineHeight: 14, fontWeight: '700' },
-  carouselTitle: { color: colors.textMuted, fontSize: fontSizePx.xs, marginTop: 4 },
+  carouselCheckText: { color: colors.textInverse, fontSize: 12, lineHeight: 14, fontWeight: '700' },
+  carouselTitle: { color: colors.textMeta, fontSize: fontSizePx.xs, marginTop: 4 },
   carouselTitleSelected: { color: colors.textPrimary },
   carouselFooter: {
     width: 60,
@@ -587,12 +578,12 @@ const styles = StyleSheet.create({
   },
 
   footer: { paddingHorizontal: spacing.md, paddingBottom: spacing.xl, paddingTop: spacing.xs, gap: spacing.xs },
-  cta: { paddingVertical: 14, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
-  ctaActive: { backgroundColor: colors.accent },
+  cta: { paddingVertical: 14, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
+  ctaActive: { backgroundColor: colors.lime },
   ctaDisabled: { backgroundColor: colors.surface },
-  ctaText: { fontSize: fontSizePx.base, fontWeight: '700' },
-  ctaTextActive: { color: colors.bg },
-  ctaTextDisabled: { color: colors.textMuted },
+  ctaText: { fontSize: fontSizePx.base, fontFamily: fontsV2.bodySemi },
+  ctaTextActive: { color: colors.textInverse },
+  ctaTextDisabled: { color: colors.textMeta },
   skip: { paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
   skipText: { color: colors.textSecondary, fontSize: fontSizePx.sm },
 });

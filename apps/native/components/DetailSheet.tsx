@@ -1,7 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Modal,
   Pressable,
@@ -11,6 +10,7 @@ import {
   Share,
   ActivityIndicator,
 } from 'react-native';
+import { Text } from './Text';
 import { Image } from 'expo-image';
 import { prefetchPosters } from '../lib/image-prefetch';
 import { getRelatedCached, putRelatedCache } from '../lib/data-prefetch';
@@ -32,6 +32,7 @@ import Animated, {
   withTiming,
   cancelAnimation,
   runOnJS,
+  useAnimatedReaction,
   Easing,
   interpolate,
   Extrapolation,
@@ -46,8 +47,10 @@ import type {
 import { getOTTOpenCandidates, getOTTIcon, getPrimaryCountryName, getGenreLabels } from '@neq/core';
 import { displayProviders } from '../lib/providers';
 import { ArrivalProbe } from './ArrivalProbe';
-import { fonts, fontsV2, easings, durations } from '@neq/design';
-import { colors, radius, spacing, shadowsNative } from '../lib/tokens';
+import { GlassSurface, useGlassEnabled } from './GlassSurface';
+import { StatusBar } from 'expo-status-bar';
+import { fontsV2, easings, durations } from '@neq/design';
+import { colors, palette, radius, spacing, shadowsNative, useThemeColors } from '../lib/tokens';
 import { track } from '../lib/analytics';
 import { env, isArrivalProbeEnabled } from '../lib/env';
 import { isSaved, toggleSaved } from '../lib/store';
@@ -105,6 +108,13 @@ interface Props {
    * 호스트(Discover 직접 시작 / Saved 브리지+router)가 이행 책임.
    */
   onStartMix?: (rec: Recommendation) => void;
+  /**
+   * Night Pool 5단계 — "관심 없음" (위 스와이프 대체 수단). 지금 보이는 작품(관련작 탐색 포함)을 넘긴다.
+   * 미지정 또는 share mode 면 버튼 미노출 (발견 화면만 지정).
+   */
+  onHide?: (rec: Recommendation) => void;
+  /** 1.1.0 — 상세에서 저장했을 때 (발견: 저장 표시 동기화 + 첫 저장 계측·제안). 저장 취소엔 안 부름. */
+  onSaved?: (rec: Recommendation) => void;
 }
 
 function metaInfo(r: Recommendation): string {
@@ -126,8 +136,12 @@ export default function DetailSheet({
   onSearchPerson,
   mode = 'detail',
   onStartMix,
+  onHide,
+  onSaved,
 }: Props) {
+  const t = useThemeColors(); // Animated.* · worklet · LinearGradient 색은 hex 만 (lib/tokens.ts Reanimated 규칙)
   const insets = useSafeAreaInsets();
+  const glass = useGlassEnabled();
   // 2026-07-13 — translateY 가 진입/드래그/퇴장 슬라이드 전부 담당 (SearchSheet 정합).
   // Modal 은 transparent + animationType="none" — OS 애니메이션 주체 제거로
   // 닫힘 모션 2회 재생 클래스 원천 차단 + 드래그 중 후방(Discover) 노출.
@@ -142,6 +156,15 @@ export default function DetailSheet({
       scrollY.value = e.contentOffset.y;
     },
   });
+  // 상태표시줄 — 포스터 히어로 위에서는 밝은 글자(라이트 모드에서도 포스터는 어두움),
+  // 히어로를 지나 본문(bg) 위로 올라가면 시스템 밝기 따름.
+  const [overHero, setOverHero] = useState(true);
+  useAnimatedReaction(
+    () => scrollY.value < HERO_HEIGHT - 80,
+    (now, prev) => {
+      if (now !== prev) runOnJS(setOverHero)(now);
+    },
+  );
 
   // 2026-06-15 (build 27) — DetailSheet history navigation.
   //
@@ -655,7 +678,12 @@ export default function DetailSheet({
   //   ActionBar 가 없어 sheet 내부가 유일한 unsave 진입로). source=native_detail.
   const handleToggleSave = useCallback(async () => {
     if (!rec) return;
-    const next = await toggleSaved(rec);
+    let next: boolean;
+    try {
+      next = await toggleSaved(rec);
+    } catch {
+      return; // save_failed 는 toggleSaved 가 발사. 버튼 상태 그대로.
+    }
     setSavedStatus(next);
     if (next) {
       track('share_saved', {
@@ -663,8 +691,13 @@ export default function DetailSheet({
         title: rec.title,
         source: mode === 'share' ? 'native_share' : 'native_detail',
       });
+      // 협의체 정의 — card_saved 에 method 'detail' (발견에서 연 상세만: onSaved 지정 화면)
+      if (onSaved) {
+        track('card_saved', { tmdb_id: rec.tmdbId, title: rec.title, source: 'detail', method: 'detail' });
+        onSaved(rec);
+      }
     }
-  }, [rec, mode]);
+  }, [rec, mode, onSaved]);
 
   async function openProvider(providerName: string, watchLink: string | null) {
     if (!rec) return;
@@ -744,10 +777,10 @@ export default function DetailSheet({
       accessibilityLabel={`${rec.title} 상세 정보`}
     >
       {mode !== 'share' ? (
-        <Animated.View style={[styles.dim, dimStyle]} pointerEvents="none" />
+        <Animated.View style={[styles.dim, { backgroundColor: t.overlayHeavy }, dimStyle]} pointerEvents="none" />
       ) : null}
       <GestureDetector gesture={pan}>
-          <Animated.View style={[styles.sheet, sheetStyle]}>
+          <Animated.View style={[styles.sheet, { backgroundColor: t.bg }, sheetStyle]}>
             {/* 2026-07-10 — Gesture.Native 래핑: 스크롤 recognizer 를 RNGH 에 편입해
                 pan(simultaneousWithExternalGesture) 과 병행 인식 (pan 정의 주석 참조). */}
             <GestureDetector gesture={nativeScroll}>
@@ -780,7 +813,7 @@ export default function DetailSheet({
                   />
                 ) : null}
                 <LinearGradient
-                  colors={['transparent', 'rgba(18,17,14,0.4)', colors.bg]}
+                  colors={['transparent', t.overlayLight, t.bg]}
                   locations={[0, 0.5, 1]}
                   style={StyleSheet.absoluteFill}
                   pointerEvents="none"
@@ -813,7 +846,7 @@ export default function DetailSheet({
                 </View>
               </View>
 
-              {/* Reason 박스 — borderLeft 2px amber, 면 금지 */}
+              {/* Reason 박스 — raised 면 (Night Pool) */}
               {rec.reason ? (
                 <View style={styles.reasonBox}>
                   <Text style={styles.reasonText}>{rec.reason}</Text>
@@ -828,7 +861,7 @@ export default function DetailSheet({
                 return (
                   <View style={styles.section}>
                     <Text style={[styles.sectionTitle, styles.sectionTitleAmber]}>
-                      Synopsis · 시놉시스
+                      줄거리
                     </Text>
                     {isLong ? (
                       <Pressable
@@ -864,7 +897,7 @@ export default function DetailSheet({
               {(rec.director || rec.cast.length > 0) && (
                 <>
                   <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Cast · 캐스트</Text>
+                    <Text style={styles.sectionTitle}>캐스트</Text>
                   </View>
                   <CastRow
                     director={rec.director}
@@ -882,7 +915,7 @@ export default function DetailSheet({
               )}
 
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Where to watch · 시청 가능</Text>
+                <Text style={styles.sectionTitle}>볼 수 있는 곳</Text>
                 {watchProviders.length === 0 ? (
                   <>
                     <Text style={styles.noProviders}>
@@ -1029,7 +1062,8 @@ export default function DetailSheet({
                   <Pressable
                     style={[
                       styles.topNavBtn,
-                      !canGoBack && styles.topNavBtnDisabled,
+                      glass && styles.topNavBtnGlass,
+                      !canGoBack && !glass && styles.topNavBtnDisabled,
                     ]}
                     onPress={handleHistoryBack}
                     disabled={!canGoBack}
@@ -1038,6 +1072,7 @@ export default function DetailSheet({
                     accessibilityRole="button"
                     accessibilityState={{ disabled: !canGoBack }}
                   >
+                    {glass && <GlassSurface radius={22} />}
                     <IconChevronLeft
                       size={18}
                       color={canGoBack ? colors.textPrimary : colors.textMuted}
@@ -1046,7 +1081,8 @@ export default function DetailSheet({
                   <Pressable
                     style={[
                       styles.topNavBtn,
-                      !canGoForward && styles.topNavBtnDisabled,
+                      glass && styles.topNavBtnGlass,
+                      !canGoForward && !glass && styles.topNavBtnDisabled,
                     ]}
                     onPress={handleHistoryForward}
                     disabled={!canGoForward}
@@ -1055,6 +1091,7 @@ export default function DetailSheet({
                     accessibilityRole="button"
                     accessibilityState={{ disabled: !canGoForward }}
                   >
+                    {glass && <GlassSurface radius={22} />}
                     <IconChevronRight
                       size={18}
                       color={canGoForward ? colors.textPrimary : colors.textMuted}
@@ -1069,23 +1106,25 @@ export default function DetailSheet({
               <View style={styles.topNavRightGroup}>
                 {mode !== 'share' && onStartMix ? (
                   <Pressable
-                    style={styles.topNavBtn}
+                    style={[styles.topNavBtn, glass && styles.topNavBtnGlass]}
                     onPress={() => setDetailMenuOpen((v) => !v)}
                     hitSlop={12}
                     accessibilityLabel="상세 메뉴"
                     accessibilityRole="button"
                     testID="detail-menu-button"
                   >
+                    {glass && <GlassSurface radius={22} />}
                     <IconMoreVertical size={18} color={colors.textPrimary} />
                   </Pressable>
                 ) : null}
                 <Pressable
-                  style={styles.topNavBtn}
+                  style={[styles.topNavBtn, glass && styles.topNavBtnGlass]}
                   onPress={closeAnimated}
                   hitSlop={12}
                   accessibilityLabel="닫기"
                   accessibilityRole="button"
                 >
+                  {glass && <GlassSurface radius={22} />}
                   <IconClose size={20} color={colors.textPrimary} />
                 </Pressable>
               </View>
@@ -1158,7 +1197,7 @@ export default function DetailSheet({
                 >
                   <IconSave
                     size={16}
-                    color={savedStatus ? colors.accent : colors.textInverse}
+                    color={savedStatus ? colors.limeText : colors.textInverse}
                     filled={savedStatus}
                   />
                   <Text
@@ -1180,6 +1219,19 @@ export default function DetailSheet({
                     <Text style={styles.ctaGhostText}>추천 더 보기</Text>
                   </Pressable>
                 ) : (
+                  <>
+                  {onHide ? (
+                    <Pressable
+                      style={styles.ctaHide}
+                      onPress={() => onHide(rec)}
+                      accessibilityRole="button"
+                      accessibilityLabel="관심 없음"
+                      accessibilityHint="이 작품을 다시 추천하지 않아요"
+                      testID="detail-hide-button"
+                    >
+                      <Text style={styles.ctaHideText}>관심 없음</Text>
+                    </Pressable>
+                  ) : null}
                   <Pressable
                     style={styles.ctaGhostSquare}
                     onPress={handleShare}
@@ -1188,6 +1240,7 @@ export default function DetailSheet({
                   >
                     <IconShare size={16} color={colors.textSecondary} />
                   </Pressable>
+                  </>
                 )}
               </View>
             </View>
@@ -1243,6 +1296,7 @@ export default function DetailSheet({
       onRequestClose={closeAnimated}
       statusBarTranslucent
     >
+      {visible && <StatusBar style={overHero ? 'light' : 'auto'} />}
       {ContainerView}
     </Modal>
   );
@@ -1735,13 +1789,12 @@ const styles = StyleSheet.create({
   rootTransparent: {
     backgroundColor: 'transparent',
   },
+  // dim·sheet 색은 inline (useThemeColors) — Animated.View 정적 style 에 동적 색 금지
   dim: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.overlayHeavy,
   },
   sheet: {
     flex: 1,
-    backgroundColor: colors.bg,
   },
   // hero 위 absolute, scroll 무관.
   // 2026-06-15 (build 27) — 좌측 history nav (← →) + 우측 X 닫기. space-between.
@@ -1779,27 +1832,27 @@ const styles = StyleSheet.create({
     maxWidth: 260,
     padding: spacing.sm + 4,
     backgroundColor: colors.surfaceRaised,
-    borderRadius: radius.lg,
+    borderRadius: radius.toast,
     ...shadowsNative.dropdown,
     zIndex: 12,
   },
   detailMenuItem: {
     paddingHorizontal: spacing.sm + 4,
     paddingVertical: spacing.sm,
-    borderRadius: radius.md,
+    borderRadius: 10,
   },
   detailMenuItemPressed: {
     backgroundColor: colors.overlayLight,
   },
   detailMenuItemText: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '400',
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontFamily: fontsV2.bodySemi,
   },
   topNavBtn: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: radius.full,
     backgroundColor: colors.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1807,6 +1860,8 @@ const styles = StyleSheet.create({
   // 2026-06-15 (build 27) — disabled 상태 (회색, 사용자 결정). hidden 아님.
   // surfaceRaised 그대로 두고 opacity 만 낮춰 면적 인지는 유지, 색채 위계만 강등.
   // 아이콘 색은 button 자체가 아닌 IconChevron color prop 으로 textMuted 전달.
+  // 히어로·본문 위에 뜨는 헤더 버튼 — 유리 (DESIGN.md Material). 비활성은 아이콘 색만.
+  topNavBtnGlass: { backgroundColor: 'transparent' },
   topNavBtnDisabled: {
     opacity: 0.55,
   },
@@ -1838,69 +1893,64 @@ const styles = StyleSheet.create({
   ratingPill: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: radius.sm,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: radius.badge,
+    backgroundColor: 'rgba(4,20,24,0.55)',
   },
   ratingPillText: {
-    color: colors.accent,
-    fontSize: 11,
-    fontFamily: fontsV2.data,
-    letterSpacing: 0.2,
+    color: colors.lime, // 포스터 위 어두운 받침 — 테마 무관 밝은 라임
+    fontSize: 12,
+    fontFamily: fontsV2.dataMedium,
   },
   typePill: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: radius.sm,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: radius.badge,
+    backgroundColor: 'rgba(4,20,24,0.55)',
   },
   typePillText: {
-    color: colors.textPrimary,
-    fontSize: 11,
-    fontFamily: fontsV2.data,
-    letterSpacing: 0.2,
+    color: palette.dark.textPrimary, // 어두운 받침 — 테마 무관 밝은 글자
+    fontSize: 12,
+    fontFamily: fontsV2.bodySemi,
   },
   // C3 — title Instrument Serif 28/32 overlay
   title: {
     color: colors.textPrimary,
     fontSize: 28,
-    fontFamily: fontsV2.display,
+    fontFamily: fontsV2.title,
     lineHeight: 32,
-    letterSpacing: -0.56, // -0.02em on 28
+    letterSpacing: -0.98,
   },
   // C3 — titleEn Fraunces italic 15 별행
   titleEn: {
-    color: colors.textMuted,
-    fontSize: 15,
-    fontFamily: fontsV2.displayItalic,
-    fontStyle: 'italic',
-    letterSpacing: -0.15,
+    color: colors.textMeta,
+    fontSize: 14,
+    fontFamily: fontsV2.en,
+    letterSpacing: 0.28,
     marginTop: 4,
   },
   // C3 — meta GeistMono 11 + 국가 포함
   meta: {
-    color: colors.textMuted,
-    fontSize: 11,
+    color: colors.textMeta,
+    fontSize: 12,
     fontFamily: fontsV2.data,
-    letterSpacing: 0.2,
     marginTop: 8,
   },
-  // anti-slop #6 예외 2 — reason 박스는 면 금지, 선(borderLeft 2px accent) 만.
+  // Night Pool — reason 은 raised 면 (borderLeft 인용 블록은 anti-slop #6 로 폐기).
   // PR2 — hero 가 풀폭이므로 marginHorizontal 22 로 직접 위치.
   reasonBox: {
     marginTop: spacing.lg,
     marginHorizontal: 22,
-    paddingLeft: 12,
-    paddingVertical: 4,
-    borderLeftWidth: 2,
-    borderLeftColor: colors.accentBorder,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.toast,
   },
   // PR2 — reason text: Fraunces italic 13 (anti-slop #6 예외 2 정합), 13 × 1.45 ≈ 19.
   reasonText: {
     color: colors.textPrimary,
-    fontSize: 13,
-    lineHeight: 19,
-    fontFamily: fontsV2.displayItalic,
-    fontStyle: 'italic',
+    fontSize: 15,
+    lineHeight: 23,
+    fontFamily: fontsV2.body,
   },
   // 위임 O #1.1 — Cast row 가로 스크롤. PR2 hero 풀폭이라 left 22 으로 직접 indent.
   castSection: {
@@ -1923,8 +1973,6 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     overflow: 'hidden',
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 6,
@@ -1933,23 +1981,23 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 22,
     // Italic 변형 (web 정본 OS-mediated italic 과 일치)
-    fontFamily: fontsV2.displayItalic,
+    fontFamily: fontsV2.title,
     lineHeight: 22,
   },
   castName: {
     color: colors.textPrimary,
-    fontSize: 11,
-    fontWeight: '500',
+    fontSize: 12,
     lineHeight: 14,
     textAlign: 'center',
     width: '100%',
+    fontFamily: fontsV2.bodySemi,
   },
   castRole: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 11,
     marginTop: 2,
     textAlign: 'center',
-    fontFamily: fonts.data,
+    fontFamily: fontsV2.body,
   },
   section: {
     marginTop: spacing.md + 4,
@@ -1959,15 +2007,12 @@ const styles = StyleSheet.create({
   // 기본 = textSecondary. Synopsis 한 곳만 amber (sectionTitleAmber merge).
   sectionTitle: {
     color: colors.textSecondary,
-    fontSize: 10,
-    fontFamily: fontsV2.data,
-    fontWeight: '500',
-    letterSpacing: 1.2, // ≈ 0.12em on 10
-    textTransform: 'uppercase',
+    fontSize: 13,
+    fontFamily: fontsV2.bodySemi,
     marginBottom: spacing.sm,
   },
   sectionTitleAmber: {
-    color: colors.accent,
+    color: colors.aquaText,
   },
   overview: {
     color: colors.textSecondary,
@@ -1982,11 +2027,11 @@ const styles = StyleSheet.create({
   },
   synopsisToggleText: {
     color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: 13,
+    fontFamily: fontsV2.bodySemi,
   },
   noProviders: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 14,
     paddingVertical: spacing.sm,
   },
@@ -2006,14 +2051,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     minHeight: 44, // 모바일 터치 타겟
     backgroundColor: colors.surfaceRaised,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.full,
   },
   providerChipIcon: {
     width: 20,
     height: 20,
-    borderRadius: 4,
+    borderRadius: 6,
     backgroundColor: colors.surface,
     overflow: 'hidden',
     flexShrink: 0,
@@ -2021,7 +2064,7 @@ const styles = StyleSheet.create({
   providerChipName: {
     color: colors.textPrimary,
     fontSize: 13,
-    fontWeight: '500',
+    fontFamily: fontsV2.bodySemi,
   },
   // PR2 — sticky bottom CTA 컨테이너. mode='detail' = ghost 공유 1개, mode='share' = amber + ghost 2개.
   stickyCta: {
@@ -2046,41 +2089,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.xs + 2, // 8 — IconSave + label
     paddingVertical: 14,
-    borderRadius: radius.lg,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.accent,
-    borderWidth: 1,
-    borderColor: colors.accent,
+    backgroundColor: colors.lime,
     minHeight: 48,
   },
-  // 저장됨 상태 — #5: 배경 투명 + accent text/icon 유지 → "떠 있는" 느낌.
-  // solid pill(surface-raised) 제거, accent-border 로만 윤곽. subtle shadow 로 부양감.
-  // amber 카운트 제외 (Save = 브랜드 닻, DESIGN.md L37).
+  // 저장됨 상태 — raised 면 + 라임 글자. 2026-12-01 테두리 제거(윤곽선 → 면 대비).
   ctaPrimarySaved: {
-    backgroundColor: 'transparent',
-    borderColor: colors.accentBorder,
-    ...shadowsNative.sm,
+    backgroundColor: colors.surfaceRaised,
   },
   ctaPrimaryText: {
     color: colors.textInverse,
-    fontWeight: '700',
-    fontSize: 14,
+    fontSize: 15,
+    fontFamily: fontsV2.bodySemi,
   },
   ctaPrimarySavedText: {
-    color: colors.accent,
+    color: colors.limeText,
   },
   ctaGhost: {
     flex: 1,
     flexDirection: 'row',
     gap: spacing.xs + 2,
     paddingVertical: 14,
-    borderRadius: radius.lg,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
     minHeight: 48,
   },
   // 2026-06-11 (build 21) — detail mode 의 공유 버튼. 라벨 제거, 아이콘만 + 44×44 square.
@@ -2090,17 +2125,29 @@ const styles = StyleSheet.create({
     width: 48,
     minHeight: 48,
     paddingVertical: 14,
-    borderRadius: radius.lg,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
+  },
+  // 관심 없음 — 저장(라임 primary) 옆 보조 버튼. 치우는 동작이라 라임·아쿠아 없이 중성 면.
+  ctaHide: {
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceRaised,
+  },
+  ctaHideText: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontFamily: fontsV2.bodySemi,
   },
   ctaGhostText: {
     color: colors.textPrimary,
-    fontWeight: '600',
-    fontSize: 14,
+    fontSize: 15,
+    fontFamily: fontsV2.bodySemi,
   },
   // 관련 작품 (F3) — neko-detail-sheet.jsx SimilarStrip
   relatedSkeletonRow: {
@@ -2112,7 +2159,7 @@ const styles = StyleSheet.create({
   relatedSkeletonCard: {
     width: 90,
     height: 132,
-    borderRadius: radius.md,
+    borderRadius: radius.thumb,
     backgroundColor: colors.surface,
     opacity: 0.5,
   },
@@ -2136,19 +2183,14 @@ const styles = StyleSheet.create({
   // 더보기 텍스트 — Quiet Ink 톤. textSecondary 12px, 라벨과 위계 균등.
   relatedHeaderMoreText: {
     color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: 13,
+    fontFamily: fontsV2.bodySemi,
   },
   // PR2 — ChapterMark amber 1개 규칙 정합. 관련작 label 은 textSecondary 강등.
   relatedSectionTitle: {
     color: colors.textSecondary,
-    fontSize: 10,
-    fontFamily: fontsV2.data,
-    fontWeight: '500',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    // 2026-06-15 (build 27 fix iter2) — relatedHeader row 안으로 이동하면서
-    // marginBottom 제거 (헤더 row 가 통합 spacing 담당).
+    fontSize: 13,
+    fontFamily: fontsV2.bodySemi,
   },
   relatedRowContent: {
     gap: spacing.sm + 2,
@@ -2160,11 +2202,9 @@ const styles = StyleSheet.create({
   relatedPosterWrap: {
     width: 90,
     height: 132,
-    borderRadius: radius.sm,
+    borderRadius: radius.thumb,
     overflow: 'hidden',
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
     marginBottom: 6,
   },
   // D-1 (2026-05-19 정합 audit) — web `<PosterFallback size="xs" />` 정본 포팅.
@@ -2177,16 +2217,13 @@ const styles = StyleSheet.create({
     gap: 4,
     padding: 6,
     backgroundColor: colors.surfaceSunken,
-    borderWidth: 1,
-    borderColor: colors.border,
     borderStyle: 'dashed',
   },
   // 제목 — Instrument Serif italic, text-base(16), weight 500,
   // letterSpacing -0.02em(≈-0.32), lineHeight 1.05(≈17). web PosterFallback 정합.
   relatedFallbackTitle: {
-    fontFamily: fontsV2.displayItalic,
+    fontFamily: fontsV2.bodyHeavy,
     fontSize: 16,
-    fontWeight: '500',
     letterSpacing: -0.32,
     lineHeight: 17,
     color: colors.textPrimary,
@@ -2196,22 +2233,21 @@ const styles = StyleSheet.create({
   // web PosterFallback xs eyebrowSize text-[9px] 정본 그대로 (aria-hidden 장식).
   relatedFallbackEyebrow: {
     fontFamily: fontsV2.data,
-    fontSize: 9,
-    letterSpacing: 1.35,
-    color: colors.textMuted,
+    fontSize: 10, // 영문 전용 Recursive — anti-slop #8 예외
+    color: colors.textMeta,
     textAlign: 'center',
   },
   relatedTitle: {
     color: colors.textPrimary,
-    fontSize: 11,
-    fontWeight: '500',
+    fontSize: 12,
     lineHeight: 14,
+    fontFamily: fontsV2.bodySemi,
   },
   relatedYear: {
-    color: colors.textMuted,
-    fontSize: 10,
+    color: colors.textMeta,
+    fontSize: 11,
     marginTop: 2,
-    fontFamily: fonts.data,
+    fontFamily: fontsV2.data,
   },
   // 2026-06-15 (build 27 fix iter2) — RelatedRow 더보기 카드 (dashed) 폐기.
   // 사유: 사용자 결정 — 스크롤 끝까지 가야 접근하는 UX 회피, iOS 표준 "See All"
@@ -2242,9 +2278,9 @@ const styles = StyleSheet.create({
   subScreenTitle: {
     flex: 1,
     color: colors.textPrimary,
-    fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: -0.15,
+    fontSize: 18,
+    letterSpacing: -0.18,
+    fontFamily: fontsV2.bodyHeavy,
   },
   subScreenGrid: {
     flexDirection: 'row',
@@ -2260,11 +2296,9 @@ const styles = StyleSheet.create({
     // width 는 inline (cardWidth) 으로 주입. grid item.
   },
   subScreenPosterWrap: {
-    borderRadius: radius.md,
+    borderRadius: radius.thumb,
     overflow: 'hidden',
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
     marginBottom: 8,
   },
   // 2026-06-15 (build 27 fix iter2) — 3-col grid 전환에 따른 폰트 한 단계 축소.
@@ -2272,15 +2306,15 @@ const styles = StyleSheet.create({
   // anti-slop #8 (한글 10px 미만 금지) 위반 없음 — 12px 안전선.
   subScreenItemTitle: {
     color: colors.textPrimary,
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: 13,
     lineHeight: 16,
+    fontFamily: fontsV2.bodySemi,
   },
   // year 는 11px 유지 (anti-slop #8 마지노선). Geist Mono / textMuted 약 위계.
   subScreenItemYear: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 11,
-    fontFamily: fonts.data,
+    fontFamily: fontsV2.data,
     marginTop: 2,
   },
   // 2026-06-15 (build 27 iter3) — person-works sub-screen 의 loading/error/empty 상태.
@@ -2301,13 +2335,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceRaised,
   },
   subScreenRetryText: {
     color: colors.textPrimary,
     fontSize: 13,
-    fontWeight: '500',
+    fontFamily: fontsV2.bodySemi,
   },
 });

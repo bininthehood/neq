@@ -27,9 +27,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'; // useCallback 활용 (WorkCard)
 import {
   View,
-  Text,
   StyleSheet,
-  TextInput,
   FlatList,
   Pressable,
   Keyboard,
@@ -37,6 +35,7 @@ import {
   Dimensions,
   ScrollView,
 } from 'react-native';
+import { Text, TextInput, type TextInputHandle } from './Text';
 import { Image } from 'expo-image';
 import { Gesture, GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -70,10 +69,10 @@ import {
   type RecentSearch,
   type TrendingItem,
 } from '../lib/recent-searches';
-import { colors, radius, spacing } from '../lib/tokens';
+import { colors, radius, spacing, useThemeColors } from '../lib/tokens';
 import { IconClose } from './Icons';
 import ApertureBreathLoader from './feedback/ApertureBreathLoader';
-import { fonts, easings } from '@neq/design';
+import { easings, fontsV2 } from '@neq/design';
 import { Illust } from './Illust';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -120,6 +119,7 @@ export default function SearchSheet({
   onWorkSelected,
   preserveStateOnClose = false,
 }: Props) {
+  const t = useThemeColors(); // Animated.* · worklet · LinearGradient 색은 hex 만 (lib/tokens.ts Reanimated 규칙)
   const [query, setQuery] = useState('');
   const [data, setData] = useState<GroupedSearchResponse | null>(null);
   const [isFetching, setIsFetching] = useState(false);
@@ -136,7 +136,7 @@ export default function SearchSheet({
 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputHandle>(null);
   const translateY = useSharedValue(SHEET_MAX_HEIGHT);
 
   // Reanimated 4 Fabric crash 메모리 정합 (feedback_reanimated_fabric_crash) —
@@ -420,7 +420,7 @@ export default function SearchSheet({
         accessibilityViewIsModal
         accessibilityLabel="검색 시트"
       >
-        <Animated.View style={[styles.dim, dimStyle]}>
+        <Animated.View style={[styles.dim, { backgroundColor: t.overlayHeavy }, dimStyle]}>
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={onClose}
@@ -430,7 +430,7 @@ export default function SearchSheet({
         </Animated.View>
 
           <GestureDetector gesture={pan}>
-          <Animated.View style={[styles.sheet, sheetStyle]}>
+          <Animated.View style={[styles.sheet, { backgroundColor: t.bg }, sheetStyle]}>
             {/* 2026-07-10 v2 — pan 은 시트 전체 (헤더 한정 폐기). */}
             <View>
             {/* handle */}
@@ -447,6 +447,7 @@ export default function SearchSheet({
                   onChangeText={handleInput}
                   placeholder="작품, 감독, 배우"
                   placeholderTextColor={colors.textMuted}
+                  selectionColor={colors.aquaText}
                   style={styles.input}
                   autoCorrect={false}
                   // 2026-05-29 v2 — visible 가드 제거. <Modal visible=false> 는
@@ -685,7 +686,7 @@ function IdleContent({
     >
       {recents.length > 0 && (
         <View accessibilityLabel="최근 검색어">
-          <Text style={styles.sectionHead}>RECENT · 최근 검색</Text>
+          <Text style={styles.sectionHead}>최근 검색</Text>
           <View style={styles.chipRow}>
             {recents.slice(0, 7).map((r) => (
               <RecentChip
@@ -705,7 +706,7 @@ function IdleContent({
               (textSecondary / 500 / sentence-case) 은 RECENT (sectionHead, textPrimary /
               600 / ALL CAPS) 와 위계 불일치. RECENT 와 시각 위계 균등하게 sectionHead
               스타일 재사용 → SUGGESTED 도 영문 약어로 ALL CAPS 정당성 확보. */}
-          <Text style={styles.sectionHead}>SUGGESTED · 제안</Text>
+          <Text style={styles.sectionHead}>제안</Text>
           <View style={styles.chipRow}>
             {trending.slice(0, 6).map((t) => (
               <TrendingChip
@@ -933,7 +934,7 @@ function PersonCard({
       <View
         style={[
           styles.personAvatar,
-          isSelected && { borderColor: colors.accent, borderWidth: 2 },
+          isSelected && { borderColor: colors.aquaText, borderWidth: 2 },
         ]}
       >
         {person.profileUrl ? (
@@ -954,7 +955,7 @@ function PersonCard({
       <Text
         style={[
           styles.personName,
-          isSelected && { color: colors.accent, fontWeight: '600' },
+          isSelected && { color: colors.aquaText, fontWeight: '600' },
         ]}
         numberOfLines={1}
       >
@@ -1062,9 +1063,9 @@ function PersonWorksPanel({
 // ─────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  // dim·sheet 색은 inline (useThemeColors) — Animated.View 정적 style 에 동적 색 금지
   dim: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.overlayHeavy,
   },
   sheet: {
     position: 'absolute',
@@ -1072,9 +1073,8 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     height: SHEET_MAX_HEIGHT,
-    backgroundColor: colors.bg,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
   },
   handleRow: {
     alignItems: 'center',
@@ -1100,11 +1100,10 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.full,
     paddingHorizontal: spacing.md,
+    minHeight: 44,
   },
   input: {
     flex: 1,
@@ -1118,7 +1117,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 4,
   },
   cancelBtnPressed: { opacity: 0.6 },
-  cancelText: { color: colors.textMuted, fontSize: 14, fontWeight: '500' },
+  cancelText: { color: colors.textSecondary, fontSize: 15, fontFamily: fontsV2.bodySemi },
 
   // body
   body: { flex: 1 },
@@ -1128,23 +1127,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
   },
-  hint: { color: colors.textMuted, fontSize: 14 },
+  hint: { color: colors.textMeta, fontSize: 14 },
   // 2026-05-29 — IdleContent (Recent + Trending) 스타일. PWA D10b 정합.
   idleScroll: { flex: 1 },
   idleContent: { paddingBottom: spacing.md },
   sectionHead: {
-    color: colors.textPrimary,
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 1.3,
-    textTransform: 'uppercase',
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontFamily: fontsV2.bodySemi,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.xs + 2,
   },
   // 2026-06-15 (build 27 fix iter2) — sectionHeadAlt 제거.
   // 사유: SUGGESTED 라벨 채택으로 sectionHead 와 시각 위계 균등 유지 결정.
-  // RECENT 와 동일 스타일 (textPrimary / 600 / ALL CAPS / 1.3 letterSpacing) 재사용.
+  // 최근 검색과 같은 섹션 라벨 스타일 재사용.
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1157,8 +1154,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
     borderRadius: 999,
   },
   recentChipBody: {
@@ -1168,8 +1163,8 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     paddingVertical: 6,
   },
-  recentChipMark: { color: colors.textMuted, fontSize: 12 },
-  recentChipText: { color: colors.textPrimary, fontSize: 12, fontWeight: '500' },
+  recentChipMark: { color: colors.textMeta, fontSize: 12 },
+  recentChipText: { color: colors.textPrimary, fontSize: 13, fontFamily: fontsV2.bodySemi },
   recentChipRemove: {
     paddingLeft: 4,
     paddingRight: spacing.sm + 2,
@@ -1181,11 +1176,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm + 4,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: colors.accentDim,
-    borderWidth: 1,
-    borderColor: colors.accentDim,
+    backgroundColor: colors.aquaDim,
   },
-  trendingChipText: { color: colors.accent, fontSize: 12, fontWeight: '500' },
+  trendingChipText: { color: colors.aquaText, fontSize: 13, fontFamily: fontsV2.bodySemi },
 
   // loading
   centered: {
@@ -1208,7 +1201,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     color: colors.textPrimary,
     fontSize: 18,
-    fontFamily: fonts.display,
+    fontFamily: fontsV2.title,
     textAlign: 'center',
   },
   emptyHint: {
@@ -1223,11 +1216,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 2,
     borderRadius: 999,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   retryBtnPressed: { opacity: 0.7 },
-  retryText: { color: colors.textPrimary, fontWeight: '600', fontSize: 14 },
+  retryText: { color: colors.textPrimary, fontFamily: fontsV2.bodySemi, fontSize: 15 },
 
   // ok
   okScroll: { flex: 1 },
@@ -1247,16 +1238,14 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   sectionLabel: {
-    color: colors.accent,
-    fontSize: 11,
-    fontFamily: fonts.data,
-    textTransform: 'uppercase',
-    letterSpacing: 1.6,
+    color: colors.aquaText,
+    fontSize: 13,
+    fontFamily: fontsV2.bodySemi,
   },
   sectionCount: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 11,
-    fontFamily: fonts.data,
+    fontFamily: fontsV2.data,
   },
 
   // carousel content
@@ -1270,9 +1259,7 @@ const styles = StyleSheet.create({
   workPosterFrame: {
     width: WORK_CARD_W,
     height: WORK_CARD_H,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.thumb,
     backgroundColor: colors.surface,
     overflow: 'hidden',
   },
@@ -1283,22 +1270,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   workPosterFallbackText: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 12,
     textAlign: 'center',
   },
   workTitle: {
     color: colors.textPrimary,
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: 13,
     marginTop: spacing.sm,
+    fontFamily: fontsV2.bodySemi,
   },
   workMeta: {
     // anti-slop #8 정합 (web a3bbf94, SearchResults.tsx:330) — 한글 메타 ("시리즈 · 2024 · 평점")
     // uppercase tracking 부적합 → 10→11 상향 (DESIGN.md L?? 일반 폰트 최소 11px).
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 11,
     marginTop: 2,
+    fontFamily: fontsV2.data,
   },
 
   // people carousel cards
@@ -1312,29 +1300,27 @@ const styles = StyleSheet.create({
     borderRadius: 36,
     overflow: 'hidden',
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   personAvatarImg: { width: '100%', height: '100%' },
   personAvatarFallback: {
-    color: colors.accent,
+    color: colors.aquaText,
     fontSize: 24,
-    fontFamily: fonts.display,
+    fontFamily: fontsV2.title,
   },
   personName: {
     color: colors.textPrimary,
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: 13,
     marginTop: spacing.sm,
     textAlign: 'center',
     width: '100%',
+    fontFamily: fontsV2.bodySemi,
   },
   personKnownFor: {
     // anti-slop #8 정합 (web a3bbf94, SearchResults.tsx:456) — known-for 텍스트 (배우 대표작 한글).
     // uppercase tracking 부적합 → 10→11 상향.
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 11,
     marginTop: 2,
     textAlign: 'center',
@@ -1348,11 +1334,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs + 2,
     marginBottom: spacing.sm,
     padding: spacing.md,
-    borderRadius: radius.lg,
+    borderRadius: radius.toast,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderTopColor: colors.accentBorder,
+    borderTopColor: colors.aquaBorder,
   },
   personWorksLoading: {
     paddingVertical: spacing.lg,
@@ -1365,7 +1349,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   personWorksErrorText: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 13,
   },
   // 2026-05-29 — 3열 그리드 (PWA `grid grid-cols-3 gap-2.5` 정합).
@@ -1383,17 +1367,15 @@ const styles = StyleSheet.create({
   workPosterFrameGrid: {
     width: '100%',
     aspectRatio: 2 / 3,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.thumb,
     backgroundColor: colors.surface,
     overflow: 'hidden',
   },
   workTitleGrid: {
     color: colors.textPrimary,
-    fontSize: 11,
-    fontWeight: '500',
+    fontSize: 12,
     marginTop: 4,
     lineHeight: 14,
+    fontFamily: fontsV2.bodySemi,
   },
 });

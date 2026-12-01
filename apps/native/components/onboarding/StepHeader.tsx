@@ -1,11 +1,12 @@
-import { View, Text, Pressable, Image, StyleSheet } from 'react-native';
+import { View, Pressable, Image, StyleSheet } from 'react-native';
+import { Text } from '../Text';
 import Animated, {
   useAnimatedStyle,
   useDerivedValue,
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import { colors, spacing, durations, easings, fonts } from '../../lib/tokens';
+import { colors, spacing, durations, easings, useThemeColors, fontsV2 } from '../../lib/tokens';
 import { WORDMARK_ASSET, WORDMARK_ASPECT_RATIO } from './data';
 
 /**
@@ -103,9 +104,11 @@ function ProgressSegment({ index, current }: { index: number; current: number })
     }),
   );
 
+  // worklet → hex 만 (lib/tokens.ts Reanimated 규칙)
+  const t = useThemeColors();
   const animatedStyle = useAnimatedStyle(() => ({
     backgroundColor:
-      activeProgress.value > 0.5 ? colors.accent : colors.border,
+      activeProgress.value > 0.5 ? t.aquaText : t.border,
     opacity: opacityProgress.value,
   }));
 
@@ -129,8 +132,6 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -142,14 +143,14 @@ const styles = StyleSheet.create({
   },
   // web 정본 StepHeader `<img className="h-5">` (20px) 매핑.
   logo: {
+    tintColor: colors.wordmark, // 워드마크 = 아쿠아 (DESIGN.md Brand — 단색 알파 PNG 재색칠)
     height: 20,
     width: 20 * WORDMARK_ASPECT_RATIO,
   },
   counter: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 11,
-    fontFamily: fonts.dataReg,
-    letterSpacing: 0.5,
+    fontFamily: fontsV2.data,
     minWidth: 32,
     textAlign: 'right',
   },
@@ -163,8 +164,6 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },

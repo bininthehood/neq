@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
+import { Text } from './Text';
 import type { Recommendation } from '../lib/types';
 import { track } from '../lib/analytics';
 import { fetchForeignAvailability } from '../lib/api';
@@ -154,8 +155,6 @@ const styles = StyleSheet.create({
   },
   buttonIdle: {
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: 'rgba(196, 163, 90, 0.25)', // --accent-border
   },
   buttonDone: {
     backgroundColor: colors.surface,
@@ -166,7 +165,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   buttonTextDone: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: 14,
     fontWeight: '500',
   },

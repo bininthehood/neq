@@ -6,6 +6,8 @@ import {
   MAX_PERSONAS,
 } from '@neq/core';
 import { clearAllProgress as clearAllSurveyProgress } from './survey-storage';
+import { addHiddenEntry, type HiddenEntry } from './hidden-keys';
+import { track } from './analytics';
 import type {
   AccountPrefs,
   FavoriteMeta,
@@ -38,10 +40,12 @@ const ONBOARDED_KEY = 'neq_onboarded';
 // (web 의 v1 sync limitation 과 정합 — 비-default persona 일 때 동기화 skip 동일).
 const PERSONAS_KEY = 'neq_personas';
 const ACTIVE_PERSONA_KEY = 'neq_active_persona_id';
-// W5 Task B — Discover 첫 진입 4단계 튜토리얼 (TutorialFlow v3) 노출 여부.
-// web `localStorage.tutorialV3Shown === "1"` 과 동일한 의미/값.
-// 양 플랫폼이 같은 익명 식별자를 공유하지 않으므로 디바이스별 1회만 노출.
+// 옛 TutorialFlow v3 노출 표시 — 1.1.0 에서 카드 위 조작 힌트(lib/onboarding)로 대체. 초기화 때 옛 값 정리용으로만 남김.
 const TUTORIAL_V3_KEY = 'tutorialV3Shown';
+// Night Pool 5단계 — "관심 없음" 영구 숨김. 기기 기준(계획 X3), 재설치 시 사라짐. sync 대상 아님.
+const HIDDEN_KEY = 'neq_hidden_keys';
+// 첫 실행 계측 1회 표시. device_id 처럼 '모든 데이터 초기화' 에도 유지 (설치 단위).
+const FIRST_OPEN_KEY = 'neq_first_open_tracked';
 
 async function safeGet<T>(key: string, fallback: T): Promise<T> {
   try {
@@ -77,13 +81,50 @@ export async function removeSaved(tmdbId: number): Promise<void> {
   await AsyncStorage.setItem(SAVED_KEY, JSON.stringify(next));
 }
 
+export type SaveMethod = 'double_tap' | 'button' | 'detail';
+
+const savingIds = new Set<number>();
+
+/**
+ * 저장만 (취소 없음) — 발견 더블탭·저장 버튼. 새로 저장됐을 때만 `card_saved` 1회, true 반환.
+ * 이미 저장돼 있거나 같은 카드 저장이 진행 중이면 아무것도 안 하고 false (2026-11-30 QA:
+ * 빠른 연속 더블탭이 toggleSaved 로 들어가 저장이 조용히 취소되던 경합 차단).
+ * 쓰기 실패는 save_failed 발사 후 throw.
+ */
+export async function saveCard(rec: Recommendation, method: SaveMethod): Promise<boolean> {
+  if (savingIds.has(rec.tmdbId)) return false;
+  savingIds.add(rec.tmdbId);
+  try {
+    if (await isSaved(rec.tmdbId)) return false;
+    await addSavedOrReport(rec);
+    // 이름·기존 속성 유지(주지표 연속성) + method. source 값은 1.0.x swipe_down 대신 method 값.
+    track('card_saved', { tmdb_id: rec.tmdbId, title: rec.title, source: method, method });
+    return true;
+  } finally {
+    savingIds.delete(rec.tmdbId);
+  }
+}
+
+async function addSavedOrReport(rec: Recommendation): Promise<void> {
+  try {
+    await addSaved(rec);
+  } catch (e) {
+    // 2026-11-27 — 저장 시도 실패 계측 (읽기는 safeGet 이 삼키므로 실패 = 쓰기). 개인정보 없음.
+    track('save_failed', {
+      reason: 'storage_write',
+      error_name: e instanceof Error ? e.name : 'unknown',
+      tmdb_id: rec.tmdbId,
+    });
+    throw e;
+  }
+}
+
 export async function toggleSaved(rec: Recommendation): Promise<boolean> {
-  const saved = await isSaved(rec.tmdbId);
-  if (saved) {
+  if (await isSaved(rec.tmdbId)) {
     await removeSaved(rec.tmdbId);
     return false;
   }
-  await addSaved(rec);
+  await addSavedOrReport(rec);
   return true;
 }
 
@@ -611,8 +652,7 @@ export async function clearAccountPrefs(): Promise<void> {
 // favorites 는 native 에 페르소나 구조가 없으므로 saved 갯수로 대체 (의도: 기존 사용자
 // 데이터가 있는 경우에도 가드를 통과하도록).
 //
-// 호출자: `app/index.tsx` (Discover) 의 첫 mount effect 에서 false 면
-// `router.replace('/onboarding')`.
+// 1.1.0 온보딩 A안부터 강제 진입 가드에 쓰지 않는다 (first_open 기존 사용자 판정에만).
 
 export async function hasOnboarded(): Promise<boolean> {
   try {
@@ -633,33 +673,46 @@ export async function clearOnboarded(): Promise<void> {
   await AsyncStorage.removeItem(ONBOARDED_KEY);
 }
 
-// ---------- tutorial v3 flag (W5 Task B) ----------
-//
-// web `apps/web/src/app/discover/page.tsx` 의 localStorage `tutorialV3Shown === "1"`
-// 과 동일 의미. Discover 첫 진입 시 4단계 튜토리얼을 1회만 보여주기 위한 가드.
-//
-// 값 '1' = 노출 완료 / 부재 = 미노출. web 과 동일 문자열 사용 (혹시라도 양 플랫폼이
-// 같은 storage 를 공유하는 향후 시나리오에 호환 유지).
-//
-// 호출자:
-//   - `app/index.tsx` Discover 의 mount effect 에서 false 면 TutorialFlow 마운트
-//   - TutorialFlow 의 onClose 콜백에서 `markTutorialV3Seen()` 호출
+// ---------- hidden ("관심 없음") ----------
 
-export async function hasSeenTutorialV3(): Promise<boolean> {
+/** 최근 숨김부터. 추천 요청 `hiddenKeys` 에 이 순서 그대로 보낸다(서버가 앞에서 500개). */
+export async function getHiddenEntries(): Promise<HiddenEntry[]> {
+  return safeGet<HiddenEntry[]>(HIDDEN_KEY, []);
+}
+
+export async function getHiddenKeys(): Promise<string[]> {
+  return (await getHiddenEntries()).map((e) => e.key);
+}
+
+export async function addHiddenKey(key: string): Promise<void> {
+  const next = addHiddenEntry(await getHiddenEntries(), key, Date.now());
+  await AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
+}
+
+/** 되돌리기 */
+export async function removeHiddenKey(key: string): Promise<void> {
+  const next = (await getHiddenEntries()).filter((e) => e.key !== key);
+  await AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
+}
+
+// ---------- first open ----------
+
+/**
+ * 설치 후 첫 실행이면 'new', 1.1.0 이전부터 쓰던 기기의 첫 실행이면 'existing', 이미 처리했으면 null.
+ * 기존 사용자 판정 = 온보딩 완료 또는 저장 작품 있음 (그 외 업데이트 사용자는 신규로 셈 — 한계).
+ */
+export async function consumeFirstOpen(): Promise<'new' | 'existing' | null> {
   try {
-    const v = await AsyncStorage.getItem(TUTORIAL_V3_KEY);
-    return v === '1';
+    if (await AsyncStorage.getItem(FIRST_OPEN_KEY)) return null;
+    const existing = (await hasOnboarded()) || (await getSaved()).length > 0;
+    await AsyncStorage.setItem(FIRST_OPEN_KEY, '1');
+    // 1.1.0 온보딩 A안 — 신규 설치만 'A'. 기존 사용자(neq_onboarded·저장 있음)는 표시 없음 = 기존 흐름.
+    // 설치 단위 키라 '모든 데이터 초기화'에도 남는다 (FIRST_OPEN_KEY 와 같음).
+    if (!existing) await AsyncStorage.setItem('neq_onboarding_variant', 'A');
+    return existing ? 'existing' : 'new';
   } catch {
-    return false;
+    return null;
   }
-}
-
-export async function markTutorialV3Seen(): Promise<void> {
-  await AsyncStorage.setItem(TUTORIAL_V3_KEY, '1');
-}
-
-export async function clearTutorialV3(): Promise<void> {
-  await AsyncStorage.removeItem(TUTORIAL_V3_KEY);
 }
 
 // ---------- reset ----------
@@ -675,6 +728,7 @@ export async function clearAllUserData(): Promise<void> {
     TUTORIAL_V3_KEY,
     PERSONAS_KEY,
     ACTIVE_PERSONA_KEY,
+    HIDDEN_KEY,
   ]);
   // 설문 진행 상태 (neq_taste_survey_progress:*) — 별도 prefix 키 묶음이라
   // multiRemove 목록과 분리. 누락 시 reset 후 동일 컨텍스트 재선택에서

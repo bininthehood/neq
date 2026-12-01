@@ -1,6 +1,7 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../Text';
 import type { SurveySummaryOutput } from '@neq/core';
-import { colors, fonts, fontSizePx, spacing } from '../../lib/tokens';
+import { colors, fontSizePx, spacing, fontsV2, radius } from '../../lib/tokens';
 
 /**
  * Persona v2 - 통합 요약 preview (native).
@@ -44,7 +45,7 @@ export default function TasteSummaryPreview({
                   },
                 ]}
               >
-                <Text style={styles.axisName}>{axis.name.toUpperCase()}</Text>
+                <Text style={styles.axisName}>{axis.name}</Text>
                 <Text style={styles.axisValue}>{axis.value}</Text>
               </View>
             ))}
@@ -89,11 +90,10 @@ const styles = StyleSheet.create({
   },
   heading: {
     color: colors.textPrimary,
-    fontFamily: fonts.displayReg,
-    fontStyle: 'italic',
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.4,
+    fontFamily: fontsV2.title,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.98,
     marginBottom: spacing.sm,
   },
   subtitle: {
@@ -103,17 +103,15 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl - 4,
   },
   quoteWrap: {
-    backgroundColor: colors.accentDim,
-    borderLeftWidth: 2,
-    borderLeftColor: colors.accent,
+    backgroundColor: colors.aquaDim,
+    borderRadius: radius.toast,
     paddingHorizontal: 20,
     paddingVertical: 20,
     marginBottom: spacing.lg,
   },
   quote: {
     color: colors.textPrimary,
-    fontFamily: fonts.displayReg,
-    fontStyle: 'italic',
+    fontFamily: fontsV2.body,
     fontSize: 17,
     lineHeight: 27,
     letterSpacing: -0.2,
@@ -127,10 +125,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm + 4,
   },
   axisName: {
-    color: colors.textMuted,
-    fontFamily: fonts.dataReg,
-    fontSize: 11,
-    letterSpacing: 1,
+    color: colors.textSecondary,
+    fontFamily: fontsV2.bodySemi,
+    fontSize: 13,
     minWidth: 96,
   },
   axisValue: {
@@ -148,12 +145,12 @@ const styles = StyleSheet.create({
   acceptCta: {
     width: '100%',
     paddingVertical: 15,
-    borderRadius: 10,
+    borderRadius: radius.full,
     alignItems: 'center',
-    backgroundColor: colors.accent,
+    backgroundColor: colors.lime,
   },
   acceptLabel: {
-    color: colors.bg,
+    color: colors.textInverse,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -162,9 +159,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: 'transparent',
+    backgroundColor: colors.surfaceRaised,
   },
   retryLabel: {
     color: colors.textSecondary,

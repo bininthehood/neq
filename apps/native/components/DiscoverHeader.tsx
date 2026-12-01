@@ -5,13 +5,13 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from './Text';
 import Svg, { Path, Polyline } from 'react-native-svg';
 import type { Persona } from '../lib/types';
-import { colors, radius, spacing } from '../lib/tokens';
-import { IconUser } from './Icons';
+import { colors, fontsV2, radius, spacing } from '../lib/tokens';
+import { IconSearch } from './Icons';
 import { WORDMARK_ASSET, WORDMARK_ASPECT_RATIO } from './onboarding/data';
 
 /**
@@ -42,7 +42,7 @@ interface DiscoverHeaderProps {
   onPersonaSwitch: (id: string) => void;
   /** dropdown "+ 새 취향 추가" — Profile 로 라우팅 */
   onAddPersona: () => void;
-  onProfileOpen: () => void;
+  onSearchOpen: () => void;
 }
 
 const MAX_PERSONAS = 3;
@@ -54,7 +54,7 @@ function CheckMark() {
     <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
       <Polyline
         points="20 6 9 17 4 12"
-        stroke={colors.accent}
+        stroke={colors.aquaText}
         strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -70,7 +70,7 @@ function Chevron({ open }: { open: boolean }) {
       <Svg width={9} height={9} viewBox="0 0 8 8" fill="none">
         <Path
           d="M1 2.5L4 5.5L7 2.5"
-          stroke={open ? colors.accent : colors.textMuted}
+          stroke={open ? colors.aquaText : colors.textMuted}
           strokeWidth={1.4}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -86,7 +86,7 @@ export default function DiscoverHeader({
   activePersona,
   onPersonaSwitch,
   onAddPersona,
-  onProfileOpen,
+  onSearchOpen,
 }: DiscoverHeaderProps) {
   const [open, setOpen] = useState(false);
   // chip 좌표 — measureInWindow 결과. dropdown 을 chip 바로 아래 가운데 정렬.
@@ -167,15 +167,15 @@ export default function DiscoverHeader({
         </Pressable>
       )}
 
-      {/* 2026-08-12 — 검색 → 프로필로 교체. 검색은 하단 탭으로 이동. */}
+      {/* 2026-11-27 — 프로필 → 검색으로 되돌림 (프로필은 탭바, 제임스 요청). */}
       <Pressable
         style={styles.searchBtn}
-        onPress={onProfileOpen}
+        onPress={onSearchOpen}
         accessibilityRole="button"
-        accessibilityLabel="프로필"
+        accessibilityLabel="검색 열기"
         hitSlop={8}
       >
-        <IconUser size={20} color={colors.textMuted} />
+        <IconSearch size={20} color={colors.textMuted} />
       </Pressable>
 
       {/* persona dropdown — RN Modal 로 portal 대체. backdrop 탭 시 닫힘. */}
@@ -278,6 +278,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   logo: {
+    tintColor: colors.wordmark, // 워드마크 = 아쿠아 (DESIGN.md Brand — 단색 알파 PNG 재색칠)
     height: WORDMARK_HEIGHT,
     width: WORDMARK_HEIGHT * WORDMARK_ASPECT_RATIO,
   },
@@ -289,15 +290,12 @@ const styles = StyleSheet.create({
     height: 36,
     paddingHorizontal: spacing.sm + 4,
     borderRadius: radius.full,
-    borderWidth: 1,
   },
   chipIdle: {
-    backgroundColor: colors.surface,
-    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfaceRaised,
   },
   chipOpen: {
-    backgroundColor: colors.accentDim,
-    borderColor: colors.accentBorder,
+    backgroundColor: colors.aquaDim,
   },
   chipPressed: {
     opacity: 0.85,
@@ -306,7 +304,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.lime,
   },
   chipLabel: {
     fontSize: 12,
@@ -315,7 +313,7 @@ const styles = StyleSheet.create({
     maxWidth: 120,
   },
   chipLabelOpen: {
-    color: colors.accent,
+    color: colors.aquaText,
   },
   searchBtn: {
     width: 40,
@@ -330,10 +328,8 @@ const styles = StyleSheet.create({
   dropdown: {
     position: 'absolute',
     paddingVertical: spacing.xs + 2,
-    borderRadius: radius.lg,
+    borderRadius: radius.toast,
     backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
     // shadow-lg 근사 — Quiet Ink: 과한 glow 금지, 옅은 elevation.
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
@@ -345,10 +341,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingTop: spacing.xs,
     paddingBottom: spacing.xs + 2,
-    fontSize: 10,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
+    fontSize: 13,
+    fontFamily: fontsV2.bodySemi,
+    color: colors.textSecondary,
   },
   option: {
     flexDirection: 'row',
@@ -358,7 +353,7 @@ const styles = StyleSheet.create({
     height: 48,
   },
   optionActive: {
-    backgroundColor: colors.accentDim,
+    backgroundColor: colors.aquaDim,
   },
   optionPressed: {
     opacity: 0.7,
@@ -369,7 +364,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   optionLabelActive: {
-    color: colors.accent,
+    color: colors.aquaText,
   },
   divider: {
     height: 1,
@@ -385,13 +380,13 @@ const styles = StyleSheet.create({
   },
   addOptionLabel: {
     fontSize: 12,
-    color: colors.textMuted,
+    color: colors.textMeta,
   },
   maxNotice: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     fontSize: 11,
-    color: colors.textMuted,
+    color: colors.textMeta,
   },
 });
 

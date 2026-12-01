@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { View, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { Text } from '../Text';
 import type { PersonaContext } from '@neq/core';
-import { colors, fonts, fontSizePx, spacing } from '../../lib/tokens';
+import { colors, fontSizePx, spacing, fontsV2, radius } from '../../lib/tokens';
 
 /**
  * Persona v2 - 컨텍스트 선택 (native).
@@ -118,11 +119,11 @@ export default function PersonaContextSelector({ onNext, initial }: Props) {
           accessibilityState={{ disabled: !ready }}
           style={({ pressed }) => [
             styles.cta,
-            { backgroundColor: ready ? colors.accent : colors.surfaceRaised },
+            { backgroundColor: ready ? colors.lime : colors.surfaceRaised },
             pressed && ready && styles.ctaPressed,
           ]}
         >
-          <Text style={[styles.ctaLabel, { color: ready ? colors.bg : colors.textMuted }]}>
+          <Text style={[styles.ctaLabel, { color: ready ? colors.textInverse : colors.textMuted }]}>
             다음
           </Text>
         </Pressable>
@@ -152,16 +153,15 @@ function Pill({
       style={({ pressed }) => [
         styles.pill,
         {
-          backgroundColor: selected ? colors.accent : colors.surface,
-          borderColor: selected ? colors.accent : colors.border,
+          backgroundColor: selected ? colors.lime : colors.surfaceRaised,
         },
         pressed && { opacity: 0.85 },
       ]}
     >
       {multiSelect && selected ? (
-        <Text style={[styles.pillCheck, { color: colors.bg }]}>✓ </Text>
+        <Text style={[styles.pillCheck, { color: colors.textInverse }]}>✓ </Text>
       ) : null}
-      <Text style={[styles.pillLabel, { color: selected ? colors.bg : colors.textPrimary }]}>
+      <Text style={[styles.pillLabel, { color: selected ? colors.textInverse : colors.textPrimary }]}>
         {label}
       </Text>
     </Pressable>
@@ -180,11 +180,10 @@ const styles = StyleSheet.create({
   // 기존 xl+8 (40) 은 다른 step 보다 8px 더 떨어져 있어 어색했음.
   heading: {
     color: colors.textPrimary,
-    fontFamily: fonts.displayReg,
-    fontStyle: 'italic',
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.4,
+    fontFamily: fontsV2.title,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.98,
     marginBottom: spacing.sm + 2,
   },
   subtitle: {
@@ -209,7 +208,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 999,
-    borderWidth: 1,
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
@@ -228,9 +226,9 @@ const styles = StyleSheet.create({
   cta: {
     width: '100%',
     paddingVertical: 15,
-    borderRadius: 10,
+    borderRadius: radius.full,
     alignItems: 'center',
   },
   ctaPressed: { opacity: 0.85 },
-  ctaLabel: { fontSize: 14, fontWeight: '600' },
+  ctaLabel: { fontSize: 15, fontFamily: fontsV2.bodySemi },
 });

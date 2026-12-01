@@ -12,9 +12,10 @@
  * REACTION_OPTIONS 는 SavedReactionCard 의 배지 라벨과 공유 (ReactionLabel).
  */
 
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
+import { Text } from '../Text';
 import type { WatchReaction } from '../../lib/types';
-import { colors, radius, spacing, fontsV2 } from '../../lib/tokens';
+import { colors, palette, radius, spacing, fontsV2 } from '../../lib/tokens';
 
 /** web SavedList 의 isReporting overlay 버튼 정합 — 라벨/색/배경.
  *  2026-07-10 — export: 리포트 입력이 하단 시트 (saved.tsx) 로 이동하며 옵션 공유.
@@ -24,35 +25,30 @@ export const REACTION_OPTIONS: {
   label: string;
   bg: string;
   color: string;
-  border: string;
 }[] = [
   {
     key: 'loved',
     label: '인생작',
-    bg: colors.accentDim,
+    bg: colors.limeDim,
     color: colors.textPrimary,
-    border: colors.accentBorderLight,
   },
   {
     key: 'good',
     label: '괜찮았어',
-    bg: colors.surface,
+    bg: colors.surfaceRaised,
     color: colors.textSecondary,
-    border: colors.border,
   },
   {
     key: 'meh',
     label: '별로였어',
-    bg: colors.surface,
-    color: colors.textMuted,
-    border: colors.border,
+    bg: colors.surfaceRaised,
+    color: colors.textMeta,
   },
   {
     key: 'dropped',
     label: '안 맞았어',
     bg: colors.dangerDim,
     color: colors.danger,
-    border: 'transparent',
   },
 ];
 
@@ -107,7 +103,6 @@ export default function ReactionOverlay({
                 styles.reactionBtn,
                 {
                   backgroundColor: r.bg,
-                  borderColor: r.border,
                 },
                 pressed && { transform: [{ scale: 0.95 }] },
               ]}
@@ -128,7 +123,7 @@ const styles = StyleSheet.create({
   // web 의 backdrop-blur + 그라디언트 대신 불투명 surface (의존성 금지).
   overlayRoot: {
     backgroundColor: colors.overlayHeavy,
-    borderRadius: radius.lg,
+    borderRadius: radius.thumb,
     overflow: 'hidden',
   },
   // backdrop — 닫기 전용 투명 레이어. root 면이 색을 담당하므로 투명.
@@ -148,12 +143,12 @@ const styles = StyleSheet.create({
   },
   heading: {
     fontSize: 14,
-    fontFamily: fontsV2.display,
-    color: colors.textPrimary,
+    fontFamily: fontsV2.title,
+    color: palette.dark.textPrimary, // overlayHeavy 는 두 테마 모두 어두운 잉크
   },
   sub: {
     fontSize: 12,
-    color: colors.textMuted,
+    color: palette.dark.textMeta,
     marginTop: 2,
   },
   btnRow: {
@@ -165,8 +160,7 @@ const styles = StyleSheet.create({
   reactionBtn: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    borderRadius: radius.toast,
   },
   reactionLabel: {
     fontSize: 12,

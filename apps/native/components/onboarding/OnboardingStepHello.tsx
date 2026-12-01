@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
-import { colors, spacing, fonts, fontSizePx } from '../../lib/tokens';
+import { View, Pressable, StyleSheet } from 'react-native';
+import { Text, TextInput } from '../Text';
+import { colors, spacing, fontSizePx, fontsV2, radius } from '../../lib/tokens';
 import { setUserNickname } from '../../lib/user-prefs';
 
 /**
@@ -35,13 +36,8 @@ export default function OnboardingStepHello({ onNext, initialName = '' }: Props)
         <Text style={styles.heading}>먼저, 어떻게 부를까요?</Text>
         <Text style={styles.subtitle}>리포트와 추천 메시지에 사용해요</Text>
 
-        <View
-          style={[
-            styles.inputBox,
-            { borderColor: hasValue ? colors.accentBorderLight : colors.border },
-          ]}
-        >
-          <Text style={styles.inputLabel}>NAME · 이름</Text>
+        <View style={styles.inputBox}>
+          <Text style={styles.inputLabel}>이름</Text>
           <TextInput
             value={name}
             onChangeText={setName}
@@ -68,12 +64,12 @@ export default function OnboardingStepHello({ onNext, initialName = '' }: Props)
           disabled={!hasValue}
           style={({ pressed }) => [
             styles.cta,
-            { backgroundColor: hasValue ? colors.accent : colors.surfaceRaised },
+            { backgroundColor: hasValue ? colors.lime : colors.surfaceRaised },
             pressed && hasValue && styles.ctaPressed,
           ]}
         >
           <Text
-            style={[styles.ctaLabel, { color: hasValue ? colors.bg : colors.textMuted }]}
+            style={[styles.ctaLabel, { color: hasValue ? colors.textInverse : colors.textMuted }]}
           >
             다음
           </Text>
@@ -95,11 +91,10 @@ const styles = StyleSheet.create({
   },
   heading: {
     color: colors.textPrimary,
-    fontFamily: fonts.displayReg,
-    fontStyle: 'italic',
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.4,
+    fontFamily: fontsV2.title,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.98,
     marginBottom: spacing.sm + 2,
   },
   subtitle: {
@@ -113,14 +108,11 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 10,
     backgroundColor: colors.surface,
-    borderWidth: 1,
   },
   inputLabel: {
-    fontFamily: fonts.dataReg,
-    fontSize: 9,
-    color: colors.textMuted,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+    fontFamily: fontsV2.bodySemi,
+    fontSize: 13,
+    color: colors.textSecondary,
     marginBottom: 4,
   },
   input: {
@@ -133,13 +125,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    backgroundColor: colors.accentDim,
+    backgroundColor: colors.aquaDim,
     borderRadius: 8,
   },
   previewText: {
     color: colors.textPrimary,
-    fontFamily: fonts.displayReg,
-    fontStyle: 'italic',
+    fontFamily: fontsV2.body,
     fontSize: 14,
     lineHeight: 21,
   },
@@ -152,11 +143,11 @@ const styles = StyleSheet.create({
   cta: {
     width: '100%',
     paddingVertical: 15,
-    borderRadius: 10,
+    borderRadius: radius.full,
     alignItems: 'center',
   },
   ctaPressed: { opacity: 0.85 },
-  ctaLabel: { fontSize: 14, fontWeight: '600' },
+  ctaLabel: { fontSize: 15, fontFamily: fontsV2.bodySemi },
   skipBtn: { alignItems: 'center', paddingVertical: 12 },
-  skipLabel: { color: colors.textSecondary, fontSize: 12 },
+  skipLabel: { color: colors.textSecondary, fontSize: 13 },
 });

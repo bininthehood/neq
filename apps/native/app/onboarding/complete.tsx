@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { Text } from '../../components/Text';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, Stack } from 'expo-router';
@@ -14,7 +15,7 @@ import Animated, {
   interpolate,
   Easing,
 } from 'react-native-reanimated';
-import { colors, spacing, fonts, fontSizePx, easings } from '../../lib/tokens';
+import { colors, spacing, fontSizePx, easings, useThemeColors, fontsV2 } from '../../lib/tokens';
 import { track } from '../../lib/analytics';
 import { getActivePersona } from '../../lib/store';
 import type { FavoriteMeta } from '../../lib/types';
@@ -60,6 +61,7 @@ interface OrbitPosterProps {
  * Reanimated worklet 으로 60fps 보장. JS 스레드 부하 없음.
  */
 function OrbitPoster({ meta, index }: OrbitPosterProps) {
+  const t = useThemeColors(); // Animated.* · worklet · LinearGradient 색은 hex 만 (lib/tokens.ts Reanimated 규칙)
   const angle = (index / POSTER_COUNT) * Math.PI * 2 - Math.PI / 2;
   const txStart = Math.cos(angle) * POSTER_RADIUS;
   const tyStart = Math.sin(angle) * POSTER_RADIUS;
@@ -106,7 +108,7 @@ function OrbitPoster({ meta, index }: OrbitPosterProps) {
 
   return (
     <Animated.View
-      style={[styles.poster, animatedStyle]}
+      style={[styles.poster, { backgroundColor: t.surface }, animatedStyle]}
       importantForAccessibility="no"
     >
       {meta?.posterUrl ? (
@@ -125,6 +127,7 @@ function OrbitPoster({ meta, index }: OrbitPosterProps) {
 }
 
 export default function OnboardingCompleteScreen() {
+  const t = useThemeColors(); // Animated.* · worklet · LinearGradient 색은 hex 만 (lib/tokens.ts Reanimated 규칙)
   const navigatedRef = useRef(false);
   const mountedAtRef = useRef<number>(Date.now());
   const [favoritesMeta, setFavoritesMeta] = useState<FavoriteMeta[]>([]);
@@ -165,7 +168,7 @@ export default function OnboardingCompleteScreen() {
         wait_duration_ms: wait,
         prefetch_completed: false, // native 는 별도 prefetch 안 함
       });
-      router.replace('/');
+      router.dismissTo('/'); // 2026-12-01 루트 Stack 의 (tabs) 로
     }, MIN_DISPLAY_MS);
 
     return () => {
@@ -200,9 +203,9 @@ export default function OnboardingCompleteScreen() {
         >
           {/* Orbit + glow 컨테이너 — 포스터의 절대 배치 anchor */}
           <View style={styles.orbitArea}>
-            {/* 중앙 amber pulse halo */}
+            {/* 중앙 아쿠아 pulse halo (Night Pool — 대기는 길 안내 색) */}
             <Animated.View
-              style={[styles.glow, pulseStyle]}
+              style={[styles.glow, { backgroundColor: t.aquaDim, shadowColor: t.aqua }, pulseStyle]}
               importantForAccessibility="no"
             />
             {/* 5장 포스터 orbit */}
@@ -241,9 +244,8 @@ const styles = StyleSheet.create({
     width: 96,
     height: 96,
     borderRadius: 48,
-    backgroundColor: colors.accentDim,
+    // 색(backgroundColor·shadowColor)은 inline — Animated.View 정적 style 에 동적 색 금지
     // shadow 로 halo 추가 (RN 은 radial-gradient 없으므로 shadow 로 대체)
-    shadowColor: colors.accent,
     shadowOpacity: 0.5,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 0 },
@@ -253,9 +255,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 64,
     height: 96,
-    borderRadius: 6,
+    borderRadius: 8,
     overflow: 'hidden',
-    backgroundColor: colors.surface,
     shadowColor: '#000',
     shadowOpacity: 0.25,
     shadowRadius: 8,
@@ -273,12 +274,11 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.textPrimary,
-    fontFamily: fonts.displayReg,
-    fontStyle: 'italic',
+    fontFamily: fontsV2.title,
     fontSize: 22,
     lineHeight: 28,
     textAlign: 'center',
-    letterSpacing: -0.4,
+    letterSpacing: -0.66,
     marginTop: spacing.xl,
     marginBottom: spacing.md - 4,
   },

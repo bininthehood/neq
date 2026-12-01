@@ -73,11 +73,14 @@ export async function fetchRecommendations(
       signal,
     });
   } catch (err) {
-    track('recommendation_failed', {
-      reason: 'network_error',
-      filter_type: filterType,
-      filter_origin: filterOrigin,
-    });
+    // 우리가 끊은 요청(폴백 마감 시간·새 로드)은 네트워크 실패로 세지 않음 (2026-11-30 QA)
+    if (!signal?.aborted) {
+      track('recommendation_failed', {
+        reason: 'network_error',
+        filter_type: filterType,
+        filter_origin: filterOrigin,
+      });
+    }
     throw err;
   }
 
@@ -239,11 +242,15 @@ export async function fetchRecommendationsStreaming(
       signal,
     })) as unknown as Response;
   } catch (err) {
-    track('recommendation_failed', {
-      reason: 'network_error',
-      filter_type: filterType,
-      filter_origin: filterOrigin,
-    });
+    // 첫 카드 타임아웃·새 로드로 우리가 끊은 요청은 네트워크 실패로 세지 않음 (2026-11-30 QA — stream_timeout 마다
+    // network_error 가 1건씩 덧붙어 실패율이 부풀었음). 타임아웃 자체는 index.tsx 가 stream_timeout 으로 기록.
+    if (!signal?.aborted) {
+      track('recommendation_failed', {
+        reason: 'network_error',
+        filter_type: filterType,
+        filter_origin: filterOrigin,
+      });
+    }
     callbacks.onError?.(err instanceof Error ? err : new Error(String(err)));
     return;
   }

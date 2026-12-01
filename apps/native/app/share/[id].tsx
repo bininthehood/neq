@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
+import { Text } from '../../components/Text';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
 import type { Recommendation } from '../../lib/types';
 import { env } from '../../lib/env';
@@ -71,7 +72,7 @@ export default function ShareScreen() {
   }, [tmdbId, type]);
 
   const handleClose = useCallback(() => {
-    router.replace('/');
+    router.dismissTo('/'); // 2026-12-01 루트 Stack 의 (tabs) 로 (콜드 스타트면 replace 로 동작)
   }, []);
 
   if (loading) {
@@ -113,11 +114,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.md,
   },
-  errorText: { color: colors.textMuted, fontSize: fontSizePx.base },
+  errorText: { color: colors.textMeta, fontSize: fontSizePx.base },
   errorButton: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     backgroundColor: colors.surface,
   },
   errorButtonText: { color: colors.textPrimary, fontWeight: '600' },

@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import {
   View,
-  Text,
   Pressable,
   StyleSheet,
   ScrollView,
 } from 'react-native';
-import { colors, spacing, fonts, fontSizePx } from '../../lib/tokens';
+import { Text } from '../Text';
+import { colors, spacing, fontSizePx, fontsV2, radius } from '../../lib/tokens';
 import { setTasteGenres } from '../../lib/store';
 import { GENRE_CHIPS, type GenreChip } from './data';
 
@@ -67,7 +67,7 @@ export default function OnboardingStepTaste({ onNext, initialGenres = [] }: Prop
         <Text
           style={[
             styles.counter,
-            { color: enough ? colors.accent : colors.textMuted },
+            { color: enough ? colors.limeText : colors.textMeta },
           ]}
         >
           {genres.size} / {MIN_GENRES}+
@@ -84,18 +84,17 @@ export default function OnboardingStepTaste({ onNext, initialGenres = [] }: Prop
               style={({ pressed }) => [
                 styles.chip,
                 {
-                  backgroundColor: on ? colors.accent : colors.surface,
-                  borderColor: on ? colors.accent : colors.border,
+                  backgroundColor: on ? colors.lime : colors.surfaceRaised,
                   opacity: pressed ? 0.85 : 1,
                 },
               ]}
             >
-              {on && <Text style={[styles.chipCheck, { color: colors.bg }]}>✓ </Text>}
+              {on && <Text style={[styles.chipCheck, { color: colors.textInverse }]}>✓ </Text>}
               <Text
                 style={[
                   styles.chipLabel,
                   {
-                    color: on ? colors.bg : colors.textPrimary,
+                    color: on ? colors.textInverse : colors.textPrimary,
                     fontWeight: on ? '600' : '500',
                   },
                 ]}
@@ -114,7 +113,7 @@ export default function OnboardingStepTaste({ onNext, initialGenres = [] }: Prop
           style={({ pressed }) => [
             styles.cta,
             {
-              backgroundColor: enough ? colors.accent : colors.surfaceRaised,
+              backgroundColor: enough ? colors.lime : colors.surfaceRaised,
               opacity: pressed && enough ? 0.85 : 1,
             },
           ]}
@@ -122,7 +121,7 @@ export default function OnboardingStepTaste({ onNext, initialGenres = [] }: Prop
           <Text
             style={[
               styles.ctaLabel,
-              { color: enough ? colors.bg : colors.textMuted },
+              { color: enough ? colors.textInverse : colors.textMuted },
             ]}
           >
             {ctaLabel}
@@ -144,11 +143,10 @@ const styles = StyleSheet.create({
   },
   heading: {
     color: colors.textPrimary,
-    fontFamily: fonts.displayReg,
-    fontStyle: 'italic',
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.4,
+    fontFamily: fontsV2.title,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.98,
     marginBottom: spacing.sm + 2,
   },
   subtitle: {
@@ -158,9 +156,8 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   counter: {
-    fontFamily: fonts.dataReg,
+    fontFamily: fontsV2.data,
     fontSize: 11,
-    letterSpacing: 0.5,
   },
   scroll: { flex: 1 },
   chipWrap: {
@@ -175,7 +172,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 11,
     borderRadius: 22,
-    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -190,10 +186,10 @@ const styles = StyleSheet.create({
   cta: {
     width: '100%',
     paddingVertical: 15,
-    borderRadius: 10,
+    borderRadius: radius.full,
     alignItems: 'center',
   },
-  ctaLabel: { fontSize: 14, fontWeight: '600' },
+  ctaLabel: { fontSize: 15, fontFamily: fontsV2.bodySemi },
   skipBtn: { alignItems: 'center', paddingVertical: 12 },
-  skipLabel: { color: colors.textSecondary, fontSize: 12 },
+  skipLabel: { color: colors.textSecondary, fontSize: 13 },
 });

@@ -2,7 +2,7 @@
   "expo": {
     "name": "neq,",
     "slug": "neko-native",
-    "version": "1.0.4",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -11,12 +11,21 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#12110E"
+      "backgroundColor": "#071B20"
     },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.neq.app",
-      "buildNumber": "48",
+      "buildNumber": "52",
+      "splash": {
+        "image": "./assets/splash-icon-light.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#EAF6F5",
+        "dark": {
+          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#071B20"
+        }
+      },
       "associatedDomains": [
         "applinks:neq.me"
       ],
@@ -68,7 +77,20 @@
     },
     "plugins": [
       "expo-router",
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/SUIT-Regular.ttf",
+            "./assets/fonts/SUIT-SemiBold.ttf",
+            "./assets/fonts/SUIT-ExtraBold.ttf",
+            "./assets/fonts/SUIT-Heavy.ttf",
+            "./assets/fonts/Unbounded-Bold.ttf",
+            "./assets/fonts/RecursiveMonoLnrSt-Regular.ttf",
+            "./assets/fonts/RecursiveMonoLnrSt-Med.ttf"
+          ]
+        }
+      ],
       "expo-secure-store"
     ],
     "locales": {

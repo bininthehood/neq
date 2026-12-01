@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../Text';
 import type { SurveyOption, SurveyStepOutput } from '@neq/core';
-import { colors, fonts, fontSizePx, spacing } from '../../lib/tokens';
+import { colors, fontSizePx, spacing, fontsV2, radius } from '../../lib/tokens';
 
 /**
  * Persona v2 - LLM 분기 질문 한 단계 (native).
@@ -45,7 +46,7 @@ export default function TasteSurveyStep({
         </View>
 
         {output.axisHint ? (
-          <Text style={styles.axisHint}>{output.axisHint.toUpperCase()}</Text>
+          <Text style={styles.axisHint}>{output.axisHint}</Text>
         ) : (
           <View style={styles.axisHintSpacer} />
         )}
@@ -84,7 +85,7 @@ export default function TasteSurveyStep({
             styles.cta,
             {
               backgroundColor:
-                selectedId !== null ? colors.accent : colors.surfaceRaised,
+                selectedId !== null ? colors.lime : colors.surfaceRaised,
             },
             pressed && selectedId !== null && { opacity: 0.85 },
           ]}
@@ -92,7 +93,7 @@ export default function TasteSurveyStep({
           <Text
             style={[
               styles.ctaLabel,
-              { color: selectedId !== null ? colors.bg : colors.textMuted },
+              { color: selectedId !== null ? colors.textInverse : colors.textMuted },
             ]}
           >
             다음
@@ -123,7 +124,7 @@ function OptionRow({
       <View
         style={[
           styles.radioMark,
-          { borderColor: selected ? colors.accent : colors.borderStrong },
+          { borderColor: selected ? colors.aquaText : colors.borderStrong },
         ]}
       >
         {selected ? <View style={styles.radioDot} /> : null}
@@ -133,7 +134,7 @@ function OptionRow({
           style={[
             styles.optionLabel,
             {
-              color: selected ? colors.accent : colors.textPrimary,
+              color: selected ? colors.aquaText : colors.textPrimary,
               textDecorationLine: selected ? 'underline' : 'none',
             },
           ]}
@@ -163,24 +164,21 @@ const styles = StyleSheet.create({
   heading: {
     flex: 1,
     color: colors.textPrimary,
-    fontFamily: fonts.displayReg,
-    fontStyle: 'italic',
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.4,
+    fontFamily: fontsV2.title,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.98,
   },
   progress: {
-    color: colors.textMuted,
-    fontFamily: fonts.dataReg,
+    color: colors.textMeta,
+    fontFamily: fontsV2.data,
     fontSize: 11,
-    letterSpacing: 0.5,
     marginTop: 8,
   },
   axisHint: {
-    color: colors.textMuted,
-    fontFamily: fonts.dataReg,
-    fontSize: 11,
-    letterSpacing: 1,
+    color: colors.textSecondary,
+    fontFamily: fontsV2.bodySemi,
+    fontSize: 13,
     marginBottom: spacing.xl,
   },
   axisHintSpacer: { marginBottom: spacing.xl },
@@ -205,7 +203,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.aquaText,
   },
   optionTextCol: { flex: 1, gap: 2 },
   optionLabel: {
@@ -213,7 +211,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   optionHint: {
-    color: colors.textMuted,
+    color: colors.textMeta,
     fontSize: fontSizePx.sm,
     lineHeight: 20,
   },
@@ -225,8 +223,8 @@ const styles = StyleSheet.create({
   cta: {
     width: '100%',
     paddingVertical: 15,
-    borderRadius: 10,
+    borderRadius: radius.full,
     alignItems: 'center',
   },
-  ctaLabel: { fontSize: 14, fontWeight: '600' },
+  ctaLabel: { fontSize: 15, fontFamily: fontsV2.bodySemi },
 });

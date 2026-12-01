@@ -13,6 +13,14 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  waitVisibleCardId,
+  swipeFeed,
+  swipeSideways,
+  isCardSaved,
+  selectedTab,
+  dismissSavePromptIfAny,
+} from './_helpers';
 
 const SHOT_DIR = path.resolve(__dirname, 'screenshots');
 
@@ -63,8 +71,8 @@ async function closeSearchSheetIfOpen(): Promise<boolean> {
 }
 
 // SearchSheet 의 검색 TextInput 셀렉터.
-// 2026-08-12 — 하단 탭 라벨도 "검색" 이 되면서 `~검색` 이 탭바 버튼을 먼저 잡을 수
-// 있다 (dual a11y label 트랩). TextField 로 타입 한정해 시트 input 만 매칭.
+// `~검색` 이 다른 요소를 먼저 잡을 수 있다 (dual a11y label 트랩, 2026-08 탭 라벨 이력).
+// TextField 로 타입 한정해 시트 input 만 매칭.
 const SEARCH_INPUT =
   '-ios predicate string:type == "XCUIElementTypeTextField" AND label == "검색"';
 
@@ -82,8 +90,8 @@ async function tapByPredicate(predicate: string, opts: { timeout?: number } = {}
   }
 }
 
-// 탭바 진입 — Tabs 라벨 텍스트로 매칭 (예: "발견", "저장", "검색").
-// 2026-08-12 — 프로필은 탭이 아니라 각 화면 헤더 우상단 버튼(~프로필)이다.
+// 탭바 진입 — Tabs 라벨 텍스트로 매칭 (예: "발견", "저장", "프로필"). 헤더 "검색 열기" 버튼에도 쓴다.
+// 2026-11-27 — 프로필은 다시 탭, 검색은 각 화면 헤더 우상단 버튼(~검색 열기).
 // 일부 XCUITest 버전은 ~Label, 다른 버전은 predicate 필요 — 양쪽 다 시도.
 async function tapTab(label: string): Promise<boolean> {
   if (await tapByLabel(label, { timeout: 2000 })) return true;
@@ -103,44 +111,6 @@ async function closeTopSheetByXButton(): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-async function swipe(direction: 'left' | 'right' | 'up' | 'down', strength = 0.6) {
-  const { width, height } = await browser.getWindowSize();
-  let startX = width * 0.5;
-  let startY = height * 0.5;
-  let endX = startX;
-  let endY = startY;
-
-  if (direction === 'left') {
-    startX = width * 0.8;
-    endX = width * (0.8 - strength);
-  } else if (direction === 'right') {
-    startX = width * 0.2;
-    endX = width * (0.2 + strength);
-  } else if (direction === 'up') {
-    startY = height * 0.8;
-    endY = height * (0.8 - strength);
-  } else if (direction === 'down') {
-    startY = height * 0.3;
-    endY = height * (0.3 + strength);
-  }
-
-  await browser.performActions([
-    {
-      type: 'pointer',
-      id: 'finger1',
-      parameters: { pointerType: 'touch' },
-      actions: [
-        { type: 'pointerMove', duration: 0, x: startX, y: startY },
-        { type: 'pointerDown', button: 0 },
-        { type: 'pause', duration: 100 },
-        { type: 'pointerMove', duration: 300, x: endX, y: endY },
-        { type: 'pointerUp', button: 0 },
-      ],
-    },
-  ]);
-  await browser.releaseActions();
 }
 
 // ──────────────────────────────────────────────────────────
@@ -179,14 +149,14 @@ describe('P0 — 최근 변경 회귀 (ce94e02 + 0499bb3 revert)', () => {
   });
 
   it('ce94e02 fix #1 — SearchSheet → 작품 탭 → DetailSheet → 닫으면 SearchSheet 복귀 + 검색어 유지', async () => {
-    // 1) 검색 sheet 열기 — 2026-08-12 헤더 "검색 열기" 버튼 폐지, 하단 "검색" 탭 진입.
+    // 1) 검색 sheet 열기 — 2026-11-27 헤더 우상단 "검색 열기" 버튼 (하단 탭은 프로필).
     // 첫 탭이 React mount race 로 onPress 발화 안 하는 케이스 관찰됨.
     // tap → 폴링 → 안 뜨면 다시 tap. 최대 3회.
     let sheetMounted = false;
     for (let attempt = 0; attempt < 3 && !sheetMounted; attempt++) {
-      const opened = await tapTab('검색');
+      const opened = await tapTab('검색 열기');
       if (!opened) {
-        console.warn(`tap attempt ${attempt + 1}: 검색 탭 element 못 찾음`);
+        console.warn(`tap attempt ${attempt + 1}: 검색 열기 버튼 element 못 찾음`);
         continue;
       }
       // 폴링 1.6s
@@ -308,7 +278,7 @@ describe('P0 — 최근 변경 회귀 (ce94e02 + 0499bb3 revert)', () => {
     // SearchSheet 새로 열기 — fix #1 과 동일한 retry (첫 탭 race condition)
     let sheetMounted = false;
     for (let attempt = 0; attempt < 3 && !sheetMounted; attempt++) {
-      const opened = await tapTab('검색');
+      const opened = await tapTab('검색 열기');
       if (!opened) continue;
       for (let i = 0; i < 4; i++) {
         await browser.pause(400);
@@ -405,9 +375,9 @@ describe('P0 — 최근 변경 회귀 (ce94e02 + 0499bb3 revert)', () => {
     // 단발 tap + 700ms 대기는 시뮬 dev client 환경에서 첫 tap onPress 누락 발생 시 false-FAIL.
     let sheetBack = false;
     for (let attempt = 0; attempt < 3 && !sheetBack; attempt++) {
-      const opened = await tapTab('검색');
+      const opened = await tapTab('검색 열기');
       if (!opened) {
-        console.warn(`tap attempt ${attempt + 1}: 검색 탭 element 못 찾음`);
+        console.warn(`tap attempt ${attempt + 1}: 검색 열기 버튼 element 못 찾음`);
         continue;
       }
       for (let i = 0; i < 4; i++) {
@@ -440,22 +410,58 @@ describe('P0 — 최근 변경 회귀 (ce94e02 + 0499bb3 revert)', () => {
 // P1 — 핵심 사용자 플로우
 // ──────────────────────────────────────────────────────────
 describe('P1 — 핵심 사용자 플로우', () => {
-  it('Discover — 좌 스와이프 (Pass) 카드 전환', async () => {
-    await capture('p1-01-before-left');
-    await swipe('left');
-    await browser.pause(700);
-    await capture('p1-02-after-left');
+  // 2026-11-27 — 1.1.0 숏폼식 조작: 위 = 다음, 아래 = 이전, 더블탭 = 저장, 좌우 = 아무 동작 없음(2026-12-01).
+  // (옛 "좌 = Pass / 우 = Save" 케이스는 이제 탭 이동이라 오류 없음만 보고 통과하던 거짓 통과였음)
+  it('Discover — 위로 넘기기 → 다음 작품, 아래로 → 같은 작품 복귀', async () => {
+    await dismissSavePromptIfAny();
+    await capture('p1-01-before-up');
+    const a = await waitVisibleCardId();
+    await swipeFeed('up');
+    await browser.pause(800);
+    const b = await waitVisibleCardId();
+    await capture('p1-02-after-up');
+    expect(b).not.toBe(a);
+    await swipeFeed('down');
+    await browser.pause(800);
+    expect(await waitVisibleCardId()).toBe(a);
     const { hasError } = await pageSourceHasError();
     expect(hasError).toBe(false);
   });
 
-  it('Discover — 우 스와이프 (Save) 동작', async () => {
-    await capture('p1-03-before-right');
-    await swipe('right');
-    await browser.pause(700);
-    await capture('p1-04-after-right');
-    const { hasError } = await pageSourceHasError();
-    expect(hasError).toBe(false);
+  it('Discover — 더블탭 = 저장, 카드 제자리, 두 번째 더블탭은 저장 취소 안 됨', async () => {
+    // 아직 저장 안 된 카드까지 넘김 (시뮬 저장소에 이전 실행 저장분이 남을 수 있음)
+    for (let i = 0; i < 6 && (await isCardSaved()); i++) {
+      await swipeFeed('up');
+      await browser.pause(800);
+    }
+    expect(await isCardSaved()).toBe(false);
+    const id = await waitVisibleCardId();
+    const { width, height } = await browser.getWindowSize();
+    await browser.execute('mobile: doubleTap', { x: Math.round(width * 0.5), y: Math.round(height * 0.55) });
+    await browser.pause(1200);
+    await capture('p1-03-after-double-tap');
+    await dismissSavePromptIfAny(); // 신규(A안) 첫 저장이면 OTT 시트
+    expect(await isCardSaved()).toBe(true);
+    expect(await waitVisibleCardId()).toBe(id);
+    await browser.execute('mobile: doubleTap', { x: Math.round(width * 0.5), y: Math.round(height * 0.55) });
+    await browser.pause(1000);
+    expect(await isCardSaved()).toBe(true);
+    // 저장 취소는 버튼 — 다음 실행을 위해 원상복구
+    expect(await tapByLabel('저장 해제')).toBe(true);
+    await browser.pause(600);
+    expect(await isCardSaved()).toBe(false);
+  });
+
+  it('좌우 스와이프 = 아무 동작 없음 (탭·카드 그대로)', async () => {
+    expect(await selectedTab()).toBe('발견');
+    const id = await waitVisibleCardId();
+    for (const dir of ['left', 'right'] as const) {
+      await swipeSideways(dir);
+      await browser.pause(1000);
+      expect(await selectedTab()).toBe('발견');
+      expect(await waitVisibleCardId()).toBe(id);
+    }
+    await capture('p1-04-sideways-noop');
   });
 
   it('Discover — 카드 탭 → DetailSheet 진입', async () => {
@@ -541,23 +547,23 @@ describe('P1 — 핵심 사용자 플로우', () => {
 // P2 — 엣지/시각
 // ──────────────────────────────────────────────────────────
 describe('P2 — 엣지/시각', () => {
-  it('연속 스와이프 4회 — 스택 안정성', async () => {
-    for (let i = 0; i < 4; i++) {
-      await swipe(i % 2 === 0 ? 'left' : 'right');
-      await browser.pause(500);
+  it('연속 넘김 4회 — 피드 안정성 (위 3 · 아래 1)', async () => {
+    const start = await waitVisibleCardId();
+    for (const d of ['up', 'up', 'up', 'down'] as const) {
+      await swipeFeed(d, { duration: 0.2 });
+      await browser.pause(350);
     }
+    await browser.pause(600);
     await capture('p2-01-after-4-swipes');
+    expect(await waitVisibleCardId()).not.toBe(start);
+    expect(await selectedTab()).toBe('발견');
     const { hasError } = await pageSourceHasError();
     expect(hasError).toBe(false);
   });
 
-  // 2026-08-12 — 프로필이 탭바에서 내려가고 각 화면 헤더 우상단 버튼이 됨.
-  it('프로필 진입 — 헤더 우상단 버튼', async () => {
-    const tapped = await tapByLabel('프로필', { timeout: 4000 });
-    if (!tapped) {
-      console.warn('SKIP — 프로필 헤더 버튼 라벨 못 찾음');
-      return;
-    }
+  // 2026-11-27 — 프로필이 다시 탭바 4번째 슬롯 (제임스 요청).
+  it('프로필 진입 — 탭바', async () => {
+    expect(await tapTab('프로필')).toBe(true);
     await browser.pause(1000);
     await capture('p2-02-profile');
     const { hasError } = await pageSourceHasError();
