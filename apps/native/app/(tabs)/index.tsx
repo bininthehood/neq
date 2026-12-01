@@ -98,6 +98,7 @@ import { computeV2Inputs } from '../../lib/v2-input-utils';
 import { track } from '../../lib/analytics';
 import { usePersona } from '../../contexts/PersonaContext';
 import { useToast } from '../../contexts/ToastContext';
+import { useOnlineAgain } from '../../components/OfflineBanner';
 import type {
   Recommendation,
   RecommendFilter,
@@ -1150,6 +1151,11 @@ export default function DiscoverScreen() {
     pressSV.value = 0; // 위와 같은 이유 — Modal 열기 전 하드 0
     setDetailOpen(true);
   }
+
+  // 2026-12-01 오프라인 배너 짝 — 연결이 돌아왔는데 오류 화면이면 스스로 다시 불러온다 (오류 화면 "다시 시도" 와 같은 호출).
+  useOnlineAgain(() => {
+    if (state === 'error') load(undefined, { excludeIds: recs.map((r) => r.tmdbId) });
+  });
 
   // 한 번 탭 = 상세. 더블탭 실패를 기다리므로 최대 DOUBLE_TAP_MAX_DELAY 늦게 열린다 (영향 분석 §1 대가).
   // 2026-12-01 — 눌림 피드백: 손가락이 닿는 순간 카드가 2.5% 줄고, 떼는 순간 soft 햅틱 + 복귀.

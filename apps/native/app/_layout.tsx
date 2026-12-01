@@ -13,6 +13,7 @@ import { useSync } from '../hooks/useSync';
 import PostHogProvider from '../components/PostHogProvider';
 import { PersonaProvider } from '../contexts/PersonaContext';
 import { ToastProvider } from '../contexts/ToastContext';
+import { OfflineBanner } from '../components/OfflineBanner';
 import { registerSuperProps, track } from '../lib/analytics';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -77,6 +78,8 @@ export default function RootLayout() {
                 useSafeAreaInsets 사용). 탭 화면 전역에서 useToast() 접근 가능. */}
             <ToastProvider>
               <TabsWithGuard />
+              {/* 2026-12-01 오프라인 배너 (CDO B) — 탭·시트 아래 모든 화면 위 */}
+              <OfflineBanner />
             </ToastProvider>
           </SafeAreaProvider>
         </GestureHandlerRootView>
