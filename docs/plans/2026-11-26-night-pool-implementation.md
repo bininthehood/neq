@@ -355,6 +355,10 @@ NO UNRESOLVED DECISIONS
 | 2026-12-01 | 오류 화면 제목 "잠시 멈췄어요" → "문제가 생겼어요" | QA 다듬기 #7, DESIGN.md 금지 표현 표 대안 그대로 |
 | 2026-12-01 | 길게 누르기 메뉴는 누른 자리 위(손에 안 가리게, 위 공간 없으면 아래·좌우 화면 안), 케밥으로 열면 기존 케밥 아래 | QA 다듬기 #8. `not_interested` 이벤트·source(long_press/kebab_menu) 그대로 |
 | 2026-12-01 | 오프라인 배너: `@react-native-community/netinfo` 11.4.1(`expo install`, SDK 54 짝), `isConnected===false \|\| isInternetReachable===false`(null 은 안 띄움), 화면 위 유리 한 줄 "인터넷 연결이 끊겼어요" + "다시 시도"(NetInfo.refresh). 연결이 돌아오면 사라지고 발견이 오류 화면이면 스스로 다시 불러옴 | QA 거슬림 #6 / CDO B. **네이티브 모듈 → 새 빌드 필요(OTA 불가)**, 로컬 dev client 재빌드로 확인. 이벤트 없음. 시뮬은 Mac 네트워크를 쓰므로 끊김은 reachability URL 을 죽은 주소로 바꿔 흉내(임시 코드, 커밋 안 함) |
+| 2026-12-01 | **빌드 51 피드백 ① 영문 카피 유지** — 613883d 되돌림(저장·프로필 제목 'Saved'·'Profile' Unbounded, 설문 축 힌트 영문 괄호 복원). DESIGN.md 금지를 영문 마케팅 '문장'으로 좁히고 허용 범위 명시 | 제임스 결정(코디네이터 경유) |
+| 2026-12-01 | **② 좌우 스와이프 탭 이동 제거** — 발견 카드 좌우 = 무동작(방향 잠금 유지, 옆으로 시작한 끌기는 카드가 안 따라옴), 큐·저장 `useTabSwipe` 삭제, `tab_swiped`·힌트 'swipe_tab' 삭제(길게 누르기 힌트는 5번째 카드). 나중 아이디어(구현 안 함): 메인·큐 기능이 늘면 좌 스와이프 = 탐색 | 제임스 결정. `gesture_scheme`='shortform_v1' 은 주지표 속성이라 그대로 둠 |
+| 2026-12-01 | **③ 장식 테두리 제거** — 카드 유리 테두리·유리 1px 테두리·칩/버튼/배너/메뉴/입력 선 삭제. 깊이 = surface/raised 면 대비 + `shadowsNative.soft`(청록 잉크) + 유리 하이라이트 + 반경 위계. 카드는 위 잉크 그라디언트 160px. 남김: 목록 구분선·선택 링·체크/라디오 글리프·탭 밑줄. PWA 는 그대로(웹 정리는 6단계) | 제임스 "테두리가 PWA 같다, 시스템 탭바는 좋다" |
+| 2026-12-01 | **프레임(시뮬, 테두리 전후)**: 위 15 + 아래 15 넘김 × 같은 Appium 스크립트, `useFrameCallback` 임시 계측(커밋 안 함). 25ms 초과 전(cefb7af) 197·202·195 / 후 185·204·190, 평균 68fps 동일 | 차이 없음 — 테두리는 정적 뷰라 예상대로. 빌드 51 의 증가분(시스템 탭바)은 실기기 확인 그대로 남음 |
 
 ### 4단계 결과 (2026-11-27, iPhone 17 Pro 시뮬 · iOS 26.5)
 
@@ -472,3 +476,10 @@ QA 표 전문: `~/.orca/bots/bot/reports/neq-qa-20261130.md`. 위 결정 기록 
 
 **검증:** tsc 네이티브·웹·core 0 · vitest 네이티브 100/100 · 웹 705/705 · core 116/116 · Appium(새 dev client 빌드): regression 13/13 · qa-first-session 6/6(새 설치, 이전 빌드) · onboarding-a 2/2 · not-interested 3/3 · light-mode 2/2 · persona-taste-survey 3/3(이전 빌드) · refresh-race 4/4 · regression-swipe-loading 2/2 · extended 2/2.
 
+### 빌드 51 피드백 반영 결과 (2026-12-01, iPhone 17 Pro 시뮬 iOS 26.5 Debug)
+
+전후 스크린샷(다크·라이트 각 발견·상세·큐·저장·프로필, 테마마다 앱 재시작): `~/.orca/bots/bot/reports/neq-border-20261201-shots/` (`before-*` = cefb7af, `after-*` = 737bf1f). 런타임에 테마를 바꾸면 유리 버튼이 옛 테마로 남는 현상은 전후 공통(기존) — 재시작하면 정상.
+
+**주지표 불변:** 2bb36b4..HEAD diff 에서 `card_saved`·`card_viewed`·`card_swiped`·`recommendation_loaded`·`detail_opened` track 호출 변경 0건(삭제는 `tab_swiped` 2곳뿐). 저장 버튼·더블탭 코드 미변경(저장 버튼은 테두리 스타일만).
+
+**검증:** tsc 네이티브·웹·core 0 · vitest 네이티브 98/98 · 웹 705/705 · core 116/116 · design 25/25 · Appium: regression 13/13(좌우 = 무동작 스펙으로 교체) · light-mode 2/2 · not-interested 3/3 · refresh-race 4/4 · regression-swipe-loading 2/2 · extended 2/2 · onboarding-a 2/2.
