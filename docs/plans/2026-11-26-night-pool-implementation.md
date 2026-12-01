@@ -344,6 +344,16 @@ NO UNRESOLVED DECISIONS
 | 2026-11-30 | 추천 로드 오류 화면 문구를 `loadErrorMessage`(429 / 네트워크 / 그 밖)로 | 서버 원문 `추천 요청 실패 (429) {"error":"…했습니다"}`·`fetch failed: …되었습니다` 가 그대로 보였음(DESIGN.md 격식체·원문 금지). 30분 안·위험 없음이라 바로 고침 |
 | 2026-11-30 | 우리가 끊은 스트림 요청(첫 카드 8s 타임아웃·새 로드)은 `recommendation_failed{network_error}` 로 세지 않음 | 타임아웃마다 network_error 가 1건씩 덧붙어 실패율이 부풀었음. 타임아웃은 기존 `stream_timeout` 으로 기록 |
 | 2026-11-30 | Android 는 `useThemeColors()` 도 다크 고정 + 상태 표시줄 light | 정적 `colors` 는 Android 에서 다크 고정인데 훅은 시스템 라이트를 따라가 토스트·저장 버튼이 옅은 라이트 면 + 밝은 글자로 섞였음("첫 번째 작품이에요" 거의 안 읽힘). Android 는 출시 보류라 막는 버그 아님, 위험 없어 고침. Android 라이트 테마는 별도 작업 |
+| 2026-12-01 | **탭바 = iOS 시스템 탭바(`expo-router/unstable-native-tabs` NativeTabs)**. 루트는 Stack, 탭 4개(발견·큐·저장·프로필)는 `app/(tabs)` 그룹, 온보딩·공유는 탭 밖 Stack 화면. 아이콘은 정본 SVG 를 템플릿 PNG(`assets/tabs`, 25pt @1~3x)로 구움, `minimizeBehavior="onScrollDown"`, 선택색 aquaText | 빌드 50 실기기 "유리가 평평함"(PostHog `glass_available=true` → 켜져 있는데 안 보임). 0단계에서 시스템 탭바를 버린 이유(검색 = 시트 열기, tabPress preventDefault 없음)는 11-27 검색이 헤더로 가며 사라짐. 제임스 확정(코디네이터 경유). 좌우 스와이프 탭 이동(`router.navigate`)·탭 접근성 라벨·E2E 그대로. **iOS 26 미만:** OS 기본 반투명 탭바(UITabBar)가 나온다 — 설치된 시뮬 런타임이 26.5 뿐이라 화면 확인은 못 함, 실기기·TestFlight 에서 확인 필요 |
+| 2026-12-01 | 탭 밖 Stack 화면 → 탭 복귀는 `router.dismissTo`(취향 설문 닫기·공유 닫기·온보딩 완료), 프로필 초기화 뒤 발견 이동은 `router.navigate('/')` | 시스템 탭 라우터는 `replace('/')` 로 탭을 안 바꿈 — E2E onboarding-a 가 프로필에 머물러 실패해서 찾음. dismissTo 는 대상이 없으면(콜드 스타트 공유 링크) replace 로 동작 |
+| 2026-12-01 | 유리 틴트 한 번 더 낮춤(다크 0.15→0.05·테두리 0.24→0.32, 라이트 0.80→0.70) + 카드 유리 테두리 강화(림 1.5→2·0.32→0.55, 안쪽 잉크 0.35→0.5, 반사광 0.16→0.26·72→96px) | 같은 실기기 피드백. 탭바는 OS 가 그리므로 이 값은 칩·헤더 버튼·토스트·저장 버튼에만 적용. 카드 테두리는 정적 뷰라 프레임 비용 없음 |
+| 2026-12-01 | **프레임(시뮬, 시스템 탭바 전후)**: 위·아래 넘김 15회 × 같은 Appium 스크립트, Reanimated `useFrameCallback` 임시 계측(커밋 안 함). 전(JS 탭바) 74·80·79개 / 후(시스템 탭바) 110·120·107개가 25ms 초과, 평균은 둘 다 66~67fps, 최악 53~60ms → 66~68ms. `minimizeBehavior="never"` 로도 112개라 줄어듦 동작 탓 아님 | **판정 보류 — 실기기 확인 필요.** 평균 프레임은 같고 25ms 초과가 넘김 1회당 ~2개 늘어남(시뮬은 Mac GPU, 기존 기준선도 0 이 아님). TestFlight 실기기에서 넘김 끊김이 느껴지면 되돌림 경로: `fba8332` 의 `(tabs)/_layout.tsx` 를 옛 JS Tabs + GlassSurface 로 교체(라우트 구조는 유지 가능) |
+| 2026-12-01 | 카드 탭 눌림: 탭 제스처 `onBegin` 에 2.5% 줄어듦(90ms), `onTouchesUp` 에 복귀 + soft 햅틱, `onFinalize` 복귀, 상세 열기 직전 하드 0. 동작 줄이기면 즉시 | QA 거슬림 #5. 250ms 더블탭 대기·`detail_opened` 발사 시점(onStart) 그대로. 햅틱을 닿을 때가 아니라 뗄 때 둔 이유: 모든 스와이프가 탭으로 시작해 닿을 때 울리면 넘길 때마다 soft → rigid 연속(DESIGN.md 금지). 더블탭은 첫 뗌의 soft + 저장 success 2회가 됨 — 실기기 손맛 확인 필요. 2026-07-10 hold 램프 잔존 이력 → 지속 상태는 뗌·종료·모달 직전 세 곳에서 0 |
+| 2026-12-01 | 첫 저장 보상 문구 "첫 작품을 담았어요. 저장 탭에 모아 둘게요" — OTT 제안 시트가 뜨면 시트 위 한 줄, 아니면 찜! 팝 뒤(650ms) 토스트. A안 신규만(`consumeOnce('first_save')` 그대로) | QA 다듬기 #4 / CDO D. 이벤트 추가 없음, `first_save` 조건·속성 그대로. 첫 저장 = OTT 제안과 같은 순간이라 모달 뒤에 토스트를 깔면 안 보여서 분기 |
+| 2026-12-01 | 영문 카피 정리: 저장·프로필 화면 제목(Unbounded → SUIT 900, 자간 -1), 취향 설문 축 힌트의 영문 괄호 18개 제거(core, 웹 공용). 남김: 워드마크·"Que"(용어)·영문 원제·TMDB 출처 고지(라이선스 문구)·포스터 없음 장식 "POSTER · N/A"(aria 숨김, 영문 Recursive 예외) | QA 다듬기 #5·#6. Appium 스펙은 두 제목·힌트를 참조하지 않아 변경 없음 |
+| 2026-12-01 | 오류 화면 제목 "잠시 멈췄어요" → "문제가 생겼어요" | QA 다듬기 #7, DESIGN.md 금지 표현 표 대안 그대로 |
+| 2026-12-01 | 길게 누르기 메뉴는 누른 자리 위(손에 안 가리게, 위 공간 없으면 아래·좌우 화면 안), 케밥으로 열면 기존 케밥 아래 | QA 다듬기 #8. `not_interested` 이벤트·source(long_press/kebab_menu) 그대로 |
+| 2026-12-01 | 오프라인 배너: `@react-native-community/netinfo` 11.4.1(`expo install`, SDK 54 짝), `isConnected===false \|\| isInternetReachable===false`(null 은 안 띄움), 화면 위 유리 한 줄 "인터넷 연결이 끊겼어요" + "다시 시도"(NetInfo.refresh). 연결이 돌아오면 사라지고 발견이 오류 화면이면 스스로 다시 불러옴 | QA 거슬림 #6 / CDO B. **네이티브 모듈 → 새 빌드 필요(OTA 불가)**, 로컬 dev client 재빌드로 확인. 이벤트 없음. 시뮬은 Mac 네트워크를 쓰므로 끊김은 reachability URL 을 죽은 주소로 바꿔 흉내(임시 코드, 커밋 안 함) |
 
 ### 4단계 결과 (2026-11-27, iPhone 17 Pro 시뮬 · iOS 26.5)
 
@@ -452,4 +462,12 @@ QA 표 전문: `~/.orca/bots/bot/reports/neq-qa-20261130.md`. 위 결정 기록 
 **검증:** tsc 네이티브·웹·core 0 · vitest 네이티브 100/100(새 16: save-card 5·error-capture 5·load-error 3·deadline 3)·웹 705/705·core 116/116 · Appium 새 `qa-first-session-2026-11-30` 6/6(새 설치) · regression 13/13 · onboarding-a 2/2 · not-interested 3/3 (최종 번들), 그 전 번들에서 refresh-race 4/4 · regression-swipe-loading 2/2 · light-mode 2/2 · extended 2/2. 장애 흉내(로컬 프록시): 429·503·끊김 → 다시 시도, 빈 응답 → 인기작 카드, +3초 7.4초, +6초 18.3초, 멈춤 → 20초에 다시 시도.
 
 **새 설치 QA 주의:** iOS 시뮬에서 앱만 지우면 Supabase 세션(SecureStore=키체인)이 남아 동기화가 서버 저장분을 되살린다. 진짜 신규는 `xcrun simctl keychain <udid> reset` 까지.
+
+### 1.1.0 제출 전 UI 개선 결과 (2026-12-01, iPhone 17 Pro 시뮬 iOS 26.5 Debug)
+
+전후 스크린샷: `~/.orca/bots/bot/reports/neq-ui-20261201-shots/` (전 = `before-current.png` + 11-30 QA 폴더 `neq-qa-20261130-shots/`). 위 결정 기록 2026-12-01 행들.
+
+**주지표 이벤트 불변 확인:** 새 설치 → `qa-first-session` + `regression` 실행 뒤 PostHog 시뮬 이벤트(`is_internal_build`)에서 `card_saved`(double_tap 2·button 1)·`card_viewed`·`card_swiped`(up·down)·`recommendation_loaded`·`detail_opened{card_tap}` 도착, `$` 아닌 속성 키 집합이 11-30 이벤트와 같음. 연속 더블탭 추가 저장 0건(기존 E2E).
+
+**검증:** tsc 네이티브·웹·core 0 · vitest 네이티브 100/100 · 웹 705/705 · core 116/116 · Appium(새 dev client 빌드): regression 13/13 · qa-first-session 6/6(새 설치, 이전 빌드) · onboarding-a 2/2 · not-interested 3/3 · light-mode 2/2 · persona-taste-survey 3/3(이전 빌드) · refresh-race 4/4 · regression-swipe-loading 2/2 · extended 2/2.
 
