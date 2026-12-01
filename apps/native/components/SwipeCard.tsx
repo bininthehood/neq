@@ -253,19 +253,12 @@ export const CardInner = memo(function CardInner({
                 길이에 따라 필 위치가 요동쳐 폐기 (사용자 피드백).
                 4차-4 — 장르 필 추가 (상위 2개, DetailSheet 동일). genres 미보유
                 구 데이터는 자연 생략. */}
-            <View style={styles.badgeRow}>
-              <View style={styles.ratingPill}>
-                <Text style={styles.ratingPillText}>★ {rec.rating.toFixed(1)}</Text>
-              </View>
-              <View style={styles.typePill}>
-                <Text style={styles.typePillText}>{CAT_LABEL[type]}</Text>
-              </View>
-              {getGenreLabels(rec.genres).slice(0, 2).map((g) => (
-                <View key={g} style={styles.typePill}>
-                  <Text style={styles.typePillText}>{g}</Text>
-                </View>
-              ))}
-            </View>
+            {/* 2026-12-01 — 알약 칩 나열 폐기(anti-slop #15): 메타는 구분점으로 잇는 텍스트 한 줄.
+                평점 숫자만 Recursive·밝게, 유형·장르는 SUIT 보조 색. */}
+            <Text style={styles.metaLine} numberOfLines={1}>
+              <Text style={styles.metaRating}>★ {rec.rating.toFixed(1)}</Text>
+              {[CAT_LABEL[type], ...getGenreLabels(rec.genres).slice(0, 2)].map((m) => `  ·  ${m}`).join('')}
+            </Text>
             <Text style={styles.reason} numberOfLines={3}>
               {rec.reason}
             </Text>
@@ -322,37 +315,17 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 48,
   },
-  badgeRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 10,
+  metaLine: {
+    marginTop: 8,
     marginBottom: 10,
-  },
-  // 뱃지 radius 8, 청록 잉크 받침
-  ratingPill: {
-    height: 24,
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    borderRadius: radius.badge,
-    backgroundColor: 'rgba(4,20,24,0.55)',
-  },
-  ratingPillText: {
-    color: ON_INK.textPrimary,
-    fontSize: 12,
-    fontFamily: fontsV2.dataMedium,
-  },
-  typePill: {
-    height: 24,
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    borderRadius: radius.badge,
-    backgroundColor: 'rgba(4,20,24,0.55)',
-  },
-  typePillText: {
-    color: ON_INK.textSecondary,
-    fontSize: 12,
     fontFamily: fontsV2.bodySemi,
+    fontSize: 13,
+    color: ON_INK.textSecondary,
+  },
+  metaRating: {
+    fontFamily: fontsV2.dataMedium,
+    fontSize: 14,
+    color: ON_INK.textPrimary,
   },
   bottomInfo: {
     position: 'absolute',
@@ -360,9 +333,10 @@ const styles = StyleSheet.create({
     right: 18,
     bottom: CARD_BOTTOM_OVERLAY + 12,
   },
+  // 원제 줄 — 연도와 같은 보조 색 (2026-12-01, 청록 강조 내림)
   subTitle: {
     fontSize: 12,
-    color: ON_INK.aqua,
+    color: ON_INK.textSecondary,
     marginBottom: 6,
   },
   subYear: { fontFamily: fontsV2.data },

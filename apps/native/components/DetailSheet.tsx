@@ -50,7 +50,7 @@ import { ArrivalProbe } from './ArrivalProbe';
 import { GlassSurface, useGlassEnabled } from './GlassSurface';
 import { StatusBar } from 'expo-status-bar';
 import { fontsV2, easings, durations } from '@neq/design';
-import { colors, palette, radius, spacing, shadowsNative, useThemeColors } from '../lib/tokens';
+import { colors, radius, spacing, shadowsNative, useThemeColors } from '../lib/tokens';
 import { track } from '../lib/analytics';
 import { env, isArrivalProbeEnabled } from '../lib/env';
 import { isSaved, toggleSaved } from '../lib/store';
@@ -819,21 +819,11 @@ export default function DetailSheet({
                   pointerEvents="none"
                 />
                 <View style={styles.heroBody}>
-                  <View style={styles.heroBadges}>
-                    <View style={styles.ratingPill}>
-                      <Text style={styles.ratingPillText}>★ {rec.rating.toFixed(1)}</Text>
-                    </View>
-                    <View style={styles.typePill}>
-                      <Text style={styles.typePillText}>{typeBadge}</Text>
-                    </View>
-                    {/* 4차-4 (2026-07-10) — 장르 필 상위 2개 (SwipeCard badgeRow 정합).
-                        genres 미보유 데이터는 자연 생략. */}
-                    {getGenreLabels(rec.genres).slice(0, 2).map((g) => (
-                      <View key={g} style={styles.typePill}>
-                        <Text style={styles.typePillText}>{g}</Text>
-                      </View>
-                    ))}
-                  </View>
+                  {/* 2026-12-01 — 알약 칩 대신 구분점 텍스트 한 줄 (카드와 같은 규칙, anti-slop #15) */}
+                  <Text style={styles.heroMeta} numberOfLines={1}>
+                    <Text style={styles.heroRating}>★ {rec.rating.toFixed(1)}</Text>
+                    {[typeBadge, ...getGenreLabels(rec.genres).slice(0, 2)].map((m) => `  ·  ${m}`).join('')}
+                  </Text>
                   <Text style={styles.title} accessibilityRole="header" numberOfLines={2}>
                     {rec.title}
                   </Text>
@@ -1884,33 +1874,16 @@ const styles = StyleSheet.create({
     right: spacing.lg - 2, // 22
     bottom: spacing.lg,
   },
-  heroBadges: {
-    flexDirection: 'row',
-    gap: spacing.xs + 2,
+  heroMeta: {
     marginBottom: spacing.sm,
-  },
-  // C3 — rating pill hero bottom badges row inline.
-  ratingPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.badge,
-    backgroundColor: 'rgba(4,20,24,0.55)',
-  },
-  ratingPillText: {
-    color: colors.lime, // 포스터 위 어두운 받침 — 테마 무관 밝은 라임
-    fontSize: 12,
-    fontFamily: fontsV2.dataMedium,
-  },
-  typePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.badge,
-    backgroundColor: 'rgba(4,20,24,0.55)',
-  },
-  typePillText: {
-    color: palette.dark.textPrimary, // 어두운 받침 — 테마 무관 밝은 글자
-    fontSize: 12,
     fontFamily: fontsV2.bodySemi,
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  heroRating: {
+    fontFamily: fontsV2.dataMedium,
+    fontSize: 14,
+    color: colors.textPrimary,
   },
   // C3 — title Instrument Serif 28/32 overlay
   title: {
