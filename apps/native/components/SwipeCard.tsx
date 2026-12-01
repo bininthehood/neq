@@ -7,7 +7,6 @@ import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reani
 import type { Recommendation } from '../lib/types';
 import { getOTTIcon, getGenreLabels, friendMemo } from '@neq/core';
 import { displayProviders } from '../lib/providers';
-import { TAB_BAR_SPACE } from '../lib/tab-bar';
 import { fontsV2 } from '@neq/design';
 import { colors, palette, radius, shadowsNative, useThemeColors } from '../lib/tokens';
 
@@ -44,14 +43,25 @@ interface Props {
 type CardCategory = 'movie' | 'series' | 'variety';
 
 // 카드 하단 청록 잉크 (DESIGN.md Color — 검정 아님). 포스터 위라 테마 무관.
-const CARD_INK = ['rgba(4,20,24,0)', 'rgba(4,20,24,0.82)', 'rgba(4,20,24,0.96)'] as const;
+// 2026-12-01 안3 — 포스터 전체가 보이면서 포스터 안 제목 로고가 카드 제목 뒤에 겹치는 일이 늘어 조금 더 일찍·진하게.
+const CARD_INK = ['rgba(4,20,24,0)', 'rgba(4,20,24,0.86)', 'rgba(4,20,24,0.96)'] as const;
+const CARD_INK_AT = [0.4, 0.74, 1] as const;
+// 포스터 아래 남는 띠 — 같은 포스터를 흐려 깔고 잉크로 누른다. 15 Plus 시뮬 측정: 블러 없음 대비 느린 프레임 +0.25%p,
+// 반경 20→12·w185→w92 로 낮춰도 같음(비용은 카드당 이미지 디코딩 1장) — 작은 쪽으로 둔다.
+const BAND_INK = 'rgba(4,20,24,0.5)';
 // 포스터·잉크 위 글자는 테마 무관 밝은 값 (라이트 모드에서도 어두운 잉크 위)
 const ON_INK = palette.dark;
 // 위 잉크 — 테두리 대신 포스터 위 칩·헤더 버튼 받침 + 깊이 (2026-12-01 카드 유리 테두리 제거)
 const TOP_INK = ['rgba(4,20,24,0.42)', 'rgba(4,20,24,0)'] as const;
 const HANGUL = /[\u3131-\uD79D]/;
-/** 액션바(64)와 떠 있는 탭바가 카드 아래를 덮으므로 정보 영역을 그만큼 올린다 (index.tsx·SkeletonCard 와 공유). */
-export const CARD_BOTTOM_OVERLAY = 64 + TAB_BAR_SPACE;
+const BLUR_RADIUS = 12;
+/** 블러 띠는 작은 TMDB 사이즈로 (w780 → w92). TMDB 가 아닌 주소는 그대로. */
+const blurSource = (url: string) => url.replace(/\/t\/p\/w\d+\//, '/t/p/w92/');
+/**
+ * 2026-12-01 안3 — 카드는 탭바 위에서 끝난다(index.tsx 피드 영역 marginBottom = TAB_BAR_SPACE).
+ * 카드 아래 안쪽에 뜨는 액션바(64) 만큼 정보 영역을 올린다 (SkeletonCard 와 공유).
+ */
+export const CARD_BOTTOM_OVERLAY = 64;
 /** 친구 메모 위치 — 발견 화면 케밥(top 60, 44) 바로 아래. index.tsx CARD_MENU_TOP 과 맞춤. */
 const MEMO_TOP = 60 + 44 + 14;
 
@@ -196,19 +206,29 @@ export const CardInner = memo(function CardInner({
 
   return (
     <>
-      {/* full-bleed poster */}
+      {/* 2026-12-01 안3 — 포스터 2:3 전체를 카드 위에 붙이고, 남는 아래 띠는 같은 포스터 블러 */}
       {rec.posterUrl ? (
-        <Image
-          source={{ uri: rec.posterUrl }}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          contentPosition="top"
-          // 2026-05-20 PWA 정합 — Next/Image 는 placeholder=empty (no fade) 기본.
-          // expo-image transition={200} 은 첫 paint 에 fade-in 발동 → 우 스와이프
-          // prev overlay 진행 중 image 가 점점 진해지는 게 "깜빡임" 으로 인지됐다.
-          // 0 으로 통일해 PWA 와 동일하게 즉시 표시.
-          transition={0}
-        />
+        <>
+          <Image
+            source={{ uri: blurSource(rec.posterUrl) }}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            blurRadius={BLUR_RADIUS}
+            transition={0}
+          />
+          <View style={styles.bandInk} />
+          <Image
+            source={{ uri: rec.posterUrl }}
+            style={styles.poster}
+            contentFit="cover"
+            contentPosition="top"
+            // 2026-05-20 PWA 정합 — Next/Image 는 placeholder=empty (no fade) 기본.
+            // expo-image transition={200} 은 첫 paint 에 fade-in 발동 → 우 스와이프
+            // prev overlay 진행 중 image 가 점점 진해지는 게 "깜빡임" 으로 인지됐다.
+            // 0 으로 통일해 PWA 와 동일하게 즉시 표시.
+            transition={0}
+          />
+        </>
       ) : (
         <View style={[StyleSheet.absoluteFill, styles.fallback]}>
           <Text style={styles.fallbackText}>N</Text>
@@ -219,7 +239,7 @@ export const CardInner = memo(function CardInner({
           50% transparent → 92% bg-overlay-heavy → 100% bg-overlay-solid. */}
       <LinearGradient
         colors={CARD_INK}
-        locations={[0.45, 0.8, 1]}
+        locations={CARD_INK_AT}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
@@ -297,6 +317,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     // backgroundColor 는 inline (useThemeColors) — Animated.View 정적 style 에 동적 색 금지
     ...shadowsNative.lg,
+  },
+  // 포스터 2:3 — 카드 폭 기준, 위에 붙임. 카드가 더 짧은 기기는 아래가 잘린다(overflow hidden).
+  poster: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    aspectRatio: 2 / 3,
   },
   topInk: {
     position: 'absolute',
@@ -394,6 +422,7 @@ const styles = StyleSheet.create({
   saveSticker: { backgroundColor: ON_INK.lime },
   saveStickerText: { fontFamily: fontsV2.title, fontSize: 24, color: ON_INK.textInverse },
   sinkDim: { ...StyleSheet.absoluteFillObject, backgroundColor: '#041418' },
+  bandInk: { ...StyleSheet.absoluteFillObject, backgroundColor: BAND_INK },
   ottChip: {
     width: 22,
     height: 22,
