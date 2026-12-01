@@ -146,6 +146,9 @@ function toApiFilter(
   return filter;
 }
 
+/** 첫 저장 보상 문구 (DESIGN.md 해요체·느낌표 없이·담백) */
+const FIRST_SAVE_COPY = '첫 작품을 담았어요. 저장 탭에 모아 둘게요';
+
 export default function DiscoverScreen() {
   // 1.1.0 온보딩 A안 (2026-11-27) — 첫 실행 강제 온보딩 진입 제거. 신규도 바로 이 화면(트렌딩 콜드 스타트).
   // 기존 10단계 화면은 프로필(취향 추가·OTT)과 저장 뒤 제안에서 재사용한다.
@@ -213,6 +216,7 @@ export default function DiscoverScreen() {
   const holdSV = useSharedValue(0);
   // 2026-12-01 — 카드 탭 눌림 (탭 시작 즉시 살짝 줄어듦, 손 떼면 복귀). 상세는 여전히 더블탭 실패 뒤.
   const pressSV = useSharedValue(0);
+  const [firstSaveInPrompt, setFirstSaveInPrompt] = useState(false);
   // 방향 잠금(첫 10px 축, 0=미정) + 관심 없음 가라앉기.
   // sinkCardIdSV: 가라앉는 카드 tmdbId, sinkIdxSV: 그 덱 인덱스(뒤 카드가 한 칸 당겨 깔림).
   const axisSV = useSharedValue<Axis>(0);
@@ -1035,7 +1039,8 @@ export default function DiscoverScreen() {
   async function afterSave(method: 'double_tap' | 'button' | 'detail') {
     const variant = await getOnboardingVariant();
     if (variant !== 'A') return;
-    if (await consumeOnce('first_save')) {
+    const isFirst = await consumeOnce('first_save');
+    if (isFirst) {
       track('first_save', { ms_since_open: sinceOpen().ms_since_open, cards_seen: cardsSeenRef.current, method });
     }
     const [saved, flags, prefs] = await Promise.all([getSaved(), getPromptFlags(), getAccountPrefs()]);
@@ -1045,6 +1050,12 @@ export default function DiscoverScreen() {
       ...flags,
       hasOtt: prefs.subscribedOtt.length > 0,
     });
+    // 2026-12-01 첫 저장 보상 문구 (CDO D) — 이벤트 없음. OTT 제안 시트가 뜨면 시트 위에, 아니면 토스트로.
+    // "찜!" 팝(≈780ms)이 끝날 즈음 띄운다.
+    setFirstSaveInPrompt(isFirst && prompt === 'ott');
+    if (isFirst && prompt !== 'ott') {
+      setTimeout(() => toast.show('info', { ctx: { message: FIRST_SAVE_COPY } }), 650);
+    }
     if (!prompt) return;
     // 저장 팝이 끝난 뒤에 띄운다
     setTimeout(() => {
@@ -2148,6 +2159,7 @@ export default function DiscoverScreen() {
           <View style={styles.promptClose}>
             <Button label="닫기" size="sm" variant="ghost" onPress={() => closeSavePrompt('ott', 'dismissed')} />
           </View>
+          {firstSaveInPrompt && <Text style={styles.firstSaveLine}>{FIRST_SAVE_COPY}</Text>}
           <OnboardingStepOTT
             initialProviders={subscribedOtt}
             submitLabel="저장하기"
@@ -2291,6 +2303,7 @@ const styles = StyleSheet.create({
   feedClip: { overflow: 'hidden' },
   promptSheet: { flex: 1, backgroundColor: colors.bg },
   promptClose: { alignItems: 'flex-end', paddingHorizontal: spacing.sm, paddingTop: spacing.sm },
+  firstSaveLine: { color: colors.aquaText, fontFamily: fontsV2.bodySemi, fontSize: 15, paddingHorizontal: spacing.lg },
   // 취향 제안 — 액션바 위 유리 카드 (토스트 재질)
   tastePrompt: {
     position: 'absolute',
