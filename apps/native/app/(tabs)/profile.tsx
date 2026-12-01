@@ -5,6 +5,7 @@ import {
   ScrollView,
   Pressable,
   Alert,
+  Modal,
 } from 'react-native';
 import { Text } from '../../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -44,6 +45,8 @@ import SearchSheet from '../../components/SearchSheet';
 import DistributionChart from '../../components/DistributionChart';
 import { IconClose, IconCheck, IconSearch } from '../../components/Icons';
 import { track } from '../../lib/analytics';
+import { Button } from '../../components/Button';
+import OnboardingStepOTT from '../../components/onboarding/OnboardingStepOTT';
 
 /**
  * Persona v2 (2026-05-24 design) — LLM 동적 취향 설문 flag.
@@ -139,6 +142,9 @@ export default function ProfileScreen() {
   const [subscribedOtt, setSubscribedOttState] = useState<Set<number>>(
     () => new Set(),
   );
+  // 2026-12-01 — 구독 OTT 가 비면 맨 위 안내 (읽기 전엔 숨김 — 깜빡임 방지). 새 이벤트 없음.
+  const [ottLoaded, setOttLoaded] = useState(false);
+  const [ottSheetOpen, setOttSheetOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     const [saved, reports, s, did, prefs] = await Promise.all([
@@ -160,6 +166,7 @@ export default function ProfileScreen() {
         prefs.subscribedOtt.filter((id) => !COMING_SOON_PROVIDER_IDS.has(id)),
       ),
     );
+    setOttLoaded(true);
 
     // 좋아한 작품: loved/good reaction + saved에 있는 것
     const lovedGoodIds = new Set(
@@ -311,6 +318,12 @@ export default function ProfileScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {ottLoaded && subscribedOtt.size === 0 && (
+          <View style={[styles.section, styles.ottEmpty]} testID="profile-ott-empty">
+            <Text style={styles.ottEmptyText}>내 OTT를 고르면 볼 수 있는 것만 보여요</Text>
+            <Button label="내 OTT 고르기" size="sm" onPress={() => setOttSheetOpen(true)} />
+          </View>
+        )}
         {/* W5 Task G — 페르소나 (web `profile/page.tsx:135-151` 정합).
             web 의 PersonaSection 과 동등하지만 native 는 metadata-only 모델 +
             minimal create flow (이름만). favorites 픽 풍부한 UX 는 디자인 확정 후. */}
@@ -611,6 +624,28 @@ export default function ProfileScreen() {
         </View>
       </ScrollView>
 
+      {/* 첫 저장 뒤 OTT 묻기(발견 탭)와 같은 시트 — 같은 화면 재사용, 이벤트 없음 */}
+      <Modal
+        visible={ottSheetOpen}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setOttSheetOpen(false)}
+      >
+        <SafeAreaView style={styles.ottSheet} edges={['bottom']}>
+          <View style={styles.ottSheetClose}>
+            <Button label="닫기" size="sm" variant="ghost" onPress={() => setOttSheetOpen(false)} />
+          </View>
+          <OnboardingStepOTT
+            initialProviders={Array.from(subscribedOtt)}
+            submitLabel="저장하기"
+            onNext={() => {
+              setOttSheetOpen(false);
+              void refresh();
+            }}
+          />
+        </SafeAreaView>
+      </Modal>
+
       {/* SearchSheet — Profile 페이지 자체 마운트. 헤더 search 버튼으로 진입.
           2026-05-29 — Profile 은 DetailSheet 자체 마운트하지 않음 (build 10 정합).
           새 마운트 추가 시 SearchSheet 의 fetch 와 race 회귀 (사용자 보고: Profile
@@ -651,6 +686,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scroll: { flex: 1 },
+  ottEmpty: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  ottEmptyText: { flex: 1, color: colors.textPrimary, fontSize: 14, fontFamily: fontsV2.bodySemi, lineHeight: 20 },
+  ottSheet: { flex: 1, backgroundColor: colors.bg },
+  ottSheetClose: { alignItems: 'flex-end', paddingHorizontal: spacing.sm, paddingTop: spacing.sm },
   scrollContent: { paddingBottom: spacing.xl + TAB_BAR_SPACE }, // 떠 있는 탭바 뒤로 지나감
   section: {
     paddingHorizontal: spacing.lg,
