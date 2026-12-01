@@ -10,8 +10,8 @@ import {
 import { Text } from './Text';
 import Svg, { Path, Polyline } from 'react-native-svg';
 import type { Persona } from '../lib/types';
-import { colors, fontsV2, radius, spacing } from '../lib/tokens';
-import { IconFilter, IconSearch } from './Icons';
+import { colors, fontsV2, radius, shadowsNative, spacing } from '../lib/tokens';
+import { IconFilter, IconPlus, IconSearch } from './Icons';
 import { WORDMARK_ASSET, WORDMARK_ASPECT_RATIO } from './onboarding/data';
 
 /**
@@ -22,7 +22,7 @@ import { WORDMARK_ASSET, WORDMARK_ASPECT_RATIO } from './onboarding/data';
  * 책임:
  *   - 워드마크 표시 (좌)
  *   - 페르소나 전환 chip (중앙, `personas.length > 1` 일 때만 — web 정합)
- *   - 검색 버튼 (우)
+ *   - 필터 토글(걸린 필터 개수 점) + 검색 버튼 (우) — 2026-12-01
  *
  * 페르소나 dropdown:
  *   web 은 `createPortal` 로 body 마운트 (헤더 wrapper overflow:hidden clipping 회피).
@@ -278,7 +278,8 @@ export default function DiscoverHeader({
                     pressed && styles.optionPressed,
                   ]}
                 >
-                  <Text style={styles.addOptionLabel}>+ 새 취향 추가</Text>
+                  <IconPlus size={16} color={colors.aquaText} />
+                  <Text style={styles.addOptionLabel}>새 취향 추가</Text>
                 </Pressable>
               ) : (
                 <Text style={styles.maxNotice}>
@@ -383,7 +384,7 @@ const styles = StyleSheet.create({
     lineHeight: 12,
     color: colors.textInverse,
   },
-  // dropdown — web 의 createPortal listbox 정합.
+  // dropdown — RN Modal 로 띄우는 떠 있는 면 (Night Pool: surface + 잉크 그림자, 테두리 없음).
   modalBackdrop: {
     flex: 1,
   },
@@ -391,13 +392,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     paddingVertical: spacing.xs + 2,
     borderRadius: radius.toast,
-    backgroundColor: colors.surfaceRaised,
-    // shadow-lg 근사 — Quiet Ink: 과한 glow 금지, 옅은 elevation.
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.32,
-    shadowRadius: 16,
-    elevation: 8,
+    // 떠 있는 면 = surface + 청록 잉크 dropdown 그림자 (DESIGN.md 깊이 표현)
+    backgroundColor: colors.surface,
+    ...shadowsNative.dropdown,
   },
   dropdownHeader: {
     paddingHorizontal: spacing.md,
@@ -437,12 +434,14 @@ const styles = StyleSheet.create({
   addOption: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.sm,
     paddingHorizontal: spacing.md,
     height: 44,
   },
   addOptionLabel: {
-    fontSize: 12,
-    color: colors.textMeta,
+    fontSize: 14,
+    fontFamily: fontsV2.bodySemi,
+    color: colors.aquaText,
   },
   maxNotice: {
     paddingHorizontal: spacing.md,

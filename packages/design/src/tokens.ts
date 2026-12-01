@@ -242,12 +242,12 @@ export const shadowsNative = {
     shadowRadius: 32,
     elevation: 12,
   },
-  // 0 4px 20px rgba(0,0,0,0.50)
+  // 2026-12-01 — 떠 있는 메뉴·드롭다운 전용. soft 와 같은 청록 잉크, 더 가깝고 진하게 (검정 그림자 폐기)
   dropdown: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
+    shadowColor: '#04141A',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.32,
+    shadowRadius: 24,
     elevation: 8,
   },
   // 0 2px 12px rgba(0,0,0,0.40)
