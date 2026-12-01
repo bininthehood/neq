@@ -1,28 +1,28 @@
 import { useCallback, useState } from 'react';
 import { View, StyleSheet, Pressable, ScrollView } from 'react-native';
-import { Text } from '../components/Text';
+import { Text } from '../../components/Text';
 import { GestureDetector } from 'react-native-gesture-handler';
-import { useTabSwipe } from '../hooks/useTabSwipe';
+import { useTabSwipe } from '../../hooks/useTabSwipe';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
-import { getSaved } from '../lib/store';
-import { track } from '../lib/analytics';
-import { setPendingMixSeed } from '../lib/mix-bridge';
+import { getSaved } from '../../lib/store';
+import { track } from '../../lib/analytics';
+import { setPendingMixSeed } from '../../lib/mix-bridge';
 import {
   buildRecentSavedThemes,
   buildGenreThemes,
   buildDirectorThemes,
   type MixTheme,
-} from '../lib/mix-themes';
-import type { SavedItem } from '../lib/types';
+} from '../../lib/mix-themes';
+import type { SavedItem } from '../../lib/types';
 // 2026-08-12 — fontsV2 를 lib/tokens 경유로 통일 (saved/profile 정합). 값은 동일하게
 // @neq/design 재export 이지만, 헤더 3화면이 같은 출처를 보도록 맞춘다.
-import { colors, spacing, radius, fontsV2 } from '../lib/tokens';
-import { TAB_BAR_SPACE } from '../lib/tab-bar';
-import SearchSheet from '../components/SearchSheet';
-import { IconSearch, IconMix } from '../components/Icons';
-import { Button } from '../components/Button';
+import { colors, spacing, radius, fontsV2 } from '../../lib/tokens';
+import { TAB_BAR_SPACE } from '../../lib/tab-bar';
+import SearchSheet from '../../components/SearchSheet';
+import { IconSearch, IconMix } from '../../components/Icons';
+import { Button } from '../../components/Button';
 
 /**
  * Seeded Mix 2차 (2026-07-08) — Mix 탭.

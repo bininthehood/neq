@@ -72,7 +72,7 @@ export default function ShareScreen() {
   }, [tmdbId, type]);
 
   const handleClose = useCallback(() => {
-    router.replace('/');
+    router.dismissTo('/'); // 2026-12-01 루트 Stack 의 (tabs) 로 (콜드 스타트면 replace 로 동작)
   }, []);
 
   if (loading) {

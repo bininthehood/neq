@@ -168,7 +168,7 @@ export default function OnboardingCompleteScreen() {
         wait_duration_ms: wait,
         prefetch_completed: false, // native 는 별도 prefetch 안 함
       });
-      router.replace('/');
+      router.dismissTo('/'); // 2026-12-01 루트 Stack 의 (tabs) 로
     }, MIN_DISPLAY_MS);
 
     return () => {

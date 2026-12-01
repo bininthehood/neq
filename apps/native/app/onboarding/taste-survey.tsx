@@ -39,7 +39,8 @@ export default function TasteSurveyRoute() {
   );
 
   function close() {
-    router.replace(from === 'discover' ? '/' : '/profile');
+    // 2026-12-01 dismissTo — 루트 Stack 아래 (tabs) 로 돌아가 탭 선택 (replace 는 탭 라우트를 새로 쌓거나 탭을 못 바꿈)
+    router.dismissTo(from === 'discover' ? '/' : '/profile');
   }
 
   return (

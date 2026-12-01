@@ -6,7 +6,7 @@ import {
   Share,
   Modal,
 } from 'react-native';
-import { Text } from '../components/Text';
+import { Text } from '../../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -21,37 +21,37 @@ import Animated, {
 import { router, useFocusEffect, usePathname } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { subscribedOttToFilterOTTs } from '@neq/core';
-import SwipeCard, { SaveSticker } from '../components/SwipeCard';
-import SkeletonCard from '../components/SkeletonCard';
-import FilterChips, { OTT_OPTIONS } from '../components/FilterChips';
-import DiscoverHeader from '../components/DiscoverHeader';
-import DetailSheet from '../components/DetailSheet';
-import ActionBar, { ACTION_BAR_HEIGHT } from '../components/ActionBar';
-import { Button } from '../components/Button';
-import { GlassSurface } from '../components/GlassSurface';
-import { TAB_BAR_SPACE } from '../lib/tab-bar';
-import { IconArchive, IconRefresh, IconMoreVertical } from '../components/Icons';
-import OnboardingStepOTT from '../components/onboarding/OnboardingStepOTT';
-import { useReducedMotion } from '../hooks/useReducedMotion';
-import GestureHint from '../components/GestureHint';
-import SearchSheet from '../components/SearchSheet';
-import ApertureBreathLoader from '../components/feedback/ApertureBreathLoader';
-import { buildSeededMixItems, mergeGenreQueueItems, mixLabelOf } from '../lib/mix-utils';
-import { prefetchRelated } from '../lib/data-prefetch';
-import { prefetchPosters } from '../lib/image-prefetch';
+import SwipeCard, { SaveSticker } from '../../components/SwipeCard';
+import SkeletonCard from '../../components/SkeletonCard';
+import FilterChips, { OTT_OPTIONS } from '../../components/FilterChips';
+import DiscoverHeader from '../../components/DiscoverHeader';
+import DetailSheet from '../../components/DetailSheet';
+import ActionBar, { ACTION_BAR_HEIGHT } from '../../components/ActionBar';
+import { Button } from '../../components/Button';
+import { GlassSurface } from '../../components/GlassSurface';
+import { TAB_BAR_SPACE } from '../../lib/tab-bar';
+import { IconArchive, IconRefresh, IconMoreVertical } from '../../components/Icons';
+import OnboardingStepOTT from '../../components/onboarding/OnboardingStepOTT';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import GestureHint from '../../components/GestureHint';
+import SearchSheet from '../../components/SearchSheet';
+import ApertureBreathLoader from '../../components/feedback/ApertureBreathLoader';
+import { buildSeededMixItems, mergeGenreQueueItems, mixLabelOf } from '../../lib/mix-utils';
+import { prefetchRelated } from '../../lib/data-prefetch';
+import { prefetchPosters } from '../../lib/image-prefetch';
 import {
   consumePendingMixSeed,
   type MixStartSource,
   type MixThemeInfo,
-} from '../lib/mix-bridge';
-import { env } from '../lib/env';
+} from '../../lib/mix-bridge';
+import { env } from '../../lib/env';
 import {
   fetchRecommendations,
   fetchRecommendationsStreaming,
   prefetchRecommendations,
   consumePrefetchedRecommendations,
   invalidatePrefetchCache,
-} from '../lib/api';
+} from '../../lib/api';
 import {
   addRecHistory,
   getAccountPrefs,
@@ -66,10 +66,10 @@ import {
   getHiddenKeys,
   addHiddenKey,
   removeHiddenKey,
-} from '../lib/store';
-import { filterHidden, hiddenKeyOf } from '../lib/hidden-keys';
-import { loadErrorMessage } from '../lib/load-error';
-import { withDeadline, DeadlineError } from '../lib/deadline';
+} from '../../lib/store';
+import { filterHidden, hiddenKeyOf } from '../../lib/hidden-keys';
+import { loadErrorMessage } from '../../lib/load-error';
+import { withDeadline, DeadlineError } from '../../lib/deadline';
 import {
   classifySwipe,
   lockAxis,
@@ -80,7 +80,7 @@ import {
   TAP_MAX_DISTANCE,
   TAP_MAX_MS,
   type Axis,
-} from '../lib/swipe-classify';
+} from '../../lib/swipe-classify';
 import {
   nextHint,
   getHintsDone,
@@ -93,11 +93,11 @@ import {
   consumeOnce,
   sinceOpen,
   type HintStep,
-} from '../lib/onboarding';
-import { computeV2Inputs } from '../lib/v2-input-utils';
-import { track } from '../lib/analytics';
-import { usePersona } from '../contexts/PersonaContext';
-import { useToast } from '../contexts/ToastContext';
+} from '../../lib/onboarding';
+import { computeV2Inputs } from '../../lib/v2-input-utils';
+import { track } from '../../lib/analytics';
+import { usePersona } from '../../contexts/PersonaContext';
+import { useToast } from '../../contexts/ToastContext';
 import type {
   Recommendation,
   RecommendFilter,
@@ -107,8 +107,8 @@ import type {
   FilterRating,
   RelatedWork,
   RelatedWorksResponse,
-} from '../lib/types';
-import { colors, spacing, radius, shadowsNative } from '../lib/tokens';
+} from '../../lib/types';
+import { colors, spacing, radius, shadowsNative } from '../../lib/tokens';
 import { easings, fontsV2 } from '@neq/design';
 
 // ponytail: 8s first-card 타임아웃, cold-start 감안. 잦은 오폴백이면 상향.

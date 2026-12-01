@@ -6,7 +6,7 @@ import {
   Pressable,
   Alert,
 } from 'react-native';
-import { Text } from '../components/Text';
+import { Text } from '../../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import Animated, {
@@ -26,24 +26,24 @@ import {
   clearAllUserData,
   getAccountPrefs,
   setSubscribedOtt,
-} from '../lib/store';
-import { OTT_OPTIONS } from '../components/onboarding/data';
-import { wipeCloudData } from '../lib/sync';
+} from '../../lib/store';
+import { OTT_OPTIONS } from '../../components/onboarding/data';
+import { wipeCloudData } from '../../lib/sync';
 import {
   calcMonthlyWatch,
   calcTypeDistribution,
   calcOTTDistribution,
   type MonthlyWatchResult,
-} from '../lib/profile-stats';
-import type { WatchReport, SavedItem } from '../lib/types';
-import { colors, radius, spacing, fontsV2, shadowsNative, useThemeColors } from '../lib/tokens';
-import { TAB_BAR_SPACE } from '../lib/tab-bar';
-import { usePersona } from '../contexts/PersonaContext';
-import PersonaSection from '../components/PersonaSection';
-import SearchSheet from '../components/SearchSheet';
-import DistributionChart from '../components/DistributionChart';
-import { IconClose, IconCheck, IconSearch } from '../components/Icons';
-import { track } from '../lib/analytics';
+} from '../../lib/profile-stats';
+import type { WatchReport, SavedItem } from '../../lib/types';
+import { colors, radius, spacing, fontsV2, shadowsNative, useThemeColors } from '../../lib/tokens';
+import { TAB_BAR_SPACE } from '../../lib/tab-bar';
+import { usePersona } from '../../contexts/PersonaContext';
+import PersonaSection from '../../components/PersonaSection';
+import SearchSheet from '../../components/SearchSheet';
+import DistributionChart from '../../components/DistributionChart';
+import { IconClose, IconCheck, IconSearch } from '../../components/Icons';
+import { track } from '../../lib/analytics';
 
 /**
  * Persona v2 (2026-05-24 design) — LLM 동적 취향 설문 flag.
@@ -276,8 +276,8 @@ export default function ProfileScreen() {
             await persona.refresh();
             // web `profile/page.tsx:98` 정합 — 초기화 후 빈 Profile 에 머물지 않고
             // Discover 로 이동. expo-router 는 `/` 가 Discover 탭(index.tsx).
-            // replace — 초기화된 Profile 을 뒤로가기 스택에 남기지 않음.
-            router.replace('/');
+            // 2026-12-01 — navigate. 시스템 탭바(NativeTabs) 라우터는 replace 로 탭을 안 바꾼다(E2E onboarding-a 에서 프로필에 머묾).
+            router.navigate('/');
           },
         },
       ],

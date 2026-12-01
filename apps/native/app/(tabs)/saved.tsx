@@ -8,9 +8,9 @@ import {
   ScrollView,
   Modal,
 } from 'react-native';
-import { Text } from '../components/Text';
+import { Text } from '../../components/Text';
 import { GestureDetector } from 'react-native-gesture-handler';
-import { useTabSwipe } from '../hooks/useTabSwipe';
+import { useTabSwipe } from '../../hooks/useTabSwipe';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
@@ -29,20 +29,20 @@ import {
   unarchiveItem,
   getWatchStats,
   backfillSavedGenres,
-} from '../lib/store';
-import { fetchGenresForIds } from '../lib/api';
-import type { Recommendation, SavedItem, WatchReaction } from '../lib/types';
-import { colors, palette, radius, spacing, fontsV2, shadowsNative, useThemeColors } from '../lib/tokens';
-import { useToast } from '../contexts/ToastContext';
-import { track } from '../lib/analytics';
-import { displayProviders } from '../lib/providers';
-import { setPendingMixSeed } from '../lib/mix-bridge';
-import DetailSheet from '../components/DetailSheet';
-import SearchSheet from '../components/SearchSheet';
-import { IconSearch, IconArchive, IconBang, IconCheckPop, IconBookmark } from '../components/Icons';
-import { Button } from '../components/Button';
-import { GlassSurface, useGlassEnabled } from '../components/GlassSurface';
-import { TAB_BAR_SPACE } from '../lib/tab-bar';
+} from '../../lib/store';
+import { fetchGenresForIds } from '../../lib/api';
+import type { Recommendation, SavedItem, WatchReaction } from '../../lib/types';
+import { colors, palette, radius, spacing, fontsV2, shadowsNative, useThemeColors } from '../../lib/tokens';
+import { useToast } from '../../contexts/ToastContext';
+import { track } from '../../lib/analytics';
+import { displayProviders } from '../../lib/providers';
+import { setPendingMixSeed } from '../../lib/mix-bridge';
+import DetailSheet from '../../components/DetailSheet';
+import SearchSheet from '../../components/SearchSheet';
+import { IconSearch, IconArchive, IconBang, IconCheckPop, IconBookmark } from '../../components/Icons';
+import { Button } from '../../components/Button';
+import { GlassSurface, useGlassEnabled } from '../../components/GlassSurface';
+import { TAB_BAR_SPACE } from '../../lib/tab-bar';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -53,21 +53,21 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { easings } from '@neq/design';
-import SavedFilterSheet from '../components/saved/SavedFilterSheet';
+import SavedFilterSheet from '../../components/saved/SavedFilterSheet';
 import SavedGenreChips, {
   genreLabelsByFrequency,
   itemHasGenre,
-} from '../components/saved/SavedGenreChips';
-import { REACTION_OPTIONS } from '../components/saved/ReactionOverlay';
-import ReactionLabel from '../components/saved/ReactionLabel';
+} from '../../components/saved/SavedGenreChips';
+import { REACTION_OPTIONS } from '../../components/saved/ReactionOverlay';
+import ReactionLabel from '../../components/saved/ReactionLabel';
 import {
   loadSavedSort,
   persistSavedSort,
   sortSavedItems,
   monthKeyOf,
   type SavedSort,
-} from '../components/saved/SavedSortControl';
-import SavedMonthScrubber from '../components/saved/SavedMonthScrubber';
+} from '../../components/saved/SavedSortControl';
+import SavedMonthScrubber from '../../components/saved/SavedMonthScrubber';
 
 // #2 — 3열 그리드. 간격은 gap(spacing.md) × (열수+1) 을 화면폭에서 빼고 균등 분할.
 const COLS = 3;
