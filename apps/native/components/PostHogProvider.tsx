@@ -4,8 +4,9 @@
  * - 환경 변수에 키가 없으면 children만 그대로 렌더 (no-op).
  * - 키가 있으면 PostHog client를 한 번만 만들어 lib/analytics.ts 에 주입.
  *   이후 어디서든 `track('event', { ... })` 호출이 그 client 로 캡처된다.
- * - autocapture 는 SDK 기본값 (captureScreens=true, captureTouches=false,
- *   captureAppLifecycleEvents=true). Stage4 위임 D7 단계에서는 별도 튜닝 안 함.
+ * - autocapture: captureScreens=false (2026-12-02 SDK 58). 자동 화면 수집은 react-navigation
+ *   useNavigation 을 쓰는데 expo-router 56+ 가 그 의존을 없애 매 실행 오류가 났다. 57 까지도
+ *   $screen 은 0건이었으니 수집 결과는 그대로. captureTouches=false·lifecycle=true 는 기본값.
  */
 import { useEffect, useMemo } from 'react';
 import {
@@ -111,5 +112,9 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
     return <>{children}</>;
   }
 
-  return <RNPostHogProvider client={client}>{children}</RNPostHogProvider>;
+  return (
+    <RNPostHogProvider client={client} autocapture={{ captureScreens: false }}>
+      {children}
+    </RNPostHogProvider>
+  );
 }
