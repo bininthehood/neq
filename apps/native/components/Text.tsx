@@ -10,7 +10,7 @@
  *   (RCTFontUtils — PostScript 이름을 family 로 풀어 굵기 매칭).
  * - style 에 fontFamily 를 주면 그대로 우선한다.
  */
-import { createContext, useContext, type ComponentPropsWithRef } from 'react';
+import { createContext, useContext, type ComponentPropsWithRef, type ComponentRef } from 'react';
 import { Text as RNText, TextInput as RNTextInput } from 'react-native';
 import { fontsV2 } from '../lib/tokens';
 
@@ -32,4 +32,4 @@ export function TextInput({ style, ...rest }: ComponentPropsWithRef<typeof RNTex
 }
 
 /** TextInput ref 타입 (useRef<TextInputHandle>) — RN TextInput 인스턴스 그대로. */
-export type TextInputHandle = RNTextInput;
+export type TextInputHandle = ComponentRef<typeof RNTextInput>;

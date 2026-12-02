@@ -10,7 +10,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { colors, radius, shadowsNative, useThemeColors } from '../lib/tokens';
-import { CARD_BOTTOM_OVERLAY } from './SwipeCard';
+import { CARD_BOTTOM_OVERLAY, frameStyle, type CardFrame } from './SwipeCard';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
 /**
@@ -51,7 +51,7 @@ const HALF_CYCLE_MS = 1000; // 0→1 1s, withRepeat reverse → 2s 1 cycle (DESI
 // var(--ease-soft) cubic-bezier(0.4, 0, 0.2, 1) — easings.soft 가 없으면 직접.
 const easeSoft = Easing.bezier(0.4, 0, 0.2, 1);
 
-export default function SkeletonCard() {
+export default function SkeletonCard({ frame }: { frame: CardFrame | null }) {
   const reduced = useReducedMotion();
   const pulse = useSharedValue(0);
 
@@ -85,7 +85,7 @@ export default function SkeletonCard() {
   // bar(텍스트/칩 placeholder) 헬퍼 — surfaceRaised + pulse opacity.
   return (
     <View
-      style={styles.card}
+      style={[styles.card, frameStyle(frame)]}
       accessibilityRole="progressbar"
       accessibilityLabel="추천을 준비하고 있어요"
       // DESIGN.md L219 — Skeleton: aria-busy 부모, 자식 aria-hidden.

@@ -6,7 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "scheme": "neko",
     "splash": {
       "image": "./assets/splash-icon.png",
@@ -16,7 +15,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.neq.app",
-      "buildNumber": "57",
+      "buildNumber": "62",
       "splash": {
         "image": "./assets/splash-icon-light.png",
         "resizeMode": "contain",
@@ -49,7 +48,6 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0a0a0a"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "INTERNET"
@@ -91,7 +89,10 @@
           ]
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-image",
+      "expo-splash-screen",
+      "expo-status-bar"
     ],
     "locales": {
       "ko": "./locales/ko.json"

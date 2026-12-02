@@ -26,7 +26,7 @@ export default function GestureHint({ step, onClose }: { step: HintStep; onClose
           accessibilityRole="button"
           accessibilityLabel="안내 닫기"
         >
-          <IconClose size={16} color={colors.textPrimary} />
+          <IconClose size={16} color={colors.label} />
         </Pressable>
       </View>
     </View>
@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
   },
   text: {
     flexShrink: 1,
-    color: colors.textPrimary,
+    color: colors.label,
     fontSize: 15,
     fontFamily: fontsV2.bodySemi,
   },

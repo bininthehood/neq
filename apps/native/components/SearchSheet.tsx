@@ -37,7 +37,7 @@ import {
 } from 'react-native';
 import { Text, TextInput, type TextInputHandle } from './Text';
 import { Image } from 'expo-image';
-import { Gesture, GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -75,6 +75,7 @@ import ApertureBreathLoader from './feedback/ApertureBreathLoader';
 import { easings, fontsV2 } from '@neq/design';
 import { Illust } from './Illust';
 import { JellyPressable } from './JellyPressable';
+import { GlassSurface } from './GlassSurface';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const SHEET_MAX_HEIGHT = SCREEN_HEIGHT * 0.9;
@@ -90,6 +91,8 @@ const SHEET_ENTER_MS = 300;
 interface Props {
   visible: boolean;
   onClose: () => void;
+  /** iOS Modal 닫힘 완료 — 다음 시트를 여는 시점 (hooks/useAfterSheetDismiss) */
+  onDismiss?: () => void;
   /**
    * 위임 O #1.2 — DetailSheet Cast 클릭 진입용.
    * sheet 가 visible=true 로 전이될 때 query 에 자동 주입 + 즉시 검색 발사.
@@ -116,6 +119,7 @@ interface Props {
 export default function SearchSheet({
   visible,
   onClose,
+  onDismiss,
   initialQuery,
   onWorkSelected,
   preserveStateOnClose = false,
@@ -415,7 +419,7 @@ export default function SearchSheet({
   const groups: CategoryGroup[] = data ? buildCategoryGroups(data) : [];
 
   return (
-    <Modal visible={visible} animationType="none" transparent statusBarTranslucent>
+    <Modal visible={visible} animationType="none" transparent statusBarTranslucent onDismiss={onDismiss}>
       <View
         style={StyleSheet.absoluteFill}
         accessibilityViewIsModal
@@ -660,7 +664,7 @@ function IdleContent({
   onRemoveRecent,
 }: {
   /** 2026-07-10 — pan-down dismiss 병행 인식용 (부모 pan 과 simultaneous 관계). */
-  scrollGesture: NativeGesture;
+  scrollGesture: ReturnType<typeof Gesture.Native>;
   onVerticalOffset: (y: number) => void;
   recents: RecentSearch[];
   trending: TrendingItem[];
@@ -738,6 +742,7 @@ function RecentChip({
 }) {
   return (
     <View style={styles.recentChip}>
+      <GlassSurface radius={16} />
       <Pressable
         onPress={onApply}
         accessibilityRole="button"
@@ -754,7 +759,7 @@ function RecentChip({
         hitSlop={8}
         style={({ pressed }) => [styles.recentChipRemove, pressed && styles.chipPressed]}
       >
-        <IconClose size={9} color={colors.textMuted} />
+        <IconClose size={9} color={colors.label} />
       </Pressable>
     </View>
   );
@@ -766,8 +771,9 @@ function TrendingChip({ label, onPress }: { label: string; onPress: () => void }
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${label} 검색`}
-      style={({ pressed }) => [styles.trendingChip, pressed && styles.chipPressed]}
+      style={styles.trendingChip}
     >
+      <GlassSurface radius={16} />
       <Text style={styles.trendingChipText}>{label}</Text>
     </JellyPressable>
   );
@@ -1066,7 +1072,7 @@ function PersonWorksPanel({
 const styles = StyleSheet.create({
   // dim·sheet 색은 inline (useThemeColors) — Animated.View 정적 style 에 동적 색 금지
   dim: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   sheet: {
     position: 'absolute',
@@ -1154,8 +1160,8 @@ const styles = StyleSheet.create({
   recentChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
     borderRadius: 999,
+    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차)
   },
   recentChipBody: {
     flexDirection: 'row',
@@ -1164,8 +1170,8 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     paddingVertical: 6,
   },
-  recentChipMark: { color: colors.textMeta, fontSize: 12 },
-  recentChipText: { color: colors.textPrimary, fontSize: 13, fontFamily: fontsV2.bodySemi },
+  recentChipMark: { color: colors.label, fontSize: 12 },
+  recentChipText: { color: colors.label, fontSize: 13, fontFamily: fontsV2.bodySemi },
   recentChipRemove: {
     paddingLeft: 4,
     paddingRight: spacing.sm + 2,
@@ -1177,7 +1183,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm + 4,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: colors.aquaDim,
+    // 배경은 GlassSurface(clear). 추천어 = 아쿠아 글자로 최근 검색과 구분
   },
   trendingChipText: { color: colors.aquaText, fontSize: 13, fontFamily: fontsV2.bodySemi },
 

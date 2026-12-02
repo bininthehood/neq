@@ -1,4 +1,4 @@
-import { NativeTabs, Icon, Label } from 'expo-router/unstable-native-tabs';
+import { NativeTabs } from 'expo-router/native-tabs';
 import { colors, fontsV2 } from '../../lib/tokens';
 
 /**
@@ -19,20 +19,20 @@ export default function TabsLayout() {
       labelStyle={{ fontFamily: fontsV2.bodySemi, fontSize: 11 }}
     >
       <NativeTabs.Trigger name="index">
-        <Label>발견</Label>
-        <Icon src={{ default: require('../../assets/tabs/discover.png'), selected: require('../../assets/tabs/discover-active.png') }} />
+        <NativeTabs.Trigger.Label>발견</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon src={{ default: require('../../assets/tabs/discover.png'), selected: require('../../assets/tabs/discover-active.png') }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="mix">
-        <Label>큐</Label>
-        <Icon src={{ default: require('../../assets/tabs/mix.png'), selected: require('../../assets/tabs/mix-active.png') }} />
+        <NativeTabs.Trigger.Label>큐</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon src={{ default: require('../../assets/tabs/mix.png'), selected: require('../../assets/tabs/mix-active.png') }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="saved">
-        <Label>저장</Label>
-        <Icon src={{ default: require('../../assets/tabs/saved.png'), selected: require('../../assets/tabs/saved-active.png') }} />
+        <NativeTabs.Trigger.Label>저장</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon src={{ default: require('../../assets/tabs/saved.png'), selected: require('../../assets/tabs/saved-active.png') }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
-        <Label>프로필</Label>
-        <Icon src={require('../../assets/tabs/profile.png')} />
+        <NativeTabs.Trigger.Label>프로필</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon src={require('../../assets/tabs/profile.png')} />
       </NativeTabs.Trigger>
     </NativeTabs>
   );

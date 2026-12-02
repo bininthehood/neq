@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   Dimensions,
   Image,
@@ -10,7 +10,8 @@ import {
 import { Text } from './Text';
 import Svg, { Path, Polyline } from 'react-native-svg';
 import type { Persona } from '../lib/types';
-import { colors, fontsV2, radius, shadowsNative, spacing } from '../lib/tokens';
+import { colors, fontsV2, radius, spacing } from '../lib/tokens';
+import { GlassSurface } from './GlassSurface';
 import { IconFilter, IconPlus, IconSearch } from './Icons';
 import { WORDMARK_ASSET, WORDMARK_ASPECT_RATIO } from './onboarding/data';
 
@@ -43,6 +44,8 @@ interface DiscoverHeaderProps {
   /** dropdown "+ 새 취향 추가" — Profile 로 라우팅 */
   onAddPersona: () => void;
   onSearchOpen: () => void;
+  /** 취향 드롭다운 열림/닫힘 — 부모가 필터 칩 줄을 내려 겹침을 막는다 (2026-12-02) */
+  onMenuOpenChange?: (open: boolean) => void;
   /** 2026-12-01 — 필터 칩 줄 보이기/숨기기 (기본 숨김). 큐 중엔 숨김(showFilter=false). */
   showFilter?: boolean;
   filterOpen?: boolean;
@@ -60,7 +63,7 @@ function CheckMark() {
     <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
       <Polyline
         points="20 6 9 17 4 12"
-        stroke={colors.aquaText}
+        stroke={colors.label}
         strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -76,7 +79,7 @@ function Chevron({ open }: { open: boolean }) {
       <Svg width={9} height={9} viewBox="0 0 8 8" fill="none">
         <Path
           d="M1 2.5L4 5.5L7 2.5"
-          stroke={open ? colors.aquaText : colors.textMuted}
+          stroke={colors.label}
           strokeWidth={1.4}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -93,12 +96,17 @@ export default function DiscoverHeader({
   onPersonaSwitch,
   onAddPersona,
   onSearchOpen,
+  onMenuOpenChange,
   showFilter = false,
   filterOpen = false,
   filterCount = 0,
   onFilterToggle,
 }: DiscoverHeaderProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  const setOpen = (v: boolean) => {
+    setOpenState(v);
+    onMenuOpenChange?.(v);
+  };
   // chip 좌표 — measureInWindow 결과. dropdown 을 chip 바로 아래 가운데 정렬.
   const [chipRect, setChipRect] = useState<{
     x: number;
@@ -110,7 +118,7 @@ export default function DiscoverHeader({
   // web 정합 — 페르소나가 1개뿐이거나 없으면 chip 자체를 렌더하지 않는다.
   const showChip = personas.length > 1;
 
-  const chipRef = useRef<View | null>(null);
+  const chipRef = useRef<ComponentRef<typeof View>>(null);
 
   function openDropdown() {
     const node = chipRef.current;
@@ -160,12 +168,10 @@ export default function DiscoverHeader({
           accessibilityLabel={`취향 전환: 현재 ${
             activePersona?.name ?? ''
           } (${personas.length}개 중)`}
-          style={({ pressed }) => [
-            styles.chip,
-            open ? styles.chipOpen : styles.chipIdle,
-            pressed && styles.chipPressed,
-          ]}
+          style={styles.chip}
         >
+          {/* 2026-12-02 유리 2차 — clear 유리 칩, 열림 = 채움(필터 칩 걸림과 같은 규칙). 눌림 opacity 는 유리를 지워서 뺐다 */}
+          <GlassSurface radius={18} />
           <View style={styles.chipDot} />
           <Text
             style={[styles.chipLabel, open && styles.chipLabelOpen]}
@@ -214,7 +220,8 @@ export default function DiscoverHeader({
       <Modal
         visible={open}
         transparent
-        animationType="fade"
+        // 유리는 조상 opacity 페이드 중 그려지지 않는다 → 즉시 표시 (필터 팝오버와 같은 이유)
+        animationType="none"
         onRequestClose={() => setOpen(false)}
       >
         <Pressable
@@ -233,6 +240,7 @@ export default function DiscoverHeader({
               ]}
               onPress={() => {}}
             >
+              <GlassSurface radius={radius.toast} />
               <Text style={styles.dropdownHeader}>취향 전환</Text>
               {personas.map((p) => {
                 const isActive = p.id === activePersonaId;
@@ -324,15 +332,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm + 4,
     borderRadius: radius.full,
   },
-  chipIdle: {
-    backgroundColor: colors.surfaceRaised,
-  },
-  chipOpen: {
-    backgroundColor: colors.aquaDim,
-  },
-  chipPressed: {
-    opacity: 0.85,
-  },
   chipDot: {
     width: 6,
     height: 6,
@@ -341,12 +340,12 @@ const styles = StyleSheet.create({
   },
   chipLabel: {
     fontSize: 12,
-    fontWeight: '500',
-    color: colors.textPrimary,
+    fontFamily: fontsV2.bodySemi,
+    color: colors.label,
     maxWidth: 120,
   },
   chipLabelOpen: {
-    color: colors.aquaText,
+    color: colors.label,
   },
   trailing: {
     flexDirection: 'row',
@@ -392,9 +391,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     paddingVertical: spacing.xs + 2,
     borderRadius: radius.toast,
-    // 떠 있는 면 = surface + 청록 잉크 dropdown 그림자 (DESIGN.md 깊이 표현)
-    backgroundColor: colors.surface,
-    ...shadowsNative.dropdown,
+    // 2026-12-02 유리 2차 — 바탕은 GlassSurface(clear). 투명 면 그림자 금지 — 대체면 GlassSurface 의 soft
   },
   dropdownHeader: {
     paddingHorizontal: spacing.md,
@@ -402,7 +399,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs + 2,
     fontSize: 13,
     fontFamily: fontsV2.bodySemi,
-    color: colors.textSecondary,
+    color: colors.label,
   },
   option: {
     flexDirection: 'row',
@@ -411,20 +408,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     height: 48,
   },
-  optionActive: {
-    backgroundColor: colors.aquaDim,
-  },
+  // 현재 취향 = 체크만 (2026-12-02 유리 3차 — 채움 폐기)
+  optionActive: {},
   optionPressed: {
     opacity: 0.7,
   },
   optionLabel: {
     fontSize: 14,
-    color: colors.textPrimary,
+    color: colors.label,
     flexShrink: 1,
   },
-  optionLabelActive: {
-    color: colors.aquaText,
-  },
+  optionLabelActive: { fontFamily: fontsV2.bodyHeavy },
   divider: {
     height: 1,
     marginVertical: spacing.xs,
@@ -446,8 +440,9 @@ const styles = StyleSheet.create({
   maxNotice: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    fontSize: 11,
-    color: colors.textMeta,
+    fontSize: 13,
+    fontFamily: fontsV2.bodySemi,
+    color: colors.label,
   },
 });
 

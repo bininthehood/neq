@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   },
   // content — 헤딩 + 버튼 행. 기존 overlay 의 center 정렬/gap/padding 그대로.
   overlayContent: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.md,

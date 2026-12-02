@@ -408,7 +408,7 @@ export default function OnboardingStepFavorites({ onNext }: Props) {
                         <View style={styles.carouselFooter}>
                           <ActivityIndicator size="small" color={colors.aquaText} />
                         </View>
-                      ) : null
+                      ) : undefined
                     }
                     renderItem={({ item }) => {
                       const isSelected = selected.some((s) => s.id === item.id);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -46,6 +46,7 @@ import DistributionChart from '../../components/DistributionChart';
 import { IconClose, IconCheck, IconSearch } from '../../components/Icons';
 import { track } from '../../lib/analytics';
 import { Button } from '../../components/Button';
+import { GlassSurface } from '../../components/GlassSurface';
 import OnboardingStepOTT from '../../components/onboarding/OnboardingStepOTT';
 
 /**
@@ -99,8 +100,8 @@ function MonthlyBar({
   heightPx: number;
   isCurrent: boolean;
 }) {
-  // Animated.View 색은 hex 만 (lib/tokens.ts Reanimated 규칙) — 동적 colors.* 를 prop 으로 받지 않는다.
   const t = useThemeColors();
+  // Animated.View 색은 hex 만 (lib/tokens.ts Reanimated 규칙) — 동적 colors.* 를 prop 으로 받지 않는다.
   const color = isCurrent ? t.lime : t.limeDim;
   const h = useSharedValue(0);
   useEffect(() => {
@@ -292,6 +293,8 @@ export default function ProfileScreen() {
   }
 
   const appVersion = Constants.expoConfig?.version ?? '0.1.0';
+  const versionTaps = useRef(0);
+  const lastVersionTap = useRef(0);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -483,21 +486,16 @@ export default function ProfileScreen() {
                         ? '탭하면 구독 해제'
                         : '탭하면 구독 추가'
                   }
-                  style={({ pressed }) => [
-                    styles.ottRow,
-                    {
-                      backgroundColor: on
-                        ? colors.surfaceRaised
-                        : colors.surface,
-                      opacity: isComingSoon ? 0.5 : pressed ? 0.92 : 1,
-                    },
-                  ]}
+                  // 2026-12-02 유리 2차 — clear 유리 행, 켜짐 = 채움. 유리 조상 opacity 금지라 '곧 지원' 흐림은 내용에만
+                  style={styles.ottRow}
                 >
+                  <GlassSurface radius={10} />
                   {iconUrl ? (
                     <View
                       style={[
                         styles.ottLogo,
                         { backgroundColor: colors.surfaceRaised },
+                        isComingSoon && styles.ottDim,
                       ]}
                     >
                       <Image
@@ -510,12 +508,12 @@ export default function ProfileScreen() {
                     </View>
                   ) : (
                     <View
-                      style={[styles.ottLogo, { backgroundColor: o.color }]}
+                      style={[styles.ottLogo, { backgroundColor: o.color }, isComingSoon && styles.ottDim]}
                     >
                       <Text style={styles.ottLogoLabel}>{o.short}</Text>
                     </View>
                   )}
-                  <Text style={styles.ottRowName}>{o.name}</Text>
+                  <Text style={[styles.ottRowName, isComingSoon && styles.ottDim]}>{o.name}</Text>
                   {isComingSoon ? (
                     <Text style={styles.ottComingSoon}>곧 지원</Text>
                   ) : (
@@ -605,10 +603,23 @@ export default function ProfileScreen() {
         {/* 앱 정보 */}
         <View style={[styles.section, styles.lastSection]}>
           <Text style={styles.sectionTitle}>앱 정보</Text>
-          <View style={styles.infoRow}>
+          {/* 버전 5번 탭 = 유리 진단(숨은 화면, app/glass-diag.tsx) */}
+          <Pressable
+            style={styles.infoRow}
+            accessible={false}
+            onPress={() => {
+              const now = Date.now();
+              versionTaps.current = now - lastVersionTap.current < 600 ? versionTaps.current + 1 : 1;
+              lastVersionTap.current = now;
+              if (versionTaps.current >= 5) {
+                versionTaps.current = 0;
+                router.push('/glass-diag');
+              }
+            }}
+          >
             <Text style={styles.infoLabel}>버전</Text>
             <Text style={styles.infoValue}>{appVersion}</Text>
-          </View>
+          </Pressable>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>디바이스 ID</Text>
             <Text style={styles.infoValue} numberOfLines={1}>
@@ -846,6 +857,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 10,
   },
+  ottDim: { opacity: 0.5 },
   ottLogo: {
     width: 36,
     height: 36,
@@ -865,7 +877,7 @@ const styles = StyleSheet.create({
   },
   ottRowName: {
     flex: 1,
-    color: colors.textPrimary,
+    color: colors.label,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -878,9 +890,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ottComingSoon: {
-    color: colors.textMeta,
-    fontSize: 11,
-    fontWeight: '500',
+    color: colors.label,
+    fontSize: 13,
+    fontFamily: fontsV2.bodySemi,
   },
   resetBtn: {
     flexDirection: 'row',

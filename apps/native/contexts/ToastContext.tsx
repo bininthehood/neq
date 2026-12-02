@@ -420,12 +420,12 @@ const styles = StyleSheet.create({
   primary: {
     fontSize: 13,
     fontFamily: fontsV2.bodyHeavy,
-    color: colors.textPrimary,
+    color: colors.label,
   },
   secondary: {
     fontSize: 13,
     fontFamily: fontsV2.bodySemi,
-    color: colors.textPrimary,
+    color: colors.label,
     marginTop: 2,
   },
   action: {

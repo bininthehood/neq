@@ -1,4 +1,4 @@
-import { forwardRef, useEffect } from 'react';
+import { forwardRef, useEffect, type ComponentRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { JellyPressable } from './JellyPressable';
 import Animated, {
@@ -26,7 +26,7 @@ interface Props {
 
 const SPRING_BEZIER = Easing.bezier(...easings.spring);
 
-const ActionBar = forwardRef<View, Props>(function ActionBar(
+const ActionBar = forwardRef<ComponentRef<typeof View>, Props>(function ActionBar(
   {
     isSaved,
     canRewind = false,
@@ -66,13 +66,13 @@ const ActionBar = forwardRef<View, Props>(function ActionBar(
       <View style={styles.left}>
         <JellyPressable style={styles.iconBtn} onPress={onShare} accessibilityRole="button" accessibilityLabel="공유" hitSlop={4}>
           <GlassSurface radius={18} />
-          <IconShare size={17} color={colors.textPrimary} />
+          <IconShare size={17} color={colors.label} />
         </JellyPressable>
         {/* 처음 작품으로 — 첫 카드에선 할 일이 없어 숨김(2번째 카드부터). 공유 오른쪽이라 나타나도 공유는 제자리. */}
         {canRewind && (
           <JellyPressable style={styles.iconBtn} onPress={onRewind} accessibilityRole="button" accessibilityLabel="처음으로" hitSlop={4}>
             <GlassSurface radius={18} />
-            <IconArrowUp size={17} color={colors.textPrimary} />
+            <IconArrowUp size={17} color={colors.label} />
           </JellyPressable>
         )}
       </View>
@@ -96,9 +96,9 @@ const ActionBar = forwardRef<View, Props>(function ActionBar(
             saveBtnAnimStyle,
           ]}
         >
-          {/* idle: 유리(대체 raised) 위 textPrimary / active: 라임 채움 위 textInverse */}
+          {/* idle: 유리(대체 raised) 위 시스템 label / active: 라임 채움 위 textInverse */}
           {!saveActive && glass && <GlassSurface radius={radius.save} />}
-          <IconSave size={24} color={saveActive ? colors.textInverse : colors.textPrimary} filled={saveActive} />
+          <IconSave size={24} color={saveActive ? colors.textInverse : colors.label} filled={saveActive} />
         </Animated.View>
       </JellyPressable>
       </GlassGroup>

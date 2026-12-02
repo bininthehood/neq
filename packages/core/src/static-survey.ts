@@ -363,6 +363,36 @@ export function getStaticSurveyStep(
 }
 
 /**
+ * 받침 유무로 조사 선택 (은/는, 이/가, 을/를). 끝 글자가 한글이 아니면(영문·숫자·기호)
+ * 발음 판정이 불가해 '은(는)' 처럼 둘 다 적는다.
+ */
+export function koreanParticle(
+  word: string,
+  pair: '은/는' | '이/가' | '을/를',
+): string {
+  const [withJong, withoutJong] = pair.split('/');
+  const code = word.trim().charCodeAt(word.trim().length - 1);
+  if (code >= 0xac00 && code <= 0xd7a3) {
+    return (code - 0xac00) % 28 === 0 ? withoutJong : withJong;
+  }
+  return `${withJong}(${withoutJong})`;
+}
+
+/**
+ * 질문 문장 → 짧은 축 이름 ('어떤 페이스가 좋아요?' → '페이스'). 정적 풀의 axisHint 에서
+ * 괄호 앞 한국어만 쓴다. 풀에 없는 질문(옛 LLM 설문 답)은 질문 문장에서 물음표만 뗀다.
+ */
+const AXIS_NAME_BY_QUESTION = new Map(
+  Object.values(SURVEY_BY_CONTEXT)
+    .flat()
+    .map((s) => [s.question, s.axisHint.replace(/\s*\(.*\)\s*$/, '')] as const),
+);
+
+function axisName(question: string): string {
+  return AXIS_NAME_BY_QUESTION.get(question) ?? question.replace(/[?.]/g, '').trim();
+}
+
+/**
  * LLM summarize 실패 시 룰 기반 fallback. context + 답을 한국어 자연어로 조합.
  * 빈 페르소나 차단이 목적이므로 품질보다 안정성 우선.
  */
@@ -378,7 +408,7 @@ export function buildFallbackSummary(
         : '예능';
   const companionLabel = context.companion === 'alone' ? '혼자' : '같이';
   const axes = prevAnswers.map((a) => ({
-    name: a.question.replace(/[?.]/g, '').trim(),
+    name: axisName(a.question),
     value: a.selectedOption,
   }));
   const favTitles =
@@ -390,10 +420,12 @@ export function buildFallbackSummary(
       : null;
 
   const lines: string[] = [];
-  lines.push(`${companionLabel} 볼 ${contextLabel}를 위한 취향입니다.`);
+  lines.push(
+    `${companionLabel} 볼 ${contextLabel}${koreanParticle(contextLabel, '을/를')} 위한 취향입니다.`,
+  );
   if (axes.length > 0) {
     const axisSummary = axes
-      .map((a) => `${a.name}은 "${a.value}"`)
+      .map((a) => `${a.name}${koreanParticle(a.name, '은/는')} "${a.value}"`)
       .join(', ');
     lines.push(`${axisSummary} 쪽을 선호합니다.`);
   }

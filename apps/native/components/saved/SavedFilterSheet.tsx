@@ -316,7 +316,7 @@ export default function SavedFilterSheet({
 const styles = StyleSheet.create({
   // backdrop·sheet 색은 inline (useThemeColors) — Animated.View 정적 style 에 동적 색 금지
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   sheet: {
     position: 'absolute',

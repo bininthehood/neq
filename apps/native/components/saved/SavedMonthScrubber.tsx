@@ -18,7 +18,7 @@
  *   컨테이너 `연·월 필터` / 데이터 눈금 `${label} 저장작` / 빈 눈금 `${label} 저장 없음`
  *   / `전체 월`. 눈금 내부 Text 는 accessible 부모에 평탄화 — 라벨로만 검출 가능.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   ScrollView,
   Pressable,
@@ -51,7 +51,7 @@ const FLASH_MS = 320;
 export default function SavedMonthScrubber({ items, selected, onSelect }: Props) {
   const t = useThemeColors(); // Animated.* · worklet · LinearGradient 색은 hex 만 (lib/tokens.ts Reanimated 규칙)
   const { width } = useWindowDimensions();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [flash, setFlash] = useState(false);
   // 스크롤 중 중앙에 가장 가까운 눈금 key ('all' = 전체 존) — 시각 하이라이트 전용.

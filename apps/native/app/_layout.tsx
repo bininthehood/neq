@@ -96,6 +96,7 @@ function TabsWithGuard() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="onboarding" />
       <Stack.Screen name="share/[id]" />
+      <Stack.Screen name="glass-diag" />
     </Stack>
   );
 }

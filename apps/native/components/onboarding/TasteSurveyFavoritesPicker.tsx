@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   FlatList,
   Image,
@@ -54,7 +54,7 @@ export default function TasteSurveyFavoritesPicker({ onNext, onSkip }: Props) {
   // fetchTrending 완료 후 사용자가 새 카드들로 갱신된 사실을 즉각 인지하도록 최상단으로 animated
   // scroll. RN ScrollView 는 새 데이터 mount 후 layout 이 잡힌 다음에 scrollTo 가 정상 동작
   // 하므로 requestAnimationFrame 으로 한 프레임 양보 (state set → render → layout 완료 후 발화).
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const fetchTrending = useCallback(async (scrollAfter = false) => {
     // 2026-07-10 — 초기 mount 는 설문 시작 시점의 warm 캐시 우선 (즉시 렌더).

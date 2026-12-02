@@ -37,6 +37,7 @@ import { displayProviders } from '../../lib/providers';
 import { setPendingMixSeed } from '../../lib/mix-bridge';
 import DetailSheet from '../../components/DetailSheet';
 import SearchSheet from '../../components/SearchSheet';
+import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
 import { IconSearch, IconArchive, IconBang, IconCheckPop, IconBookmark } from '../../components/Icons';
 import { Button } from '../../components/Button';
 import { JellyPressable } from '../../components/JellyPressable';
@@ -182,6 +183,7 @@ export default function SavedScreen() {
   // 헤더 search 버튼 → SearchSheet 자체 마운트 (web `saved/page.tsx` 정합).
   // DetailSheet Cast 클릭 시에도 진입 — searchInitialQuery 에 인물명 주입.
   const [searchOpen, setSearchOpen] = useState(false);
+  const afterSheet = useAfterSheetDismiss(); // 검색 ↔ 상세 전환: 앞 시트 닫힘 뒤 다음 시트
   const [searchInitialQuery, setSearchInitialQuery] = useState('');
 
   // 2026-05-29 — Discover 정합. SearchSheet 결과 클릭으로 진입한 DetailSheet 추적.
@@ -359,16 +361,21 @@ export default function SavedScreen() {
 
   // W5 Task E — DetailSheet 진입. web `apps/web/src/app/saved/page.tsx:335-342`
   // 의 `openDetailFor` 와 1:1 정합. source 는 'saved_tap' 고정.
-  const handleOpenDetail = useCallback((rec: Recommendation) => {
-    track('detail_opened', {
-      tmdb_id: rec.tmdbId,
-      title: rec.title,
-      providers_count: rec.providers.length,
-      source: 'saved_tap',
-    });
-    setDetailRec(rec);
-    setDetailOpen(true);
-  }, []);
+  // openAfter: 검색 시트에서 넘어올 때 시트 열기만 검색 닫힘 뒤로 (이벤트는 지금 발사)
+  const openDetail = useCallback(
+    (rec: Recommendation, openAfter: (fn: () => void) => void = (fn) => fn()) => {
+      track('detail_opened', {
+        tmdb_id: rec.tmdbId,
+        title: rec.title,
+        providers_count: rec.providers.length,
+        source: 'saved_tap',
+      });
+      setDetailRec(rec);
+      openAfter(() => setDetailOpen(true));
+    },
+    [],
+  );
+  const handleOpenDetail = useCallback((rec: Recommendation) => openDetail(rec), [openDetail]);
 
   // W5 Task F — archive 토글. web `handleArchiveToggle` (saved/page.tsx:326-334) 와 정합.
   const handleArchiveToggle = useCallback(
@@ -556,7 +563,7 @@ export default function SavedScreen() {
         style={[styles.segmentBtn, active && styles.segmentBtnActive]}
         hitSlop={4}
       >
-        <Icon size={14} color={active ? colors.textPrimary : colors.textMuted} />
+        <Icon size={14} color={active ? colors.label : colors.textSecondary} />
       </Pressable>
     );
   };
@@ -603,6 +610,7 @@ export default function SavedScreen() {
               accessibilityRole="tablist"
               accessibilityLabel="뷰 모드 전환"
             >
+              <GlassSurface radius={20} />
               {renderViewModeBtn('grid', '그리드 보기', IconGrid)}
               {renderViewModeBtn('list', '리스트 보기', IconList)}
             </View>
@@ -657,14 +665,15 @@ export default function SavedScreen() {
             accessibilityLabel="연·월별 보기"
             accessibilityState={{ checked: monthMode }}
             style={styles.monthToggle}
-            hitSlop={4}
+            hitSlop={6}
           >
-            <IconCalendar
+            <GlassSurface radius={18} />
+            <View><IconCalendar
               size={16}
               // monthMode ON 활성색은 non-amber(textPrimary) — Saved amber 예산(DESIGN.md L33 ≤4)
               // 보호. OTT dot + activeChip + loved bg 와 동시 노출 시 amber 초과 방지.
-              color={monthMode ? colors.textPrimary : colors.textSecondary}
-            />
+              color={monthMode ? colors.aquaText : colors.textPrimary}
+            /></View>
           </JellyPressable>
           {/* "필터 ▾" 트리거 — OTT 선택 + 정렬을 sheet 안으로 격하 (연·월은 위 토글로 분리).
               web SavedFilters 의 sheet 트리거 정합. 활성 시 accent dot 표시. */}
@@ -675,10 +684,11 @@ export default function SavedScreen() {
               accessibilityLabel="필터 열기"
               accessibilityState={{ expanded: filterSheetOpen }}
               style={styles.filterTrigger}
-              hitSlop={4}
+              hitSlop={6}
             >
+              <GlassSurface radius={16} />
               <Text style={styles.filterTriggerText}>필터</Text>
-              <IconChevronDown size={10} color={colors.textSecondary} />
+              <IconChevronDown size={10} color={colors.label} />
               {hasActiveFilter && <View style={styles.filterTriggerDot} />}
             </JellyPressable>
           )}
@@ -718,6 +728,7 @@ export default function SavedScreen() {
             accessibilityLabel={`${ottFilter} 필터 제거`}
             style={styles.activeChip}
           >
+            <GlassSurface radius={16} />
             {(() => {
               const iconSrc = getOTTIcon(ottFilter);
               return iconSrc ? (
@@ -870,15 +881,19 @@ export default function SavedScreen() {
           // 2026-05-29 — Discover 정합. SearchSheet 결과 클릭으로 진입한
           // DetailSheet 라면 닫을 때 SearchSheet 자동 복귀 + 검색 컨텍스트 보존.
           if (returnToSearchAfterDetail) {
-            setReturnToSearchAfterDetail(false);
-            setSearchOpen(true);
+            // 플래그 해제도 검색이 다시 열릴 때 같이 — 먼저 풀면 닫힌 검색 시트가 검색어를 지운다
+            afterSheet.then(() => {
+              setReturnToSearchAfterDetail(false);
+              setSearchOpen(true);
+            });
           }
         }}
+        onDismiss={afterSheet.onDismiss}
         onSearchPerson={(name) => {
           track('detail_to_search_person', { name, from: 'saved' });
           setDetailOpen(false);
           setSearchInitialQuery(name);
-          setSearchOpen(true);
+          afterSheet.then(() => setSearchOpen(true));
         }}
         // 3차 Phase E — Saved 경유 '큐 시작': 시트 닫고 (검색 복귀 플래그 클리어)
         // 브리지에 seed 적재 → Discover 로 이동. focus 시 consume 되어 덱 주입.
@@ -1064,11 +1079,12 @@ export default function SavedScreen() {
       <SearchSheet
         visible={searchOpen}
         onClose={() => setSearchOpen(false)}
+        onDismiss={afterSheet.onDismiss}
         initialQuery={searchInitialQuery}
         preserveStateOnClose={returnToSearchAfterDetail}
         onWorkSelected={(rec) => {
           setSearchOpen(false);
-          handleOpenDetail(rec);
+          openDetail(rec, afterSheet.then);
           setReturnToSearchAfterDetail(true);
         }}
       />
@@ -1511,7 +1527,7 @@ const styles = StyleSheet.create({
   segmented: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
+    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차). 선택 칸은 유리 안 채움(유리 위 유리 금지)
     borderRadius: 999,
     padding: 2,
   },
@@ -1525,7 +1541,7 @@ const styles = StyleSheet.create({
   // 2026-05-13 M1 — viewMode 토글 active = surface-raised 면 + text-primary
   // (amber 박탈). web saved/page.tsx 정합.
   segmentBtnActive: {
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.overlayLight,
   },
   searchBtn: {
     width: 44,
@@ -1588,18 +1604,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 44,
-    paddingHorizontal: spacing.sm,
+    height: 32,
+    paddingHorizontal: spacing.sm + 3,
+    borderRadius: 16,
   },
   filterTriggerText: {
     fontSize: 13,
-    color: colors.textSecondary,
+    color: colors.label,
     fontFamily: fontsV2.bodySemi,
   },
   filterTriggerDot: {
     position: 'absolute',
-    top: 8,
-    right: 2,
+    top: 0,
+    right: 0,
     width: 6,
     height: 6,
     borderRadius: 3,
@@ -1621,7 +1638,6 @@ const styles = StyleSheet.create({
     minHeight: 32,
     paddingHorizontal: 10,
     borderRadius: 999,
-    backgroundColor: colors.aquaDim,
   },
   activeChipIcon: {
     width: 14,
@@ -1630,13 +1646,13 @@ const styles = StyleSheet.create({
   },
   activeChipText: {
     fontSize: 13,
-    color: colors.aquaText,
+    color: colors.label,
     fontFamily: fontsV2.bodySemi,
   },
   activeChipX: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.aquaText,
+    color: colors.label,
   },
   empty: {
     flex: 1,
@@ -1672,7 +1688,7 @@ const styles = StyleSheet.create({
   },
   // 2026-07-10 — long-press 하단 액션 시트 (SavedFilterSheet 시각 계열).
   menuBackdrop: {
-    ...StyleSheet.absoluteFillObject, // 색은 inline (Animated.View — useThemeColors)
+    ...StyleSheet.absoluteFill, // 색은 inline (Animated.View — useThemeColors)
   },
   menuSheetWrap: {
     position: 'absolute',
@@ -1917,12 +1933,14 @@ const styles = StyleSheet.create({
     fontFamily: fontsV2.bodySemi,
   },
   // #6 — 연·월 모드 in-screen 토글 (캘린더 아이콘 버튼). filterTrigger 와 나란히.
+  // 유리 원 36(터치 48 = hitSlop 6). 켜짐 = 채움 + 아쿠아 아이콘
   monthToggle: {
-    width: 44,
-    minHeight: 44,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    marginHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
   },
   // 배치 H — Watch Stats 카드. web saved/page.tsx:554-590 정합.
   // mx-5 mt-2 mb-3 + p-3 + surface 배경 + 미세 그림자.
