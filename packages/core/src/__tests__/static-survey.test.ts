@@ -89,8 +89,8 @@ describe('buildFallbackSummary', () => {
     expect(out.tasteSummary).toContain('"비슷해요"');
     expect(out.tasteSummary).toContain('《오징어 게임》');
     expect(out.tasteSummary).toContain('《킹덤》');
-    expect(out.axes).toHaveLength(1);
-    expect(out.axes[0].value).toBe('비슷해요');
+    expect(out.tasteSummary).toContain('동반자 취향은 "비슷해요"');
+    expect(out.axes).toEqual([{ name: '동반자 취향', value: '비슷해요' }]);
   });
 
   it('favorites 4개 이상이면 처음 3개만 인용', () => {
@@ -142,8 +142,10 @@ describe('koreanParticle', () => {
 
 describe('buildFallbackSummary 조사', () => {
   it.each([
-    ['movie', '어떤 페이스가 좋아요?', '혼자 볼 영화를', '어떤 페이스가 좋아요는'],
-    ['variety', '어떤 결말을 더 좋아해요?', '혼자 볼 예능을', '어떤 결말을 더 좋아해요는'],
+    ['movie', '어떤 페이스가 좋아요?', '혼자 볼 영화를', '페이스는'],
+    ['variety', '어떤 결말을 더 좋아해요?', '혼자 볼 예능을', '결말은'],
+    ['series', '어떤 분위기가 어울려요?', '혼자 볼 시리즈를', '분위기는'],
+    // 정적 풀에 없는 질문(옛 LLM 설문)은 질문 문장 그대로
     ['series', '선호하는 결말', '혼자 볼 시리즈를', '선호하는 결말은'],
   ] as const)('%s: %s', (contentType, question, contextPart, axisPart) => {
     const out = buildFallbackSummary({
@@ -154,5 +156,23 @@ describe('buildFallbackSummary 조사', () => {
     expect(out.tasteSummary).toContain(contextPart);
     expect(out.tasteSummary).toContain(`${axisPart} "빠르게"`);
     expect(out.tasteSummary).not.toMatch(/요은|예능를/);
+  });
+});
+
+describe('정적 풀 축 이름', () => {
+  it('모든 질문이 짧은 축 이름으로 바뀜 (괄호·물음표 없음)', () => {
+    for (const context of ALL_CONTEXTS) {
+      for (const step of [1, 2, 3] as const) {
+        const q = getStaticSurveyStep(context, step);
+        if (!q) continue;
+        const [axis] = buildFallbackSummary({
+          context,
+          prevAnswers: [{ question: q.question, selectedOption: 'x' }],
+          favorites: [],
+        }).axes;
+        expect(axis.name).not.toMatch(/[?()]/);
+        expect(axis.name.length).toBeLessThan(q.question.length);
+      }
+    }
   });
 });

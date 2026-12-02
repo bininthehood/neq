@@ -379,6 +379,20 @@ export function koreanParticle(
 }
 
 /**
+ * 질문 문장 → 짧은 축 이름 ('어떤 페이스가 좋아요?' → '페이스'). 정적 풀의 axisHint 에서
+ * 괄호 앞 한국어만 쓴다. 풀에 없는 질문(옛 LLM 설문 답)은 질문 문장에서 물음표만 뗀다.
+ */
+const AXIS_NAME_BY_QUESTION = new Map(
+  Object.values(SURVEY_BY_CONTEXT)
+    .flat()
+    .map((s) => [s.question, s.axisHint.replace(/\s*\(.*\)\s*$/, '')] as const),
+);
+
+function axisName(question: string): string {
+  return AXIS_NAME_BY_QUESTION.get(question) ?? question.replace(/[?.]/g, '').trim();
+}
+
+/**
  * LLM summarize 실패 시 룰 기반 fallback. context + 답을 한국어 자연어로 조합.
  * 빈 페르소나 차단이 목적이므로 품질보다 안정성 우선.
  */
@@ -394,7 +408,7 @@ export function buildFallbackSummary(
         : '예능';
   const companionLabel = context.companion === 'alone' ? '혼자' : '같이';
   const axes = prevAnswers.map((a) => ({
-    name: a.question.replace(/[?.]/g, '').trim(),
+    name: axisName(a.question),
     value: a.selectedOption,
   }));
   const favTitles =
