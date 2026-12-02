@@ -79,6 +79,20 @@ describe('대비', () => {
     expect(contrast('#000000', '#FFFFFF')).toBeCloseTo(21, 1);
   });
 
+  // clear 유리(2026-12-02)는 거의 투명 → 틴트만으로 최악 포스터 위 본문 4.5.
+  // 다크 글자=밝음 → 흰 포스터가 최악, 라이트 글자=어두움 → 검은 포스터가 최악.
+  // 카드 위 잉크 그라디언트는 팝오버·토스트 자리까지 닿지 않으므로 빼고 잰다.
+  describe('clear 유리 틴트 위 글자', () => {
+    const worst = { dark: '#FFFFFF', light: '#000000' };
+    for (const theme of ['dark', 'light'] as const) {
+      const p = palette[theme];
+      it(`${theme}: textPrimary on glassTint ≥ 4.5, aquaText on glassTintActive ≥ 4.5`, () => {
+        expect(contrast(p.textPrimary, over(p.glassTint, worst[theme]))).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(p.aquaText, over(p.glassTintActive, worst[theme]))).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  });
+
   for (const theme of ['dark', 'light'] as const) {
     const p = palette[theme];
     it(`${theme}: 본문 글자 ≥ 4.5, muted ≥ 3.0`, () => {

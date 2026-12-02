@@ -148,7 +148,7 @@ export default function FilterChips({
       <GlassChip
         key={dropdown}
         active={active}
-        tint={t.aquaDim}
+        tint={t.glassTintActive}
         onPress={(e) => toggle(dropdown, e.nativeEvent.pageX - e.nativeEvent.locationX)}
         disabled={disabled}
         accessibilityRole="button"
@@ -227,7 +227,7 @@ export default function FilterChips({
                 토글이라 펼침 표시(▾) 대신 체크 — ON 이면 ✓ + 아쿠아 채움. 구독 OTT 0건이면 흐리게 + 탭 시 안내. */}
             <GlassChip
               active={myOTTOn}
-              tint={t.aquaDim}
+              tint={t.glassTintActive}
               onPress={() => {
                 if (disabled) return;
                 if (!myOTTAvailable) {
@@ -275,7 +275,7 @@ export default function FilterChips({
         {anyActive ? (
           <View style={styles.resetWrap}>
             <GlassChip
-              tint={t.aquaDim}
+              tint={t.glassTintActive}
               onPress={onReset}
               disabled={disabled}
               accessibilityRole="button"

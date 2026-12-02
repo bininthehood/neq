@@ -1,7 +1,9 @@
 /**
  * 리퀴드 글래스 면 (Night Pool 4단계, DESIGN.md Material).
  *
- * - iOS 26 + Liquid Glass API 가용 + 투명도 줄이기 꺼짐 → `GlassView` (틴트 = palette glassTint). 테두리 없음 —
+ * - iOS 26 + Liquid Glass API 가용 + 투명도 줄이기 꺼짐 → `GlassView` clear (틴트 = palette glassTint). 테두리 없음 —
+ *   2026-12-02 regular → clear: 실기기 iOS 27.2 에서 regular·기본·interactive·Container 모두 우윳빛 불투명 알약,
+ *   clear 만 뒤가 비침(진단 화면 app/glass-diag.tsx). clear 는 거의 투명하므로 틴트가 글자 대비를 맡는다.
  *   가장자리 하이라이트·굴절은 유리 자체가 그린다 (2026-12-01 "테두리가 PWA 같다").
  * - 그 밖(iOS 26 미만, 투명도 줄이기, Android) → 같은 모양의 불투명 `surfaceRaised` + 부드러운 그림자.
  *   가짜 블러로 흉내 내지 않는다.
@@ -74,7 +76,7 @@ export function GlassSurface({ radius, style, tint }: { radius: number; style?: 
   return (
     <GlassView
       pointerEvents="none"
-      glassEffectStyle="regular"
+      glassEffectStyle="clear"
       tintColor={tint ?? t.glassTint}
       style={[StyleSheet.absoluteFill, { borderRadius: radius }, style]}
     />

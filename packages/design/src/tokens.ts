@@ -46,7 +46,9 @@ const dark = {
   aquaBorder: 'rgba(88, 220, 203, 0.30)',
 
   // Liquid Glass 틴트·테두리 (DESIGN.md Material) — GlassView tintColor 와 대체 없는 유리 테두리
-  glassTint: 'rgba(7, 27, 32, 0.05)', // 2026-12-01 0.15→0.05 — 빌드 50 실기기 "평평함": 틴트가 굴절을 덮음
+  // 2026-12-02 clear 유리 기준 — 유리 자체가 거의 투명해서 틴트가 밝은 포스터 위 글자 대비(4.5)를 맡는다
+  glassTint: 'rgba(4, 20, 26, 0.60)', // 흰 포스터 위 textPrimary 4.66
+  glassTintActive: 'rgba(10, 48, 52, 0.82)', // 걸린 필터 = 채움. aquaText 4.5+ (흰 포스터 위)
   glassBorder: 'rgba(160, 240, 230, 0.32)',
 
   // Semantic
@@ -96,7 +98,8 @@ const light: Record<PaletteKey, string> = {
   aquaDim: 'rgba(0, 123, 114, 0.10)',
   aquaBorder: 'rgba(0, 123, 114, 0.30)',
 
-  glassTint: 'rgba(234, 246, 245, 0.70)', // 2026-12-01 0.80→0.70 (실기기 평평함) // 민트(bg) 0.80 — 0.92 는 실기기에서 불투명 면과 구분이 안 됨(1.1.0 피드백), 0.60 이하는 어두운 포스터 위 회색
+  glassTint: 'rgba(234, 246, 245, 0.80)', // 2026-12-02 clear 기준. 0.62 는 시뮬 실측 어두운 포스터 위 3.8~4.0(유리 틴트가 산술 합성보다 진하게 먹음)
+  glassTintActive: 'rgba(211, 234, 232, 1)', // 걸린 필터 = 채움(= aquaDim over bg). 검은 포스터 위 aquaText 4.68
   glassBorder: 'rgba(15, 42, 47, 0.10)',
 
   danger: '#C0392B',
