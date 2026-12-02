@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   getStaticSurveyStep,
   buildFallbackSummary,
+  koreanParticle,
 } from '../static-survey';
 import type { PersonaContext } from '../types';
 
@@ -120,5 +121,38 @@ describe('buildFallbackSummary', () => {
       });
       expect(out.tasteSummary.trim().length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('koreanParticle', () => {
+  it.each([
+    ['좋아요', '은/는', '는'],
+    ['영화', '을/를', '를'],
+    ['예능', '을/를', '을'],
+    ['시리즈', '을/를', '를'],
+    ['결말', '은/는', '은'],
+    ['페이스', '이/가', '가'],
+    ['분위기 ', '은/는', '는'],
+    ['OST', '은/는', '은(는)'],
+    ['3', '이/가', '이(가)'],
+  ] as const)('%s + %s → %s', (word, pair, expected) => {
+    expect(koreanParticle(word, pair)).toBe(expected);
+  });
+});
+
+describe('buildFallbackSummary 조사', () => {
+  it.each([
+    ['movie', '어떤 페이스가 좋아요?', '혼자 볼 영화를', '어떤 페이스가 좋아요는'],
+    ['variety', '어떤 결말을 더 좋아해요?', '혼자 볼 예능을', '어떤 결말을 더 좋아해요는'],
+    ['series', '선호하는 결말', '혼자 볼 시리즈를', '선호하는 결말은'],
+  ] as const)('%s: %s', (contentType, question, contextPart, axisPart) => {
+    const out = buildFallbackSummary({
+      context: { contentType, companion: 'alone' },
+      prevAnswers: [{ question, selectedOption: '빠르게' }],
+      favorites: [],
+    });
+    expect(out.tasteSummary).toContain(contextPart);
+    expect(out.tasteSummary).toContain(`${axisPart} "빠르게"`);
+    expect(out.tasteSummary).not.toMatch(/요은|예능를/);
   });
 });
