@@ -794,7 +794,7 @@ export default function SavedScreen() {
           </Text>
           <Text style={styles.emptyHint}>
             {ottFilter || genreFilter || selectedMonth !== null
-              ? '필터를 조금만 느슨해 보세요'
+              ? '필터를 조금 풀어 보세요'
               : viewFilter === 'archived'
                 ? '시청한 작품을 보관 아이콘으로 정리할 수 있어요'
                 : viewFilter === 'unwatched'

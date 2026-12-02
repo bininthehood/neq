@@ -2252,7 +2252,8 @@ const FILTER_BAR_ENTER = () => {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   // 헤더는 DiscoverHeader 컴포넌트로 분리 (워드마크 + 페르소나 chip + search).
-  stackWrap: { flex: 1 },
+  // 2026-12-01 안3 — 피드(카드)는 떠 있는 탭바 위에서 끝난다. feedH = 카드 간격이라 넘길 때 틈 6.
+  stackWrap: { flex: 1, marginBottom: TAB_BAR_SPACE },
   // 항목 1 (증상 B) — ActionBar 고정 높이 slot. ready 여부와 무관하게 항상
   // ACTION_BAR_HEIGHT(64px) 점유 → stackWrap flex 재배분으로 인한 카드 점프 차단.
   // ActionBar 컴포넌트 자체 높이(saveBtn 56 + pb 8)도 64 라 slot 을 정확히 채운다.
@@ -2261,8 +2262,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 6,
     right: 6,
-    // 카드는 떠 있는 탭바 뒤까지 내려가고, 액션바는 탭바 위에 뜬다
-    bottom: TAB_BAR_SPACE + 6,
+    // 카드 아래 끝 안쪽 (stackWrap 이 탭바 위에서 끝남)
+    bottom: 6,
     height: ACTION_BAR_HEIGHT,
     justifyContent: 'flex-end',
     zIndex: 20,
