@@ -44,3 +44,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# eas metadata — 심사 연락처(실명·전화번호) 포함, 공개 저장소라 커밋 금지
+store.config.json
