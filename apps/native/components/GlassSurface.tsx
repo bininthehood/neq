@@ -3,7 +3,8 @@
  *
  * - iOS 26 + Liquid Glass API 가용 + 투명도 줄이기 꺼짐 → `GlassView` clear (틴트 = palette glassTint). 테두리 없음 —
  *   2026-12-02 regular → clear: 실기기 iOS 27.2 에서 regular·기본·interactive·Container 모두 우윳빛 불투명 알약,
- *   clear 만 뒤가 비침(진단 화면 app/glass-diag.tsx). clear 는 거의 투명하므로 틴트가 글자 대비를 맡는다.
+ *   clear 만 뒤가 비침(진단 화면 app/glass-diag.tsx). 2차(같은 날): 틴트는 옅게(다크 0.16·라이트 0.32) 두고
+ *   글자·아이콘 대비는 아래 `glassText`·`glassIcon` 그림자(glassInk)가 맡는다 — 유리 위 글자에는 반드시 건다.
  *   가장자리 하이라이트·굴절은 유리 자체가 그린다 (2026-12-01 "테두리가 PWA 같다").
  * - 그 밖(iOS 26 미만, 투명도 줄이기, Android) → 같은 모양의 불투명 `surfaceRaised` + 부드러운 그림자.
  *   가짜 블러로 흉내 내지 않는다.
@@ -82,6 +83,24 @@ export function GlassSurface({ radius, style, tint }: { radius: number; style?: 
     />
   );
 }
+
+/**
+ * 유리 위 글자 그림자 — 밝은 포스터 위에서도 글자가 읽히게(다크 = 어두운 번짐, 라이트 = 밝은 번짐).
+ * 대체(불투명) 면에선 면과 같은 계열 색이라 보이지 않는다. ⚠ Animated.* 정적 style 에 넣지 말 것(DynamicColorIOS).
+ */
+export const glassText = {
+  textShadowColor: colors.glassInk,
+  textShadowOffset: { width: 0, height: 0.5 },
+  textShadowRadius: 5,
+} as const;
+
+/** 유리 위 아이콘 그림자 — 아이콘을 감싼 View 에 건다(svg 윤곽을 따라 번짐). */
+export const glassIcon = {
+  shadowColor: colors.glassInk,
+  shadowOpacity: 1,
+  shadowRadius: 4,
+  shadowOffset: { width: 0, height: 0.5 },
+} as const;
 
 /** 같은 줄의 유리 묶음. 유리가 꺼져 있으면 평범한 View. */
 export function GlassGroup({

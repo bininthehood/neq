@@ -46,9 +46,10 @@ const dark = {
   aquaBorder: 'rgba(88, 220, 203, 0.30)',
 
   // Liquid Glass 틴트·테두리 (DESIGN.md Material) — GlassView tintColor 와 대체 없는 유리 테두리
-  // 2026-12-02 clear 유리 기준 — 유리 자체가 거의 투명해서 틴트가 밝은 포스터 위 글자 대비(4.5)를 맡는다
-  glassTint: 'rgba(4, 20, 26, 0.60)', // 흰 포스터 위 textPrimary 4.66
-  glassTintActive: 'rgba(10, 48, 52, 0.82)', // 걸린 필터 = 채움. aquaText 4.5+ (흰 포스터 위)
+  // 2026-12-02 2차 — clear 유리는 뒤가 비쳐야 한다: 틴트는 옅게, 글자 대비는 glassInk 글자 그림자가 맡는다
+  glassTint: 'rgba(4, 20, 26, 0.16)',
+  glassTintActive: 'rgba(10, 48, 52, 0.55)', // 걸린 필터 = 채움(옅은 유리와 구분될 만큼만)
+  glassInk: 'rgba(4, 20, 26, 0.92)', // 유리 위 글자·아이콘 그림자 — 밝은 글자 뒤 어두운 번짐
   glassBorder: 'rgba(160, 240, 230, 0.32)',
 
   // Semantic
@@ -98,8 +99,9 @@ const light: Record<PaletteKey, string> = {
   aquaDim: 'rgba(0, 123, 114, 0.10)',
   aquaBorder: 'rgba(0, 123, 114, 0.30)',
 
-  glassTint: 'rgba(234, 246, 245, 0.80)', // 2026-12-02 clear 기준. 0.62 는 시뮬 실측 어두운 포스터 위 3.8~4.0(유리 틴트가 산술 합성보다 진하게 먹음)
-  glassTintActive: 'rgba(211, 234, 232, 1)', // 걸린 필터 = 채움(= aquaDim over bg). 검은 포스터 위 aquaText 4.68
+  glassTint: 'rgba(234, 246, 245, 0.32)', // 2026-12-02 2차 — 옅게, 대비는 glassInk. 0.20 은 어두운 포스터 위 어두운 글자가 흐림(시뮬)
+  glassTintActive: 'rgba(211, 234, 232, 0.70)', // 걸린 필터 = 채움
+  glassInk: 'rgba(234, 246, 245, 1)', // 어두운 글자 뒤 밝은 번짐
   glassBorder: 'rgba(15, 42, 47, 0.10)',
 
   danger: '#C0392B',

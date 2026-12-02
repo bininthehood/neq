@@ -30,7 +30,7 @@ import {
 } from '@neq/core';
 import { colors, fontsV2, radius, spacing, useThemeColors } from '../lib/tokens';
 import { IconCheck, IconChevronDown } from './Icons';
-import { GlassGroup, GlassSurface, useGlassEnabled } from './GlassSurface';
+import { GlassGroup, GlassSurface, glassIcon, glassText, useGlassEnabled } from './GlassSurface';
 import { JellyPressable } from './JellyPressable';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
@@ -159,8 +159,8 @@ export default function FilterChips({
         <Text style={[styles.chipText, active && styles.chipTextActive, disabled && styles.dim]} numberOfLines={1}>
           {label}
         </Text>
-        <View style={disabled && styles.dim}>
-          <IconChevronDown size={11} color={active ? t.aquaText : t.textSecondary} />
+        <View style={[glassIcon, disabled && styles.dim]}>
+          <IconChevronDown size={11} color={active ? t.aquaText : t.textPrimary} />
         </View>
       </GlassChip>
     );
@@ -198,7 +198,7 @@ export default function FilterChips({
         >
           {label}
         </Text>
-        {active ? <IconCheck size={16} color={colors.aquaText} /> : null}
+        {active ? <View style={glassIcon}><IconCheck size={16} color={colors.aquaText} /></View> : null}
       </Pressable>
     );
   }
@@ -252,7 +252,7 @@ export default function FilterChips({
                 disabled: disabled || !myOTTAvailable,
               }}
             >
-              {myOTTOn ? <IconCheck size={12} color={t.aquaText} /> : null}
+              {myOTTOn ? <View style={glassIcon}><IconCheck size={12} color={t.aquaText} /></View> : null}
               <Text
                 style={[
                   styles.chipText,
@@ -463,6 +463,7 @@ const styles = StyleSheet.create({
   // 비활성은 글자·아이콘만 흐리게 — 유리 조상에 opacity 금지
   dim: { opacity: 0.5 },
   chipText: {
+    ...glassText,
     fontFamily: fontsV2.bodySemi,
     fontSize: 12,
     color: colors.textPrimary,
@@ -492,6 +493,7 @@ const styles = StyleSheet.create({
   },
   optionPressed: { backgroundColor: colors.textPrimaryDim },
   optionText: {
+    ...glassText,
     color: colors.textPrimary,
     fontSize: 15,
     fontFamily: fontsV2.body,

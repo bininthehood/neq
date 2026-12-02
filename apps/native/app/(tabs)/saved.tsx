@@ -41,7 +41,7 @@ import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
 import { IconSearch, IconArchive, IconBang, IconCheckPop, IconBookmark } from '../../components/Icons';
 import { Button } from '../../components/Button';
 import { JellyPressable } from '../../components/JellyPressable';
-import { GlassSurface, useGlassEnabled } from '../../components/GlassSurface';
+import { GlassSurface, glassIcon, glassText, useGlassEnabled } from '../../components/GlassSurface';
 import { TAB_BAR_SPACE } from '../../lib/tab-bar';
 import Animated, {
   useSharedValue,
@@ -173,6 +173,7 @@ function IconCalendar({ size = 16, color }: { size?: number; color: string }) {
 }
 
 export default function SavedScreen() {
+  const t = useThemeColors();
   const [items, setItems] = useState<SavedItem[]>([]);
   // 뷰 모드. 첫 mount 시 AsyncStorage 에서 복원.
   const [viewMode, setViewMode] = useState<SavedViewMode>('grid');
@@ -563,7 +564,7 @@ export default function SavedScreen() {
         style={[styles.segmentBtn, active && styles.segmentBtnActive]}
         hitSlop={4}
       >
-        <Icon size={14} color={active ? colors.textPrimary : colors.textMuted} />
+        <View style={glassIcon}><Icon size={14} color={active ? colors.textPrimary : colors.textSecondary} /></View>
       </Pressable>
     );
   };
@@ -610,6 +611,7 @@ export default function SavedScreen() {
               accessibilityRole="tablist"
               accessibilityLabel="뷰 모드 전환"
             >
+              <GlassSurface radius={20} />
               {renderViewModeBtn('grid', '그리드 보기', IconGrid)}
               {renderViewModeBtn('list', '리스트 보기', IconList)}
             </View>
@@ -664,14 +666,15 @@ export default function SavedScreen() {
             accessibilityLabel="연·월별 보기"
             accessibilityState={{ checked: monthMode }}
             style={styles.monthToggle}
-            hitSlop={4}
+            hitSlop={6}
           >
-            <IconCalendar
+            <GlassSurface radius={18} tint={monthMode ? t.glassTintActive : undefined} />
+            <View style={glassIcon}><IconCalendar
               size={16}
               // monthMode ON 활성색은 non-amber(textPrimary) — Saved amber 예산(DESIGN.md L33 ≤4)
               // 보호. OTT dot + activeChip + loved bg 와 동시 노출 시 amber 초과 방지.
-              color={monthMode ? colors.textPrimary : colors.textSecondary}
-            />
+              color={monthMode ? colors.aquaText : colors.textPrimary}
+            /></View>
           </JellyPressable>
           {/* "필터 ▾" 트리거 — OTT 선택 + 정렬을 sheet 안으로 격하 (연·월은 위 토글로 분리).
               web SavedFilters 의 sheet 트리거 정합. 활성 시 accent dot 표시. */}
@@ -682,10 +685,11 @@ export default function SavedScreen() {
               accessibilityLabel="필터 열기"
               accessibilityState={{ expanded: filterSheetOpen }}
               style={styles.filterTrigger}
-              hitSlop={4}
+              hitSlop={6}
             >
+              <GlassSurface radius={16} tint={hasActiveFilter ? t.glassTintActive : undefined} />
               <Text style={styles.filterTriggerText}>필터</Text>
-              <IconChevronDown size={10} color={colors.textSecondary} />
+              <View style={glassIcon}><IconChevronDown size={10} color={colors.textPrimary} /></View>
               {hasActiveFilter && <View style={styles.filterTriggerDot} />}
             </JellyPressable>
           )}
@@ -725,6 +729,7 @@ export default function SavedScreen() {
             accessibilityLabel={`${ottFilter} 필터 제거`}
             style={styles.activeChip}
           >
+            <GlassSurface radius={16} tint={t.glassTintActive} />
             {(() => {
               const iconSrc = getOTTIcon(ottFilter);
               return iconSrc ? (
@@ -1523,7 +1528,7 @@ const styles = StyleSheet.create({
   segmented: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
+    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차). 선택 칸은 유리 안 채움(유리 위 유리 금지)
     borderRadius: 999,
     padding: 2,
   },
@@ -1537,7 +1542,7 @@ const styles = StyleSheet.create({
   // 2026-05-13 M1 — viewMode 토글 active = surface-raised 면 + text-primary
   // (amber 박탈). web saved/page.tsx 정합.
   segmentBtnActive: {
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.glassTintActive,
   },
   searchBtn: {
     width: 44,
@@ -1600,18 +1605,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 44,
-    paddingHorizontal: spacing.sm,
+    height: 32,
+    paddingHorizontal: spacing.sm + 3,
+    borderRadius: 16,
   },
   filterTriggerText: {
+    ...glassText,
     fontSize: 13,
-    color: colors.textSecondary,
+    color: colors.textPrimary,
     fontFamily: fontsV2.bodySemi,
   },
   filterTriggerDot: {
     position: 'absolute',
-    top: 8,
-    right: 2,
+    top: 0,
+    right: 0,
     width: 6,
     height: 6,
     borderRadius: 3,
@@ -1633,7 +1640,7 @@ const styles = StyleSheet.create({
     minHeight: 32,
     paddingHorizontal: 10,
     borderRadius: 999,
-    backgroundColor: colors.aquaDim,
+    // 배경 = GlassSurface 채움(glassTintActive)
   },
   activeChipIcon: {
     width: 14,
@@ -1641,11 +1648,13 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   activeChipText: {
+    ...glassText,
     fontSize: 13,
     color: colors.aquaText,
     fontFamily: fontsV2.bodySemi,
   },
   activeChipX: {
+    ...glassText,
     fontSize: 11,
     fontWeight: '700',
     color: colors.aquaText,
@@ -1929,12 +1938,14 @@ const styles = StyleSheet.create({
     fontFamily: fontsV2.bodySemi,
   },
   // #6 — 연·월 모드 in-screen 토글 (캘린더 아이콘 버튼). filterTrigger 와 나란히.
+  // 유리 원 36(터치 48 = hitSlop 6). 켜짐 = 채움 + 아쿠아 아이콘
   monthToggle: {
-    width: 44,
-    minHeight: 44,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    marginHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
   },
   // 배치 H — Watch Stats 카드. web saved/page.tsx:554-590 정합.
   // mx-5 mt-2 mb-3 + p-3 + surface 배경 + 미세 그림자.

@@ -8,7 +8,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { colors, radius, spacing, easings, durations, shadowsNative, useThemeColors } from '../lib/tokens';
-import { GlassGroup, GlassSurface, useGlassEnabled } from './GlassSurface';
+import { GlassGroup, GlassSurface, glassIcon, useGlassEnabled } from './GlassSurface';
 import { IconArrowUp, IconShare, IconSave } from './Icons';
 
 interface Props {
@@ -66,13 +66,13 @@ const ActionBar = forwardRef<ComponentRef<typeof View>, Props>(function ActionBa
       <View style={styles.left}>
         <JellyPressable style={styles.iconBtn} onPress={onShare} accessibilityRole="button" accessibilityLabel="공유" hitSlop={4}>
           <GlassSurface radius={18} />
-          <IconShare size={17} color={colors.textPrimary} />
+          <View style={glassIcon}><IconShare size={17} color={colors.textPrimary} /></View>
         </JellyPressable>
         {/* 처음 작품으로 — 첫 카드에선 할 일이 없어 숨김(2번째 카드부터). 공유 오른쪽이라 나타나도 공유는 제자리. */}
         {canRewind && (
           <JellyPressable style={styles.iconBtn} onPress={onRewind} accessibilityRole="button" accessibilityLabel="처음으로" hitSlop={4}>
             <GlassSurface radius={18} />
-            <IconArrowUp size={17} color={colors.textPrimary} />
+            <View style={glassIcon}><IconArrowUp size={17} color={colors.textPrimary} /></View>
           </JellyPressable>
         )}
       </View>
@@ -98,7 +98,9 @@ const ActionBar = forwardRef<ComponentRef<typeof View>, Props>(function ActionBa
         >
           {/* idle: 유리(대체 raised) 위 textPrimary / active: 라임 채움 위 textInverse */}
           {!saveActive && glass && <GlassSurface radius={radius.save} />}
-          <IconSave size={24} color={saveActive ? colors.textInverse : colors.textPrimary} filled={saveActive} />
+          <View style={!saveActive && glassIcon}>
+            <IconSave size={24} color={saveActive ? colors.textInverse : colors.textPrimary} filled={saveActive} />
+          </View>
         </Animated.View>
       </JellyPressable>
       </GlassGroup>

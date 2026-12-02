@@ -46,6 +46,7 @@ import DistributionChart from '../../components/DistributionChart';
 import { IconClose, IconCheck, IconSearch } from '../../components/Icons';
 import { track } from '../../lib/analytics';
 import { Button } from '../../components/Button';
+import { GlassSurface, glassText } from '../../components/GlassSurface';
 import OnboardingStepOTT from '../../components/onboarding/OnboardingStepOTT';
 
 /**
@@ -120,6 +121,7 @@ function MonthlyBar({
 }
 
 export default function ProfileScreen() {
+  const t = useThemeColors();
   const persona = usePersona();
   const [tasteItems, setTasteItems] = useState<string[]>([]);
   const [savedCount, setSavedCount] = useState(0);
@@ -485,21 +487,16 @@ export default function ProfileScreen() {
                         ? '탭하면 구독 해제'
                         : '탭하면 구독 추가'
                   }
-                  style={({ pressed }) => [
-                    styles.ottRow,
-                    {
-                      backgroundColor: on
-                        ? colors.surfaceRaised
-                        : colors.surface,
-                      opacity: isComingSoon ? 0.5 : pressed ? 0.92 : 1,
-                    },
-                  ]}
+                  // 2026-12-02 유리 2차 — clear 유리 행, 켜짐 = 채움. 유리 조상 opacity 금지라 '곧 지원' 흐림은 내용에만
+                  style={styles.ottRow}
                 >
+                  <GlassSurface radius={10} tint={on ? t.glassTintActive : undefined} />
                   {iconUrl ? (
                     <View
                       style={[
                         styles.ottLogo,
                         { backgroundColor: colors.surfaceRaised },
+                        isComingSoon && styles.ottDim,
                       ]}
                     >
                       <Image
@@ -512,12 +509,12 @@ export default function ProfileScreen() {
                     </View>
                   ) : (
                     <View
-                      style={[styles.ottLogo, { backgroundColor: o.color }]}
+                      style={[styles.ottLogo, { backgroundColor: o.color }, isComingSoon && styles.ottDim]}
                     >
                       <Text style={styles.ottLogoLabel}>{o.short}</Text>
                     </View>
                   )}
-                  <Text style={styles.ottRowName}>{o.name}</Text>
+                  <Text style={[styles.ottRowName, isComingSoon && styles.ottDim]}>{o.name}</Text>
                   {isComingSoon ? (
                     <Text style={styles.ottComingSoon}>곧 지원</Text>
                   ) : (
@@ -861,6 +858,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 10,
   },
+  ottDim: { opacity: 0.5 },
   ottLogo: {
     width: 36,
     height: 36,
@@ -879,6 +877,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   ottRowName: {
+    ...glassText,
     flex: 1,
     color: colors.textPrimary,
     fontSize: 14,
@@ -893,9 +892,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ottComingSoon: {
-    color: colors.textMeta,
-    fontSize: 11,
-    fontWeight: '500',
+    ...glassText,
+    color: colors.textPrimary,
+    fontSize: 13,
+    fontFamily: fontsV2.bodySemi,
   },
   resetBtn: {
     flexDirection: 'row',

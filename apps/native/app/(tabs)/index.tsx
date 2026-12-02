@@ -28,7 +28,7 @@ import DiscoverHeader from '../../components/DiscoverHeader';
 import DetailSheet from '../../components/DetailSheet';
 import ActionBar, { ACTION_BAR_HEIGHT } from '../../components/ActionBar';
 import { Button } from '../../components/Button';
-import { GlassSurface } from '../../components/GlassSurface';
+import { GlassSurface, glassIcon, glassText } from '../../components/GlassSurface';
 import { TAB_BAR_SPACE } from '../../lib/tab-bar';
 import { IconArchive, IconRefresh, IconMoreVertical } from '../../components/Icons';
 import OnboardingStepOTT from '../../components/onboarding/OnboardingStepOTT';
@@ -108,7 +108,7 @@ import type {
   RelatedWork,
   RelatedWorksResponse,
 } from '../../lib/types';
-import { colors, spacing, radius, shadowsNative } from '../../lib/tokens';
+import { colors, spacing, radius } from '../../lib/tokens';
 import { easings, fontsV2 } from '@neq/design';
 
 // ponytail: 8s first-card 타임아웃, cold-start 감안. 잦은 오폴백이면 상향.
@@ -1946,7 +1946,7 @@ export default function DiscoverScreen() {
             testID="card-menu-button"
           >
             <GlassSurface radius={22} />
-            <IconMoreVertical size={18} color={colors.textPrimary} />
+            <View style={glassIcon}><IconMoreVertical size={18} color={colors.textPrimary} /></View>
           </Pressable>
         )}
 
@@ -1963,6 +1963,7 @@ export default function DiscoverScreen() {
               style={[styles.cardMenu, !(filterBarOpen || inMix) && styles.cardMenuRaised, cardMenuAt && { top: cardMenuAt.top, left: cardMenuAt.left, right: undefined, width: 220 }]}
               testID="card-menu"
             >
+              <GlassSurface radius={radius.toast} />
               {/* 2026-12-01 — 액션바에서 옮긴 상세보기·새 추천은 ⋮ 로 열 때만 (길게 누르기 메뉴와 겹치지 않게) */}
               {menuViaRef.current === 'kebab_menu' && (
                 <>
@@ -2314,10 +2315,9 @@ const styles = StyleSheet.create({
     minWidth: 180,
     maxWidth: 260,
     padding: spacing.sm,
-    backgroundColor: colors.surfaceRaised,
+    // 2026-12-02 유리 2차 — 바탕은 GlassSurface(clear), 투명 면 그림자 금지(대체면 GlassSurface soft)
     borderRadius: radius.toast,
     zIndex: 30,
-    ...shadowsNative.dropdown,
   },
   cardMenuItem: {
     paddingHorizontal: spacing.sm + 4,
@@ -2334,6 +2334,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.overlayLight,
   },
   cardMenuItemText: {
+    ...glassText,
     color: colors.textPrimary,
     fontSize: 15,
     fontFamily: fontsV2.bodySemi,
@@ -2381,6 +2382,7 @@ const styles = StyleSheet.create({
     zIndex: 40,
   },
   tastePromptText: {
+    ...glassText,
     color: colors.textPrimary,
     fontSize: 15,
     fontFamily: fontsV2.bodySemi,
@@ -2399,12 +2401,14 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   mixBarTitle: {
+    ...glassText,
     color: colors.textPrimary,
     fontSize: 15,
     fontFamily: fontsV2.title,
     letterSpacing: -0.3,
   },
   mixBarCount: {
+    ...glassText,
     // 유리 위 글자 = text 색·13 이상 (DESIGN.md Material)
     color: colors.textPrimary,
     fontSize: 13,

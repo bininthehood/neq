@@ -10,7 +10,8 @@ import {
 import { Text } from './Text';
 import Svg, { Path, Polyline } from 'react-native-svg';
 import type { Persona } from '../lib/types';
-import { colors, fontsV2, radius, shadowsNative, spacing } from '../lib/tokens';
+import { colors, fontsV2, radius, spacing, useThemeColors } from '../lib/tokens';
+import { GlassSurface, glassIcon, glassText } from './GlassSurface';
 import { IconFilter, IconPlus, IconSearch } from './Icons';
 import { WORDMARK_ASSET, WORDMARK_ASPECT_RATIO } from './onboarding/data';
 
@@ -72,11 +73,11 @@ function CheckMark() {
 /** chip chevron — web 의 8×8 chevron 정합. View 래퍼로 회전 (RN transform 관용). */
 function Chevron({ open }: { open: boolean }) {
   return (
-    <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+    <View style={[glassIcon, { transform: [{ rotate: open ? '180deg' : '0deg' }] }]}>
       <Svg width={9} height={9} viewBox="0 0 8 8" fill="none">
         <Path
           d="M1 2.5L4 5.5L7 2.5"
-          stroke={open ? colors.aquaText : colors.textMuted}
+          stroke={open ? colors.aquaText : colors.textPrimary}
           strokeWidth={1.4}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -99,6 +100,7 @@ export default function DiscoverHeader({
   onFilterToggle,
 }: DiscoverHeaderProps) {
   const [open, setOpen] = useState(false);
+  const t = useThemeColors();
   // chip 좌표 — measureInWindow 결과. dropdown 을 chip 바로 아래 가운데 정렬.
   const [chipRect, setChipRect] = useState<{
     x: number;
@@ -160,12 +162,10 @@ export default function DiscoverHeader({
           accessibilityLabel={`취향 전환: 현재 ${
             activePersona?.name ?? ''
           } (${personas.length}개 중)`}
-          style={({ pressed }) => [
-            styles.chip,
-            open ? styles.chipOpen : styles.chipIdle,
-            pressed && styles.chipPressed,
-          ]}
+          style={styles.chip}
         >
+          {/* 2026-12-02 유리 2차 — clear 유리 칩, 열림 = 채움(필터 칩 걸림과 같은 규칙). 눌림 opacity 는 유리를 지워서 뺐다 */}
+          <GlassSurface radius={18} tint={open ? t.glassTintActive : undefined} />
           <View style={styles.chipDot} />
           <Text
             style={[styles.chipLabel, open && styles.chipLabelOpen]}
@@ -214,7 +214,8 @@ export default function DiscoverHeader({
       <Modal
         visible={open}
         transparent
-        animationType="fade"
+        // 유리는 조상 opacity 페이드 중 그려지지 않는다 → 즉시 표시 (필터 팝오버와 같은 이유)
+        animationType="none"
         onRequestClose={() => setOpen(false)}
       >
         <Pressable
@@ -233,6 +234,7 @@ export default function DiscoverHeader({
               ]}
               onPress={() => {}}
             >
+              <GlassSurface radius={radius.toast} />
               <Text style={styles.dropdownHeader}>취향 전환</Text>
               {personas.map((p) => {
                 const isActive = p.id === activePersonaId;
@@ -278,7 +280,7 @@ export default function DiscoverHeader({
                     pressed && styles.optionPressed,
                   ]}
                 >
-                  <IconPlus size={16} color={colors.aquaText} />
+                  <View style={glassIcon}><IconPlus size={16} color={colors.aquaText} /></View>
                   <Text style={styles.addOptionLabel}>새 취향 추가</Text>
                 </Pressable>
               ) : (
@@ -324,15 +326,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm + 4,
     borderRadius: radius.full,
   },
-  chipIdle: {
-    backgroundColor: colors.surfaceRaised,
-  },
-  chipOpen: {
-    backgroundColor: colors.aquaDim,
-  },
-  chipPressed: {
-    opacity: 0.85,
-  },
   chipDot: {
     width: 6,
     height: 6,
@@ -340,8 +333,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.lime,
   },
   chipLabel: {
+    ...glassText,
     fontSize: 12,
-    fontWeight: '500',
+    fontFamily: fontsV2.bodySemi,
     color: colors.textPrimary,
     maxWidth: 120,
   },
@@ -392,17 +386,16 @@ const styles = StyleSheet.create({
     position: 'absolute',
     paddingVertical: spacing.xs + 2,
     borderRadius: radius.toast,
-    // 떠 있는 면 = surface + 청록 잉크 dropdown 그림자 (DESIGN.md 깊이 표현)
-    backgroundColor: colors.surface,
-    ...shadowsNative.dropdown,
+    // 2026-12-02 유리 2차 — 바탕은 GlassSurface(clear). 투명 면 그림자 금지 — 대체면 GlassSurface 의 soft
   },
   dropdownHeader: {
+    ...glassText,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.xs,
     paddingBottom: spacing.xs + 2,
     fontSize: 13,
     fontFamily: fontsV2.bodySemi,
-    color: colors.textSecondary,
+    color: colors.textPrimary,
   },
   option: {
     flexDirection: 'row',
@@ -418,6 +411,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   optionLabel: {
+    ...glassText,
     fontSize: 14,
     color: colors.textPrimary,
     flexShrink: 1,
@@ -439,15 +433,18 @@ const styles = StyleSheet.create({
     height: 44,
   },
   addOptionLabel: {
+    ...glassText,
     fontSize: 14,
     fontFamily: fontsV2.bodySemi,
     color: colors.aquaText,
   },
   maxNotice: {
+    ...glassText,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    fontSize: 11,
-    color: colors.textMeta,
+    fontSize: 13,
+    fontFamily: fontsV2.bodySemi,
+    color: colors.textPrimary,
   },
 });
 

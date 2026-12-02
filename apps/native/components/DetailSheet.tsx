@@ -48,7 +48,7 @@ import { getOTTOpenCandidates, getOTTIcon, getPrimaryCountryName, getGenreLabels
 import { displayProviders } from '../lib/providers';
 import { ArrivalProbe } from './ArrivalProbe';
 import { JellyPressable } from './JellyPressable';
-import { GlassSurface, useGlassEnabled } from './GlassSurface';
+import { GlassSurface, glassIcon, glassText, useGlassEnabled } from './GlassSurface';
 import { StatusBar } from 'expo-status-bar';
 import { fontsV2, easings, durations } from '@neq/design';
 import { colors, radius, spacing, shadowsNative, useThemeColors } from '../lib/tokens';
@@ -935,12 +935,14 @@ export default function DetailSheet({
                           key={p.name}
                           style={({ pressed }) => [
                             styles.providerChip,
-                            pressed && { opacity: 0.7, transform: [{ scale: 0.97 }] },
+                            // 유리 조상 opacity 금지 — 눌림은 scale 만
+                            pressed && { transform: [{ scale: 0.97 }] },
                           ]}
                           onPress={() => openProvider(p.name, rec.watchLink)}
                           accessibilityRole="button"
                           accessibilityLabel={`${p.name}에서 보기`}
                         >
+                          <GlassSurface radius={22} />
                           <View style={styles.providerChipIcon}>
                             {iconUrl ? (
                               <Image
@@ -1067,10 +1069,9 @@ export default function DetailSheet({
                     accessibilityState={{ disabled: !canGoBack }}
                   >
                     {glass && <GlassSurface radius={22} />}
-                    <IconChevronLeft
-                      size={18}
-                      color={canGoBack ? colors.textPrimary : colors.textMuted}
-                    />
+                    <View style={glassIcon}>
+                      <IconChevronLeft size={18} color={canGoBack ? colors.textPrimary : colors.textMuted} />
+                    </View>
                   </JellyPressable>
                   <JellyPressable
                     style={[
@@ -1086,10 +1087,9 @@ export default function DetailSheet({
                     accessibilityState={{ disabled: !canGoForward }}
                   >
                     {glass && <GlassSurface radius={22} />}
-                    <IconChevronRight
-                      size={18}
-                      color={canGoForward ? colors.textPrimary : colors.textMuted}
-                    />
+                    <View style={glassIcon}>
+                      <IconChevronRight size={18} color={canGoForward ? colors.textPrimary : colors.textMuted} />
+                    </View>
                   </JellyPressable>
                 </View>
               ) : (
@@ -1108,7 +1108,7 @@ export default function DetailSheet({
                     testID="detail-menu-button"
                   >
                     {glass && <GlassSurface radius={22} />}
-                    <IconMoreVertical size={18} color={colors.textPrimary} />
+                    <View style={glassIcon}><IconMoreVertical size={18} color={colors.textPrimary} /></View>
                   </JellyPressable>
                 ) : null}
                 <JellyPressable
@@ -1119,7 +1119,7 @@ export default function DetailSheet({
                   accessibilityRole="button"
                 >
                   {glass && <GlassSurface radius={22} />}
-                  <IconClose size={20} color={colors.textPrimary} />
+                  <View style={glassIcon}><IconClose size={20} color={colors.textPrimary} /></View>
                 </JellyPressable>
               </View>
             </View>
@@ -1142,6 +1142,7 @@ export default function DetailSheet({
                   ]}
                   testID="detail-menu"
                 >
+                  <GlassSurface radius={radius.toast} />
                   <Pressable
                     style={({ pressed }) => [
                       styles.detailMenuItem,
@@ -1213,6 +1214,7 @@ export default function DetailSheet({
                     accessibilityRole="button"
                     accessibilityLabel="추천 더 보기"
                   >
+                    <GlassSurface radius={24} />
                     <Text style={styles.ctaGhostText}>추천 더 보기</Text>
                   </JellyPressable>
                 ) : (
@@ -1226,6 +1228,7 @@ export default function DetailSheet({
                       accessibilityHint="이 작품을 다시 추천하지 않아요"
                       testID="detail-hide-button"
                     >
+                      <GlassSurface radius={24} />
                       <Text style={styles.ctaHideText}>관심 없음</Text>
                     </JellyPressable>
                   ) : null}
@@ -1235,7 +1238,8 @@ export default function DetailSheet({
                     accessibilityRole="button"
                     accessibilityLabel={`${rec.title} 공유하기`}
                   >
-                    <IconShare size={16} color={colors.textSecondary} />
+                    <GlassSurface radius={24} />
+                    <View style={glassIcon}><IconShare size={16} color={colors.textPrimary} /></View>
                   </JellyPressable>
                   </>
                 )}
@@ -1829,9 +1833,8 @@ const styles = StyleSheet.create({
     minWidth: 180,
     maxWidth: 260,
     padding: spacing.sm + 4,
-    backgroundColor: colors.surfaceRaised,
+    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차)
     borderRadius: radius.toast,
-    ...shadowsNative.dropdown,
     zIndex: 12,
   },
   detailMenuItem: {
@@ -1843,6 +1846,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.overlayLight,
   },
   detailMenuItemText: {
+    ...glassText,
     color: colors.textPrimary,
     fontSize: 15,
     fontFamily: fontsV2.bodySemi,
@@ -2033,7 +2037,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     minHeight: 44, // 모바일 터치 타겟
-    backgroundColor: colors.surfaceRaised,
+    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차)
     borderRadius: radius.full,
   },
   providerChipIcon: {
@@ -2045,6 +2049,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   providerChipName: {
+    ...glassText,
     color: colors.textPrimary,
     fontSize: 13,
     fontFamily: fontsV2.bodySemi,
@@ -2098,7 +2103,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceRaised,
+    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차)
     minHeight: 48,
   },
   // 2026-06-11 (build 21) — detail mode 의 공유 버튼. 라벨 제거, 아이콘만 + 44×44 square.
@@ -2111,7 +2116,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceRaised,
+    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차)
   },
   // 관심 없음 — 저장(라임 primary) 옆 보조 버튼. 치우는 동작이라 라임·아쿠아 없이 중성 면.
   ctaHide: {
@@ -2120,14 +2125,16 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceRaised,
+    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차)
   },
   ctaHideText: {
+    ...glassText,
     color: colors.textPrimary,
     fontSize: 15,
     fontFamily: fontsV2.bodySemi,
   },
   ctaGhostText: {
+    ...glassText,
     color: colors.textPrimary,
     fontSize: 15,
     fontFamily: fontsV2.bodySemi,

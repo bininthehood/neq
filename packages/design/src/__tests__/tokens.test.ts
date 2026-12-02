@@ -79,16 +79,21 @@ describe('대비', () => {
     expect(contrast('#000000', '#FFFFFF')).toBeCloseTo(21, 1);
   });
 
-  // clear 유리(2026-12-02)는 거의 투명 → 틴트만으로 최악 포스터 위 본문 4.5.
+  // clear 유리 2차(2026-12-02): 틴트는 옅게(뒤가 비침), 글자 대비는 glassInk 글자 그림자.
+  // 그림자 번짐의 중심 ≈ glassInk 를 최악 포스터 위에 깐 색 → 그 위 글자 4.5 를 본다.
   // 다크 글자=밝음 → 흰 포스터가 최악, 라이트 글자=어두움 → 검은 포스터가 최악.
-  // 카드 위 잉크 그라디언트는 팝오버·토스트 자리까지 닿지 않으므로 빼고 잰다.
-  describe('clear 유리 틴트 위 글자', () => {
+  describe('clear 유리', () => {
     const worst = { dark: '#FFFFFF', light: '#000000' };
+    const alpha = (rgba: string) => Number(rgba.match(/[\d.]+/g)![3]);
     for (const theme of ['dark', 'light'] as const) {
       const p = palette[theme];
-      it(`${theme}: textPrimary on glassTint ≥ 4.5, aquaText on glassTintActive ≥ 4.5`, () => {
-        expect(contrast(p.textPrimary, over(p.glassTint, worst[theme]))).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(p.aquaText, over(p.glassTintActive, worst[theme]))).toBeGreaterThanOrEqual(4.5);
+      // 라이트는 어두운 글자 + 밝은 번짐이 어두운 포스터 위에서 약해 조금 더(0.32, 시뮬 확인)
+      it(`${theme}: 틴트 ≤ ${theme === 'dark' ? 0.25 : 0.35} (뒤가 비침)`, () => {
+        expect(alpha(p.glassTint)).toBeLessThanOrEqual(theme === 'dark' ? 0.25 : 0.35);
+      });
+      it(`${theme}: glassInk 번짐 위 textPrimary·aquaText ≥ 4.5`, () => {
+        expect(contrast(p.textPrimary, over(p.glassInk, worst[theme]))).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(p.aquaText, over(p.glassInk, worst[theme]))).toBeGreaterThanOrEqual(4.5);
       });
     }
   });

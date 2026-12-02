@@ -1,6 +1,6 @@
 import { View, Pressable, StyleSheet } from 'react-native';
 import { Text } from './Text';
-import { GlassSurface } from './GlassSurface';
+import { GlassSurface, glassIcon, glassText } from './GlassSurface';
 import { IconClose } from './Icons';
 import { HINT_COPY, type HintStep } from '../lib/onboarding';
 import { colors, radius } from '../lib/tokens';
@@ -26,7 +26,7 @@ export default function GestureHint({ step, onClose }: { step: HintStep; onClose
           accessibilityRole="button"
           accessibilityLabel="안내 닫기"
         >
-          <IconClose size={16} color={colors.textPrimary} />
+          <View style={glassIcon}><IconClose size={16} color={colors.textPrimary} /></View>
         </Pressable>
       </View>
     </View>
@@ -53,6 +53,7 @@ const styles = StyleSheet.create({
     maxWidth: '88%',
   },
   text: {
+    ...glassText,
     flexShrink: 1,
     color: colors.textPrimary,
     fontSize: 15,

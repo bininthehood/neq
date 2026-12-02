@@ -75,6 +75,7 @@ import ApertureBreathLoader from './feedback/ApertureBreathLoader';
 import { easings, fontsV2 } from '@neq/design';
 import { Illust } from './Illust';
 import { JellyPressable } from './JellyPressable';
+import { GlassSurface, glassIcon, glassText } from './GlassSurface';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const SHEET_MAX_HEIGHT = SCREEN_HEIGHT * 0.9;
@@ -741,6 +742,7 @@ function RecentChip({
 }) {
   return (
     <View style={styles.recentChip}>
+      <GlassSurface radius={16} />
       <Pressable
         onPress={onApply}
         accessibilityRole="button"
@@ -757,7 +759,7 @@ function RecentChip({
         hitSlop={8}
         style={({ pressed }) => [styles.recentChipRemove, pressed && styles.chipPressed]}
       >
-        <IconClose size={9} color={colors.textMuted} />
+        <View style={glassIcon}><IconClose size={9} color={colors.textPrimary} /></View>
       </Pressable>
     </View>
   );
@@ -769,8 +771,9 @@ function TrendingChip({ label, onPress }: { label: string; onPress: () => void }
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${label} 검색`}
-      style={({ pressed }) => [styles.trendingChip, pressed && styles.chipPressed]}
+      style={styles.trendingChip}
     >
+      <GlassSurface radius={16} />
       <Text style={styles.trendingChipText}>{label}</Text>
     </JellyPressable>
   );
@@ -1157,8 +1160,8 @@ const styles = StyleSheet.create({
   recentChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
     borderRadius: 999,
+    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차)
   },
   recentChipBody: {
     flexDirection: 'row',
@@ -1167,8 +1170,8 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     paddingVertical: 6,
   },
-  recentChipMark: { color: colors.textMeta, fontSize: 12 },
-  recentChipText: { color: colors.textPrimary, fontSize: 13, fontFamily: fontsV2.bodySemi },
+  recentChipMark: { ...glassText, color: colors.textPrimary, fontSize: 12 },
+  recentChipText: { ...glassText, color: colors.textPrimary, fontSize: 13, fontFamily: fontsV2.bodySemi },
   recentChipRemove: {
     paddingLeft: 4,
     paddingRight: spacing.sm + 2,
@@ -1180,9 +1183,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm + 4,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: colors.aquaDim,
+    // 배경은 GlassSurface(clear). 추천어 = 아쿠아 글자로 최근 검색과 구분
   },
-  trendingChipText: { color: colors.aquaText, fontSize: 13, fontFamily: fontsV2.bodySemi },
+  trendingChipText: { ...glassText, color: colors.aquaText, fontSize: 13, fontFamily: fontsV2.bodySemi },
 
   // loading
   centered: {

@@ -41,8 +41,9 @@
   --wordmark:         #58DCCB;
   --aqua-dim:         rgba(88, 220, 203, 0.14);
   --aqua-border:      rgba(88, 220, 203, 0.30);
-  --glass-tint:       rgba(4, 20, 26, 0.60);
-  --glass-tint-active: rgba(10, 48, 52, 0.82);
+  --glass-tint:       rgba(4, 20, 26, 0.16);
+  --glass-tint-active: rgba(10, 48, 52, 0.55);
+  --glass-ink:        rgba(4, 20, 26, 0.92);
   --glass-border:     rgba(160, 240, 230, 0.32);
 
   /* ── Semantic ─────────────────────────────────── */
@@ -157,8 +158,9 @@
     --wordmark:         #007B72;
     --aqua-dim:         rgba(0, 123, 114, 0.10);
     --aqua-border:      rgba(0, 123, 114, 0.30);
-    --glass-tint:       rgba(234, 246, 245, 0.80);
-    --glass-tint-active: rgba(211, 234, 232, 1);
+    --glass-tint:       rgba(234, 246, 245, 0.32);
+    --glass-tint-active: rgba(211, 234, 232, 0.70);
+    --glass-ink:        rgba(234, 246, 245, 1);
     --glass-border:     rgba(15, 42, 47, 0.10);
 
     --danger:           #C0392B;

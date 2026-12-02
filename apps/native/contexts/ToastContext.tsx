@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
-import { GlassSurface, useGlassEnabled } from '../components/GlassSurface';
+import { GlassSurface, glassText, useGlassEnabled } from '../components/GlassSurface';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
@@ -418,11 +418,13 @@ const styles = StyleSheet.create({
   },
   // 유리 위 글자 = text 색·13 이상·600 이상 (DESIGN.md Material). 위계는 굵기로.
   primary: {
+    ...glassText,
     fontSize: 13,
     fontFamily: fontsV2.bodyHeavy,
     color: colors.textPrimary,
   },
   secondary: {
+    ...glassText,
     fontSize: 13,
     fontFamily: fontsV2.bodySemi,
     color: colors.textPrimary,
@@ -442,6 +444,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   actionText: {
+    ...glassText,
     // 한글 라벨 — SUIT 600, 넓은 자간 금지 (anti-slop #8)
     fontFamily: fontsV2.bodySemi,
     fontSize: 13,
