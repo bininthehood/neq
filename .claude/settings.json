@@ -5,7 +5,7 @@
     "playwright@claude-plugins-official": true,
     "chrome-devtools-mcp@claude-plugins-official": true,
     "github@claude-plugins-official": true,
-    "context7@claude-plugins-official": true,
+    "context7@claude-plugins-official": false,
     "code-review@claude-plugins-official": true,
     "vercel-plugin@vercel-vercel-plugin": false,
     "superpowers@claude-plugins-official": false,
@@ -14,6 +14,7 @@
     "code-simplifier@claude-plugins-official": false,
     "claude-md-management@claude-plugins-official": false,
     "skill-creator@claude-plugins-official": false,
-    "postman@claude-plugins-official": false
+    "postman@claude-plugins-official": false,
+    "understand-anything@understand-anything": false
   }
 }
