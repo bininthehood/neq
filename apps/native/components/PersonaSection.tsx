@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   modalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: colors.overlay,
   },
   modalCard: {

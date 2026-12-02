@@ -2295,7 +2295,7 @@ const styles = StyleSheet.create({
   cardMenuRaised: { top: CARD_MENU_TOP_RAISED + 52 },
   // 인라인 메뉴 — 케밥 바로 아래 anchor. surface + border, Quiet Ink (그림자/amber 無).
   cardMenuBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'transparent',
   },
   // 4차 — 필터 dropdown 패널과 동일 UI (FilterChips styles.panel/option 정합):

@@ -90,7 +90,9 @@
         }
       ],
       "expo-secure-store",
-      "expo-image"
+      "expo-image",
+      "expo-splash-screen",
+      "expo-status-bar"
     ],
     "locales": {
       "ko": "./locales/ko.json"

@@ -1066,7 +1066,7 @@ function PersonWorksPanel({
 const styles = StyleSheet.create({
   // dim·sheet 색은 inline (useThemeColors) — Animated.View 정적 style 에 동적 색 금지
   dim: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   sheet: {
     position: 'absolute',

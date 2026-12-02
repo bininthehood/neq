@@ -1672,7 +1672,7 @@ const styles = StyleSheet.create({
   },
   // 2026-07-10 — long-press 하단 액션 시트 (SavedFilterSheet 시각 계열).
   menuBackdrop: {
-    ...StyleSheet.absoluteFillObject, // 색은 inline (Animated.View — useThemeColors)
+    ...StyleSheet.absoluteFill, // 색은 inline (Animated.View — useThemeColors)
   },
   menuSheetWrap: {
     position: 'absolute',

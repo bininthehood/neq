@@ -421,8 +421,8 @@ const styles = StyleSheet.create({
   },
   saveSticker: { backgroundColor: ON_INK.lime },
   saveStickerText: { fontFamily: fontsV2.title, fontSize: 24, color: ON_INK.textInverse },
-  sinkDim: { ...StyleSheet.absoluteFillObject, backgroundColor: '#041418' },
-  bandInk: { ...StyleSheet.absoluteFillObject, backgroundColor: BAND_INK },
+  sinkDim: { ...StyleSheet.absoluteFill, backgroundColor: '#041418' },
+  bandInk: { ...StyleSheet.absoluteFill, backgroundColor: BAND_INK },
   ottChip: {
     width: 22,
     height: 22,

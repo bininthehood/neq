@@ -1785,7 +1785,7 @@ const styles = StyleSheet.create({
   },
   // dim·sheet 색은 inline (useThemeColors) — Animated.View 정적 style 에 동적 색 금지
   dim: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   sheet: {
     flex: 1,
@@ -1815,7 +1815,7 @@ const styles = StyleSheet.create({
   },
   // 4차 — 케밥 인메뉴. FilterChips panel/option 규격 (Discover cardMenu 공유).
   detailMenuBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'transparent',
     zIndex: 11,
   },
