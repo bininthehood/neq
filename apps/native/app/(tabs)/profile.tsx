@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -292,6 +292,8 @@ export default function ProfileScreen() {
   }
 
   const appVersion = Constants.expoConfig?.version ?? '0.1.0';
+  const versionTaps = useRef(0);
+  const lastVersionTap = useRef(0);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -605,10 +607,23 @@ export default function ProfileScreen() {
         {/* 앱 정보 */}
         <View style={[styles.section, styles.lastSection]}>
           <Text style={styles.sectionTitle}>앱 정보</Text>
-          <View style={styles.infoRow}>
+          {/* 버전 5번 탭 = 유리 진단(숨은 화면, app/glass-diag.tsx) */}
+          <Pressable
+            style={styles.infoRow}
+            accessible={false}
+            onPress={() => {
+              const now = Date.now();
+              versionTaps.current = now - lastVersionTap.current < 600 ? versionTaps.current + 1 : 1;
+              lastVersionTap.current = now;
+              if (versionTaps.current >= 5) {
+                versionTaps.current = 0;
+                router.push('/glass-diag');
+              }
+            }}
+          >
             <Text style={styles.infoLabel}>버전</Text>
             <Text style={styles.infoValue}>{appVersion}</Text>
-          </View>
+          </Pressable>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>디바이스 ID</Text>
             <Text style={styles.infoValue} numberOfLines={1}>
