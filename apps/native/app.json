@@ -15,7 +15,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.neq.app",
-      "buildNumber": "60",
+      "buildNumber": "61",
       "splash": {
         "image": "./assets/splash-icon-light.png",
         "resizeMode": "contain",
