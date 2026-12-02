@@ -25,6 +25,12 @@
       "autoIncrement": true,
       "channel": "production",
       "environment": "production"
+    },
+    "production-xcode27": {
+      "extends": "production",
+      "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.2"
+      }
     }
   },
   "submit": {
