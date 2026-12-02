@@ -48,7 +48,7 @@ import { getOTTOpenCandidates, getOTTIcon, getPrimaryCountryName, getGenreLabels
 import { displayProviders } from '../lib/providers';
 import { ArrivalProbe } from './ArrivalProbe';
 import { JellyPressable } from './JellyPressable';
-import { GlassSurface, glassIcon, glassText, useGlassEnabled } from './GlassSurface';
+import { GlassSurface, useGlassEnabled } from './GlassSurface';
 import { StatusBar } from 'expo-status-bar';
 import { fontsV2, easings, durations } from '@neq/design';
 import { colors, radius, spacing, shadowsNative, useThemeColors } from '../lib/tokens';
@@ -1069,7 +1069,7 @@ export default function DetailSheet({
                     accessibilityState={{ disabled: !canGoBack }}
                   >
                     {glass && <GlassSurface radius={22} />}
-                    <View style={glassIcon}>
+                    <View>
                       <IconChevronLeft size={18} color={canGoBack ? colors.textPrimary : colors.textMuted} />
                     </View>
                   </JellyPressable>
@@ -1087,7 +1087,7 @@ export default function DetailSheet({
                     accessibilityState={{ disabled: !canGoForward }}
                   >
                     {glass && <GlassSurface radius={22} />}
-                    <View style={glassIcon}>
+                    <View>
                       <IconChevronRight size={18} color={canGoForward ? colors.textPrimary : colors.textMuted} />
                     </View>
                   </JellyPressable>
@@ -1108,7 +1108,7 @@ export default function DetailSheet({
                     testID="detail-menu-button"
                   >
                     {glass && <GlassSurface radius={22} />}
-                    <View style={glassIcon}><IconMoreVertical size={18} color={colors.textPrimary} /></View>
+                    <IconMoreVertical size={18} color={colors.label} />
                   </JellyPressable>
                 ) : null}
                 <JellyPressable
@@ -1119,7 +1119,7 @@ export default function DetailSheet({
                   accessibilityRole="button"
                 >
                   {glass && <GlassSurface radius={22} />}
-                  <View style={glassIcon}><IconClose size={20} color={colors.textPrimary} /></View>
+                  <IconClose size={20} color={colors.label} />
                 </JellyPressable>
               </View>
             </View>
@@ -1239,7 +1239,7 @@ export default function DetailSheet({
                     accessibilityLabel={`${rec.title} 공유하기`}
                   >
                     <GlassSurface radius={24} />
-                    <View style={glassIcon}><IconShare size={16} color={colors.textPrimary} /></View>
+                    <IconShare size={16} color={colors.label} />
                   </JellyPressable>
                   </>
                 )}
@@ -1846,8 +1846,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.overlayLight,
   },
   detailMenuItemText: {
-    ...glassText,
-    color: colors.textPrimary,
+    color: colors.label,
     fontSize: 15,
     fontFamily: fontsV2.bodySemi,
   },
@@ -2049,8 +2048,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   providerChipName: {
-    ...glassText,
-    color: colors.textPrimary,
+    color: colors.label,
     fontSize: 13,
     fontFamily: fontsV2.bodySemi,
   },
@@ -2128,14 +2126,12 @@ const styles = StyleSheet.create({
     // 배경은 GlassSurface(clear, 2026-12-02 유리 2차)
   },
   ctaHideText: {
-    ...glassText,
-    color: colors.textPrimary,
+    color: colors.label,
     fontSize: 15,
     fontFamily: fontsV2.bodySemi,
   },
   ctaGhostText: {
-    ...glassText,
-    color: colors.textPrimary,
+    color: colors.label,
     fontSize: 15,
     fontFamily: fontsV2.bodySemi,
   },

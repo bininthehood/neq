@@ -75,7 +75,7 @@ import ApertureBreathLoader from './feedback/ApertureBreathLoader';
 import { easings, fontsV2 } from '@neq/design';
 import { Illust } from './Illust';
 import { JellyPressable } from './JellyPressable';
-import { GlassSurface, glassIcon, glassText } from './GlassSurface';
+import { GlassSurface } from './GlassSurface';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const SHEET_MAX_HEIGHT = SCREEN_HEIGHT * 0.9;
@@ -759,7 +759,7 @@ function RecentChip({
         hitSlop={8}
         style={({ pressed }) => [styles.recentChipRemove, pressed && styles.chipPressed]}
       >
-        <View style={glassIcon}><IconClose size={9} color={colors.textPrimary} /></View>
+        <IconClose size={9} color={colors.label} />
       </Pressable>
     </View>
   );
@@ -1170,8 +1170,8 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     paddingVertical: 6,
   },
-  recentChipMark: { ...glassText, color: colors.textPrimary, fontSize: 12 },
-  recentChipText: { ...glassText, color: colors.textPrimary, fontSize: 13, fontFamily: fontsV2.bodySemi },
+  recentChipMark: { color: colors.label, fontSize: 12 },
+  recentChipText: { color: colors.label, fontSize: 13, fontFamily: fontsV2.bodySemi },
   recentChipRemove: {
     paddingLeft: 4,
     paddingRight: spacing.sm + 2,
@@ -1185,7 +1185,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     // 배경은 GlassSurface(clear). 추천어 = 아쿠아 글자로 최근 검색과 구분
   },
-  trendingChipText: { ...glassText, color: colors.aquaText, fontSize: 13, fontFamily: fontsV2.bodySemi },
+  trendingChipText: { color: colors.aquaText, fontSize: 13, fontFamily: fontsV2.bodySemi },
 
   // loading
   centered: {

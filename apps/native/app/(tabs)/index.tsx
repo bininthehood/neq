@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -21,14 +21,14 @@ import Animated, {
 import { router, useFocusEffect, usePathname } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { subscribedOttToFilterOTTs } from '@neq/core';
-import SwipeCard, { SaveSticker } from '../../components/SwipeCard';
+import SwipeCard, { SaveSticker, cardFrame } from '../../components/SwipeCard';
 import SkeletonCard from '../../components/SkeletonCard';
 import FilterChips, { OTT_OPTIONS } from '../../components/FilterChips';
 import DiscoverHeader from '../../components/DiscoverHeader';
 import DetailSheet from '../../components/DetailSheet';
 import ActionBar, { ACTION_BAR_HEIGHT } from '../../components/ActionBar';
 import { Button } from '../../components/Button';
-import { GlassSurface, glassIcon, glassText } from '../../components/GlassSurface';
+import { GlassSurface } from '../../components/GlassSurface';
 import { TAB_BAR_SPACE } from '../../lib/tab-bar';
 import { IconArchive, IconRefresh, IconMoreVertical } from '../../components/Icons';
 import OnboardingStepOTT from '../../components/onboarding/OnboardingStepOTT';
@@ -273,6 +273,17 @@ export default function DiscoverScreen() {
   // 2026-12-01 — 길게 누르기 메뉴는 손가락 근처에서 연다 (케밥으로 열면 null → 케밥 아래 기존 자리).
   const [cardMenuAt, setCardMenuAt] = useState<{ left: number; top: number } | null>(null);
   const stackWRef = useRef(0);
+  // 2026-12-02 — 카드 2:3 프레임(피드 영역 안 가장 큰 2:3, 가운데). 카드·스켈레톤·액션바·케밥이 같은 값.
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+  const [feedBox, setFeedBox] = useState<{ w: number; h: number } | null>(null);
+  const frame = useMemo(() => (feedBox ? cardFrame(feedBox.w, feedBox.h) : null), [feedBox]);
+  // 케밥 — 카드 우상단 안쪽. 칩 줄·큐 바가 떠 있으면 그 아래(CARD_MENU_TOP)로 비킨다.
+  const kebabAt = frame
+    ? {
+        top: filterBarOpen || inMix ? Math.max(CARD_MENU_TOP, frame.top + CARD_MENU_TOP_RAISED) : frame.top + CARD_MENU_TOP_RAISED,
+        right: frame.left + 12,
+      }
+    : null;
 
   // top 전환 시 hold 램프 하드 리셋 (onFinalize 이중 안전망). 일반·큐 덱 공통.
   useEffect(() => {
@@ -1787,6 +1798,7 @@ export default function DiscoverScreen() {
         onPersonaSwitch={handlePersonaSwitch}
         onAddPersona={() => router.push('/profile')}
         onSearchOpen={openSearch}
+        onMenuOpenChange={setHeaderMenuOpen}
         showFilter={!inMix}
         filterOpen={filterBarOpen}
         filterCount={
@@ -1807,13 +1819,23 @@ export default function DiscoverScreen() {
       <View
         style={styles.stackWrap}
         onLayout={(e) => {
-          feedH.value = e.nativeEvent.layout.height;
-          stackWRef.current = e.nativeEvent.layout.width;
+          const { width, height } = e.nativeEvent.layout;
+          feedH.value = height;
+          stackWRef.current = width;
+          setFeedBox((b) => (b && b.w === width && b.h === height ? b : { w: width, h: height }));
         }}
       >
         {/* 4차-2 — 큐 하이라이트: 솔리드 컨테이너 + 카드 4px 패딩 인셋.
             mixBar(캡)와 같은 인셋(8) 로 한 덩어리, 하단은 bottom 4 로 하트와 분리. */}
-        {inMix && <View style={styles.mixFrame} pointerEvents="none" />}
+        {inMix && (
+          <View
+            style={[
+              styles.mixFrame,
+              frame && { top: frame.top - 4, left: frame.left - 4, width: frame.width + 8, height: frame.height + 8, right: undefined, bottom: undefined },
+            ]}
+            pointerEvents="none"
+          />
+        )}
         {/* 2026-06-22 (게이트 0 first_card_p50 11.9s 대응) — 로딩 origin 분기.
             refresh = 사용자 새로고침 → ApertureBreathLoader (중앙 호흡) 유지.
             default = 첫 진입 / 필터 변경 → SkeletonCard (카드 윤곽) 로 빈 화면 제거.
@@ -1834,7 +1856,7 @@ export default function DiscoverScreen() {
           // 단일 보유. wrapper 는 liveRegion 만 — 중복 라벨 제거. E2E 라벨 검출은
           // SkeletonCard root 라벨로 유지됨.
           <View style={styles.stack} accessibilityLiveRegion="polite">
-            <SkeletonCard />
+            <SkeletonCard frame={frame} />
           </View>
         )}
 
@@ -1915,6 +1937,7 @@ export default function DiscoverScreen() {
                     sinkCardIdSV={sinkCardIdSV}
                     sinkIdxSV={sinkIdxSV}
                     sinkP={sinkP}
+                    frame={frame}
                   />
                 );
               })}
@@ -1938,7 +1961,7 @@ export default function DiscoverScreen() {
             믹스 중엔 숨김 (중첩 믹스는 후속 과제). */}
         {(state === 'ready' || inMix) && cardsToShow.length > 0 && (
           <Pressable
-            style={[styles.cardMenuBtn, !(filterBarOpen || inMix) && styles.cardMenuBtnRaised]}
+            style={[styles.cardMenuBtn, !(filterBarOpen || inMix) && styles.cardMenuBtnRaised, kebabAt && { top: kebabAt.top, right: kebabAt.right }]}
             onPress={() => handleCardMenuPress('kebab_menu')}
             hitSlop={8}
             accessibilityRole="button"
@@ -1946,7 +1969,7 @@ export default function DiscoverScreen() {
             testID="card-menu-button"
           >
             <GlassSurface radius={22} />
-            <View style={glassIcon}><IconMoreVertical size={18} color={colors.textPrimary} /></View>
+            <IconMoreVertical size={18} color={colors.label} />
           </Pressable>
         )}
 
@@ -1960,7 +1983,7 @@ export default function DiscoverScreen() {
               testID="card-menu-backdrop"
             />
             <View
-              style={[styles.cardMenu, !(filterBarOpen || inMix) && styles.cardMenuRaised, cardMenuAt && { top: cardMenuAt.top, left: cardMenuAt.left, right: undefined, width: 220 }]}
+              style={[styles.cardMenu, !(filterBarOpen || inMix) && styles.cardMenuRaised, kebabAt && { top: kebabAt.top + 52, right: kebabAt.right }, cardMenuAt && { top: cardMenuAt.top, left: cardMenuAt.left, right: undefined, width: 220 }]}
               testID="card-menu"
             >
               <GlassSurface radius={radius.toast} />
@@ -2051,7 +2074,8 @@ export default function DiscoverScreen() {
                 testID="mix-release"
               />
             </View>
-          ) : filterBarOpen ? (
+          ) : filterBarOpen && !cardMenuOpen && !headerMenuOpen ? (
+            // 2026-12-02 — 메뉴(헤더 취향·카드 ⋮·길게 누르기)가 열리면 칩 줄을 내린다: 유리끼리 겹쳐 어수선함(실기기 b61)
             <Animated.View entering={FILTER_BAR_ENTER}>
             <FilterChips
               filterType={filterType}
@@ -2092,7 +2116,13 @@ export default function DiscoverScreen() {
             (web 은 loading/error/empty 를 전체화면 컴포넌트로 early-return 하므로 ready
             상태의 ActionBar 가 항상 렌더 — 구조상 jank 가 없다. native 는 같은
             SafeAreaView 안에서 분기하므로 slot 고정으로 동등 효과를 만든다.) */}
-        <View style={styles.actionBarSlot} pointerEvents="box-none">
+        <View
+          style={[
+            styles.actionBarSlot,
+            frame && feedBox && { left: frame.left, right: frame.left, bottom: feedBox.h - frame.top - frame.height },
+          ]}
+          pointerEvents="box-none"
+        >
           {/* 2026-07-08 Seeded Mix 2차 — mix 덱에서도 ActionBar 동작 (save/share/detail).
               rewind 는 활성 덱 처음으로, refresh 는 믹스 해제 후 일반 새로고침. */}
           {(state === 'ready' || inMix) && currentRec && (
@@ -2334,8 +2364,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.overlayLight,
   },
   cardMenuItemText: {
-    ...glassText,
-    color: colors.textPrimary,
+    color: colors.label,
     fontSize: 15,
     fontFamily: fontsV2.bodySemi,
   },
@@ -2382,8 +2411,7 @@ const styles = StyleSheet.create({
     zIndex: 40,
   },
   tastePromptText: {
-    ...glassText,
-    color: colors.textPrimary,
+    color: colors.label,
     fontSize: 15,
     fontFamily: fontsV2.bodySemi,
     lineHeight: 21,
@@ -2401,16 +2429,14 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   mixBarTitle: {
-    ...glassText,
-    color: colors.textPrimary,
+    color: colors.label,
     fontSize: 15,
     fontFamily: fontsV2.title,
     letterSpacing: -0.3,
   },
   mixBarCount: {
-    ...glassText,
     // 유리 위 글자 = text 색·13 이상 (DESIGN.md Material)
-    color: colors.textPrimary,
+    color: colors.label,
     fontSize: 13,
     fontFamily: fontsV2.data,
   },

@@ -1,16 +1,16 @@
 /**
  * 공용 칩 (Night Pool, DESIGN.md Layout & Shape / Color).
  * - 알약형(높이 32, hitSlop 으로 터치 44), SUIT 600 13px.
- * - 2026-12-02 유리 2차 — 모든 칩은 clear 유리(대체 시 raised 면). 선택 = glassTintActive 채움 + aquaText ExtraBold
- *   (발견 필터 칩과 같은 규칙). 글자·아이콘은 glassText 그림자.
+ * - 2026-12-02 유리 3차 — 모든 칩은 clear 유리 프리셋(대체 시 raised 면). 선택 = 굵기만(발견 필터 칩과 같은 규칙).
+ *   글자는 시스템 라벨 색.
  * - 젤리 프레스.
  */
 import { type ReactNode } from 'react';
 import { StyleSheet, View, type AccessibilityRole, type AccessibilityState } from 'react-native';
 import { Text } from './Text';
-import { GlassSurface, glassText } from './GlassSurface';
+import { GlassSurface } from './GlassSurface';
 import { JellyPressable } from './JellyPressable';
-import { colors, fontsV2, radius, spacing, useThemeColors } from '../lib/tokens';
+import { colors, fontsV2, radius, spacing } from '../lib/tokens';
 
 type Props = {
   label: string;
@@ -26,7 +26,6 @@ type Props = {
 };
 
 export function Chip({ label, selected = false, disabled, onPress, leading, trailing, ...a11y }: Props) {
-  const t = useThemeColors();
   return (
     <JellyPressable
       onPress={onPress}
@@ -38,7 +37,7 @@ export function Chip({ label, selected = false, disabled, onPress, leading, trai
       testID={a11y.testID}
       style={styles.chip}
     >
-      <GlassSurface radius={CHIP_HEIGHT / 2} tint={selected ? t.glassTintActive : undefined} />
+      <GlassSurface radius={CHIP_HEIGHT / 2} />
       {leading && <View style={disabled && styles.textDisabled}>{leading}</View>}
       <Text style={[styles.text, selected && styles.textSelected, disabled && styles.textDisabled]} numberOfLines={1}>
         {label}
@@ -47,9 +46,6 @@ export function Chip({ label, selected = false, disabled, onPress, leading, trai
     </JellyPressable>
   );
 }
-
-/** 선택 칩 위 아이콘 색 / 기본 칩 위 아이콘 색 (유리 위는 text 색 — DESIGN.md Material) */
-export const chipIconColor = (selected: boolean) => (selected ? colors.aquaText : colors.textPrimary);
 
 const CHIP_HEIGHT = 32;
 
@@ -68,8 +64,7 @@ const styles = StyleSheet.create({
   text: {
     fontFamily: fontsV2.bodySemi,
     fontSize: 13,
-    color: colors.textPrimary,
-    ...glassText,
+    color: colors.label,
   },
-  textSelected: { color: colors.aquaText, fontFamily: fontsV2.bodyHeavy },
+  textSelected: { fontFamily: fontsV2.bodyHeavy },
 });

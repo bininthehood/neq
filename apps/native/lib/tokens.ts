@@ -13,7 +13,7 @@
  *     StyleSheet 에 둔 색을 Animated.* 에 넘기던 곳은 색만 빼서 inline 으로 넣는다.
  *   expo-linear-gradient `colors` 도 같은 이유로 `useThemeColors()` 를 쓴다(동적 색 미검증).
  */
-import { DynamicColorIOS, Platform, useColorScheme, type ColorValue } from 'react-native';
+import { DynamicColorIOS, Platform, PlatformColor, useColorScheme, type ColorValue } from 'react-native';
 import { palette, colors as sharedColors, type Palette } from '@neq/design';
 
 type PaletteKey = keyof Palette;
@@ -42,6 +42,8 @@ export const colors = {
   catMovie: sharedColors.catMovie,
   catSeries: sharedColors.catSeries,
   catVariety: sharedColors.catVariety,
+  // 유리 위 글자·아이콘 — iOS 시스템 라벨 색(다크·라이트 자동, 2026-12-02 유리 3차). Android 는 textPrimary.
+  label: (Platform.OS === 'ios' ? PlatformColor('label') : buildColors().textPrimary) as unknown as string,
 } as const;
 
 /** 현재 시스템 밝기의 hex 팔레트. Animated.* · useAnimatedStyle · worklet · LinearGradient 전용. */

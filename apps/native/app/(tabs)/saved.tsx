@@ -41,7 +41,7 @@ import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
 import { IconSearch, IconArchive, IconBang, IconCheckPop, IconBookmark } from '../../components/Icons';
 import { Button } from '../../components/Button';
 import { JellyPressable } from '../../components/JellyPressable';
-import { GlassSurface, glassIcon, glassText, useGlassEnabled } from '../../components/GlassSurface';
+import { GlassSurface, useGlassEnabled } from '../../components/GlassSurface';
 import { TAB_BAR_SPACE } from '../../lib/tab-bar';
 import Animated, {
   useSharedValue,
@@ -173,7 +173,6 @@ function IconCalendar({ size = 16, color }: { size?: number; color: string }) {
 }
 
 export default function SavedScreen() {
-  const t = useThemeColors();
   const [items, setItems] = useState<SavedItem[]>([]);
   // 뷰 모드. 첫 mount 시 AsyncStorage 에서 복원.
   const [viewMode, setViewMode] = useState<SavedViewMode>('grid');
@@ -564,7 +563,7 @@ export default function SavedScreen() {
         style={[styles.segmentBtn, active && styles.segmentBtnActive]}
         hitSlop={4}
       >
-        <View style={glassIcon}><Icon size={14} color={active ? colors.textPrimary : colors.textSecondary} /></View>
+        <Icon size={14} color={active ? colors.label : colors.textSecondary} />
       </Pressable>
     );
   };
@@ -668,8 +667,8 @@ export default function SavedScreen() {
             style={styles.monthToggle}
             hitSlop={6}
           >
-            <GlassSurface radius={18} tint={monthMode ? t.glassTintActive : undefined} />
-            <View style={glassIcon}><IconCalendar
+            <GlassSurface radius={18} />
+            <View><IconCalendar
               size={16}
               // monthMode ON 활성색은 non-amber(textPrimary) — Saved amber 예산(DESIGN.md L33 ≤4)
               // 보호. OTT dot + activeChip + loved bg 와 동시 노출 시 amber 초과 방지.
@@ -687,9 +686,9 @@ export default function SavedScreen() {
               style={styles.filterTrigger}
               hitSlop={6}
             >
-              <GlassSurface radius={16} tint={hasActiveFilter ? t.glassTintActive : undefined} />
+              <GlassSurface radius={16} />
               <Text style={styles.filterTriggerText}>필터</Text>
-              <View style={glassIcon}><IconChevronDown size={10} color={colors.textPrimary} /></View>
+              <IconChevronDown size={10} color={colors.label} />
               {hasActiveFilter && <View style={styles.filterTriggerDot} />}
             </JellyPressable>
           )}
@@ -729,7 +728,7 @@ export default function SavedScreen() {
             accessibilityLabel={`${ottFilter} 필터 제거`}
             style={styles.activeChip}
           >
-            <GlassSurface radius={16} tint={t.glassTintActive} />
+            <GlassSurface radius={16} />
             {(() => {
               const iconSrc = getOTTIcon(ottFilter);
               return iconSrc ? (
@@ -1542,7 +1541,7 @@ const styles = StyleSheet.create({
   // 2026-05-13 M1 — viewMode 토글 active = surface-raised 면 + text-primary
   // (amber 박탈). web saved/page.tsx 정합.
   segmentBtnActive: {
-    backgroundColor: colors.glassTintActive,
+    backgroundColor: colors.overlayLight,
   },
   searchBtn: {
     width: 44,
@@ -1610,9 +1609,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   filterTriggerText: {
-    ...glassText,
     fontSize: 13,
-    color: colors.textPrimary,
+    color: colors.label,
     fontFamily: fontsV2.bodySemi,
   },
   filterTriggerDot: {
@@ -1640,7 +1638,6 @@ const styles = StyleSheet.create({
     minHeight: 32,
     paddingHorizontal: 10,
     borderRadius: 999,
-    // 배경 = GlassSurface 채움(glassTintActive)
   },
   activeChipIcon: {
     width: 14,
@@ -1648,16 +1645,14 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   activeChipText: {
-    ...glassText,
     fontSize: 13,
-    color: colors.aquaText,
+    color: colors.label,
     fontFamily: fontsV2.bodySemi,
   },
   activeChipX: {
-    ...glassText,
     fontSize: 11,
     fontWeight: '700',
-    color: colors.aquaText,
+    color: colors.label,
   },
   empty: {
     flex: 1,

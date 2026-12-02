@@ -28,9 +28,9 @@ import {
   type FilterYear,
   type FilterRating,
 } from '@neq/core';
-import { colors, fontsV2, radius, spacing, useThemeColors } from '../lib/tokens';
+import { colors, fontsV2, radius, spacing } from '../lib/tokens';
 import { IconCheck, IconChevronDown } from './Icons';
-import { GlassGroup, GlassSurface, glassIcon, glassText, useGlassEnabled } from './GlassSurface';
+import { GlassGroup, GlassSurface, useGlassEnabled } from './GlassSurface';
 import { JellyPressable } from './JellyPressable';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
@@ -94,7 +94,6 @@ export default function FilterChips({
   onDropdownOpen,
   onReset,
 }: Props) {
-  const t = useThemeColors();
   const [openDropdown, setOpenDropdown] = useState<DropdownKey>(null);
   // 닫힘 애니메이션 동안 메뉴 내용을 붙잡아 두는 키 — 애니메이션이 끝나면 null (Modal 내림).
   const [shownDropdown, setShownDropdown] = useState<DropdownKey>(null);
@@ -147,8 +146,6 @@ export default function FilterChips({
     return (
       <GlassChip
         key={dropdown}
-        active={active}
-        tint={t.glassTintActive}
         onPress={(e) => toggle(dropdown, e.nativeEvent.pageX - e.nativeEvent.locationX)}
         disabled={disabled}
         accessibilityRole="button"
@@ -159,8 +156,8 @@ export default function FilterChips({
         <Text style={[styles.chipText, active && styles.chipTextActive, disabled && styles.dim]} numberOfLines={1}>
           {label}
         </Text>
-        <View style={[glassIcon, disabled && styles.dim]}>
-          <IconChevronDown size={11} color={active ? t.aquaText : t.textPrimary} />
+        <View style={[disabled && styles.dim]}>
+          <IconChevronDown size={11} color={colors.label} />
         </View>
       </GlassChip>
     );
@@ -198,7 +195,7 @@ export default function FilterChips({
         >
           {label}
         </Text>
-        {active ? <View style={glassIcon}><IconCheck size={16} color={colors.aquaText} /></View> : null}
+        {active ? <IconCheck size={16} color={colors.label} /> : null}
       </Pressable>
     );
   }
@@ -226,8 +223,6 @@ export default function FilterChips({
             {/* 2026-06-18 ("내 OTT 만 보기" 토글 — 1.0.3 train) — 줄의 맨 왼쪽.
                 토글이라 펼침 표시(▾) 대신 체크 — ON 이면 ✓ + 아쿠아 채움. 구독 OTT 0건이면 흐리게 + 탭 시 안내. */}
             <GlassChip
-              active={myOTTOn}
-              tint={t.glassTintActive}
               onPress={() => {
                 if (disabled) return;
                 if (!myOTTAvailable) {
@@ -252,7 +247,7 @@ export default function FilterChips({
                 disabled: disabled || !myOTTAvailable,
               }}
             >
-              {myOTTOn ? <View style={glassIcon}><IconCheck size={12} color={t.aquaText} /></View> : null}
+              {myOTTOn ? <IconCheck size={12} color={colors.label} /> : null}
               <Text
                 style={[
                   styles.chipText,
@@ -275,13 +270,12 @@ export default function FilterChips({
         {anyActive ? (
           <View style={styles.resetWrap}>
             <GlassChip
-              tint={t.glassTintActive}
               onPress={onReset}
               disabled={disabled}
               accessibilityRole="button"
               accessibilityLabel="필터 초기화"
             >
-              <Text style={[styles.chipText, styles.resetText, disabled && styles.dim]}>초기화</Text>
+              <Text style={[styles.chipText, disabled && styles.dim]}>초기화</Text>
             </GlassChip>
           </View>
         ) : null}
@@ -378,15 +372,10 @@ export default function FilterChips({
 export { OTT_OPTIONS };
 
 /** 유리 칩 한 개 — 높이 32(터치 44), 반경 = 칩 규칙 14, 테두리 없음(유리 하이라이트가 가장자리). */
-function GlassChip({
-  active = false,
-  tint,
-  children,
-  ...rest
-}: Omit<PressableProps, 'style' | 'children'> & { active?: boolean; tint: string; children: ReactNode }) {
+function GlassChip({ children, ...rest }: Omit<PressableProps, 'style' | 'children'> & { children: ReactNode }) {
   return (
     <JellyPressable hitSlop={6} {...rest} style={styles.chip}>
-      <GlassSurface radius={radius.chip} tint={active ? tint : undefined} />
+      <GlassSurface radius={radius.chip} />
       {children}
     </JellyPressable>
   );
@@ -463,16 +452,12 @@ const styles = StyleSheet.create({
   // 비활성은 글자·아이콘만 흐리게 — 유리 조상에 opacity 금지
   dim: { opacity: 0.5 },
   chipText: {
-    ...glassText,
     fontFamily: fontsV2.bodySemi,
     fontSize: 12,
-    color: colors.textPrimary,
+    color: colors.label,
   },
-  chipTextActive: {
-    fontFamily: fontsV2.bodyHeavy,
-    color: colors.aquaText,
-  },
-  resetText: { color: colors.textSecondary },
+  // 걸린 필터 = 굵기만 (2026-12-02 유리 3차 — 틴트 채움 폐기)
+  chipTextActive: { fontFamily: fontsV2.bodyHeavy },
   // 팝오버 — 바탕은 GlassSurface(테두리 없음). 그림자는 유리 자체 것, 대체 표현이면 GlassSurface 의 soft.
   // 투명한 이 뷰에 shadow 를 걸면 오프스크린 렌더라 걸지 않는다(DESIGN.md 깊이 표현).
   panel: {
@@ -493,8 +478,7 @@ const styles = StyleSheet.create({
   },
   optionPressed: { backgroundColor: colors.textPrimaryDim },
   optionText: {
-    ...glassText,
-    color: colors.textPrimary,
+    color: colors.label,
     fontSize: 15,
     fontFamily: fontsV2.body,
   },

@@ -46,7 +46,7 @@ import DistributionChart from '../../components/DistributionChart';
 import { IconClose, IconCheck, IconSearch } from '../../components/Icons';
 import { track } from '../../lib/analytics';
 import { Button } from '../../components/Button';
-import { GlassSurface, glassText } from '../../components/GlassSurface';
+import { GlassSurface } from '../../components/GlassSurface';
 import OnboardingStepOTT from '../../components/onboarding/OnboardingStepOTT';
 
 /**
@@ -100,8 +100,8 @@ function MonthlyBar({
   heightPx: number;
   isCurrent: boolean;
 }) {
-  // Animated.View 색은 hex 만 (lib/tokens.ts Reanimated 규칙) — 동적 colors.* 를 prop 으로 받지 않는다.
   const t = useThemeColors();
+  // Animated.View 색은 hex 만 (lib/tokens.ts Reanimated 규칙) — 동적 colors.* 를 prop 으로 받지 않는다.
   const color = isCurrent ? t.lime : t.limeDim;
   const h = useSharedValue(0);
   useEffect(() => {
@@ -121,7 +121,6 @@ function MonthlyBar({
 }
 
 export default function ProfileScreen() {
-  const t = useThemeColors();
   const persona = usePersona();
   const [tasteItems, setTasteItems] = useState<string[]>([]);
   const [savedCount, setSavedCount] = useState(0);
@@ -490,7 +489,7 @@ export default function ProfileScreen() {
                   // 2026-12-02 유리 2차 — clear 유리 행, 켜짐 = 채움. 유리 조상 opacity 금지라 '곧 지원' 흐림은 내용에만
                   style={styles.ottRow}
                 >
-                  <GlassSurface radius={10} tint={on ? t.glassTintActive : undefined} />
+                  <GlassSurface radius={10} />
                   {iconUrl ? (
                     <View
                       style={[
@@ -877,9 +876,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   ottRowName: {
-    ...glassText,
     flex: 1,
-    color: colors.textPrimary,
+    color: colors.label,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -892,8 +890,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ottComingSoon: {
-    ...glassText,
-    color: colors.textPrimary,
+    color: colors.label,
     fontSize: 13,
     fontFamily: fontsV2.bodySemi,
   },

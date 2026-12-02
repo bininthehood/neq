@@ -11,7 +11,7 @@ import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { Button } from './Button';
-import { GlassSurface, glassText, useGlassEnabled } from './GlassSurface';
+import { GlassSurface, useGlassEnabled } from './GlassSurface';
 import { colors, fontsV2, radius, spacing, useThemeColors } from '../lib/tokens';
 
 const isOffline = (s: NetInfoState) => s.isConnected === false || s.isInternetReachable === false;
@@ -72,5 +72,5 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.danger },
-  text: { ...glassText, flex: 1, fontSize: 15, fontFamily: fontsV2.bodySemi },
+  text: { flex: 1, fontSize: 15, fontFamily: fontsV2.bodySemi },
 });

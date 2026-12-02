@@ -44,12 +44,12 @@ export default function GlassDiag() {
       .catch((e) => setReduced(`err ${String(e)}`));
   }, []);
 
-  const lowTint = t.glassTint.replace(/[\d.]+\)$/, '0.02)');
+  const lowTint = 'rgba(4, 20, 26, 0.02)';
   const variants: { label: string; node: ReactNode }[] = [
     { label: '① GlassView 기본 (틴트 없음)', node: <GlassView style={[StyleSheet.absoluteFill, CHIP]} /> },
     { label: "② glassEffectStyle 'clear'", node: <GlassView glassEffectStyle="clear" style={[StyleSheet.absoluteFill, CHIP]} /> },
     { label: "③ glassEffectStyle 'regular'", node: <GlassView glassEffectStyle="regular" style={[StyleSheet.absoluteFill, CHIP]} /> },
-    { label: `④ 앱 설정 GlassSurface (${t.glassTint})`, node: <GlassSurface radius={radius.chip} /> },
+    { label: '④ 앱 설정 GlassSurface (clear 프리셋)', node: <GlassSurface radius={radius.chip} /> },
     {
       label: `⑤ 틴트 알파 낮춤 (${lowTint})`,
       node: <GlassView glassEffectStyle="regular" tintColor={lowTint} style={[StyleSheet.absoluteFill, CHIP]} />,
