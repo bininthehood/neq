@@ -90,6 +90,8 @@ const SHEET_ENTER_MS = 300;
 interface Props {
   visible: boolean;
   onClose: () => void;
+  /** iOS Modal 닫힘 완료 — 다음 시트를 여는 시점 (hooks/useAfterSheetDismiss) */
+  onDismiss?: () => void;
   /**
    * 위임 O #1.2 — DetailSheet Cast 클릭 진입용.
    * sheet 가 visible=true 로 전이될 때 query 에 자동 주입 + 즉시 검색 발사.
@@ -116,6 +118,7 @@ interface Props {
 export default function SearchSheet({
   visible,
   onClose,
+  onDismiss,
   initialQuery,
   onWorkSelected,
   preserveStateOnClose = false,
@@ -415,7 +418,7 @@ export default function SearchSheet({
   const groups: CategoryGroup[] = data ? buildCategoryGroups(data) : [];
 
   return (
-    <Modal visible={visible} animationType="none" transparent statusBarTranslucent>
+    <Modal visible={visible} animationType="none" transparent statusBarTranslucent onDismiss={onDismiss}>
       <View
         style={StyleSheet.absoluteFill}
         accessibilityViewIsModal

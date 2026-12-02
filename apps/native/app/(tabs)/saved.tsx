@@ -37,6 +37,7 @@ import { displayProviders } from '../../lib/providers';
 import { setPendingMixSeed } from '../../lib/mix-bridge';
 import DetailSheet from '../../components/DetailSheet';
 import SearchSheet from '../../components/SearchSheet';
+import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
 import { IconSearch, IconArchive, IconBang, IconCheckPop, IconBookmark } from '../../components/Icons';
 import { Button } from '../../components/Button';
 import { JellyPressable } from '../../components/JellyPressable';
@@ -182,6 +183,7 @@ export default function SavedScreen() {
   // 헤더 search 버튼 → SearchSheet 자체 마운트 (web `saved/page.tsx` 정합).
   // DetailSheet Cast 클릭 시에도 진입 — searchInitialQuery 에 인물명 주입.
   const [searchOpen, setSearchOpen] = useState(false);
+  const afterSheet = useAfterSheetDismiss(); // 검색 ↔ 상세 전환: 앞 시트 닫힘 뒤 다음 시트
   const [searchInitialQuery, setSearchInitialQuery] = useState('');
 
   // 2026-05-29 — Discover 정합. SearchSheet 결과 클릭으로 진입한 DetailSheet 추적.
@@ -359,16 +361,21 @@ export default function SavedScreen() {
 
   // W5 Task E — DetailSheet 진입. web `apps/web/src/app/saved/page.tsx:335-342`
   // 의 `openDetailFor` 와 1:1 정합. source 는 'saved_tap' 고정.
-  const handleOpenDetail = useCallback((rec: Recommendation) => {
-    track('detail_opened', {
-      tmdb_id: rec.tmdbId,
-      title: rec.title,
-      providers_count: rec.providers.length,
-      source: 'saved_tap',
-    });
-    setDetailRec(rec);
-    setDetailOpen(true);
-  }, []);
+  // openAfter: 검색 시트에서 넘어올 때 시트 열기만 검색 닫힘 뒤로 (이벤트는 지금 발사)
+  const openDetail = useCallback(
+    (rec: Recommendation, openAfter: (fn: () => void) => void = (fn) => fn()) => {
+      track('detail_opened', {
+        tmdb_id: rec.tmdbId,
+        title: rec.title,
+        providers_count: rec.providers.length,
+        source: 'saved_tap',
+      });
+      setDetailRec(rec);
+      openAfter(() => setDetailOpen(true));
+    },
+    [],
+  );
+  const handleOpenDetail = useCallback((rec: Recommendation) => openDetail(rec), [openDetail]);
 
   // W5 Task F — archive 토글. web `handleArchiveToggle` (saved/page.tsx:326-334) 와 정합.
   const handleArchiveToggle = useCallback(
@@ -870,15 +877,19 @@ export default function SavedScreen() {
           // 2026-05-29 — Discover 정합. SearchSheet 결과 클릭으로 진입한
           // DetailSheet 라면 닫을 때 SearchSheet 자동 복귀 + 검색 컨텍스트 보존.
           if (returnToSearchAfterDetail) {
-            setReturnToSearchAfterDetail(false);
-            setSearchOpen(true);
+            // 플래그 해제도 검색이 다시 열릴 때 같이 — 먼저 풀면 닫힌 검색 시트가 검색어를 지운다
+            afterSheet.then(() => {
+              setReturnToSearchAfterDetail(false);
+              setSearchOpen(true);
+            });
           }
         }}
+        onDismiss={afterSheet.onDismiss}
         onSearchPerson={(name) => {
           track('detail_to_search_person', { name, from: 'saved' });
           setDetailOpen(false);
           setSearchInitialQuery(name);
-          setSearchOpen(true);
+          afterSheet.then(() => setSearchOpen(true));
         }}
         // 3차 Phase E — Saved 경유 '큐 시작': 시트 닫고 (검색 복귀 플래그 클리어)
         // 브리지에 seed 적재 → Discover 로 이동. focus 시 consume 되어 덱 주입.
@@ -1064,11 +1075,12 @@ export default function SavedScreen() {
       <SearchSheet
         visible={searchOpen}
         onClose={() => setSearchOpen(false)}
+        onDismiss={afterSheet.onDismiss}
         initialQuery={searchInitialQuery}
         preserveStateOnClose={returnToSearchAfterDetail}
         onWorkSelected={(rec) => {
           setSearchOpen(false);
-          handleOpenDetail(rec);
+          openDetail(rec, afterSheet.then);
           setReturnToSearchAfterDetail(true);
         }}
       />

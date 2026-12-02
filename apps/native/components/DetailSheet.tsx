@@ -92,6 +92,8 @@ interface Props {
   rec: Recommendation | null;
   visible: boolean;
   onClose: () => void;
+  /** iOS Modal 닫힘 완료 — 다음 시트를 여는 시점 (hooks/useAfterSheetDismiss) */
+  onDismiss?: () => void;
   /**
    * 위임 O #1.2 — Cast 셀 클릭 시 호출. 부모(`apps/native/app/index.tsx`)는
    * 이 콜백을 받아 SearchSheet 를 열고 인물 이름을 자동 검색.
@@ -134,6 +136,7 @@ export default function DetailSheet({
   rec: initialRec,
   visible,
   onClose,
+  onDismiss,
   onSearchPerson,
   mode = 'detail',
   onStartMix,
@@ -1288,6 +1291,7 @@ export default function DetailSheet({
       animationType="none"
       transparent
       onRequestClose={closeAnimated}
+      onDismiss={onDismiss}
       statusBarTranslucent
     >
       {visible && <StatusBar style={overHero ? 'light' : 'auto'} />}

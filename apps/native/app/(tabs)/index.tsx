@@ -97,6 +97,7 @@ import { track } from '../../lib/analytics';
 import { usePersona } from '../../contexts/PersonaContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useOnlineAgain } from '../../components/OfflineBanner';
+import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
 import type {
   Recommendation,
   RecommendFilter,
@@ -281,6 +282,7 @@ export default function DiscoverScreen() {
 
   const [detailOpen, setDetailOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const afterSheet = useAfterSheetDismiss(); // 검색 ↔ 상세 전환: 앞 시트 닫힘 뒤 다음 시트
 
   // 2026-06-11 사용자 피드백 #1 — shared 링크 진입 시 DetailSheet stacking race fix.
   // 진단: share/[id] 자체는 P0-#1 fix (DetailSheet.tsx:413) 로 Modal 우회 풀스크린
@@ -2116,10 +2118,14 @@ export default function DiscoverScreen() {
           setSearchSelectedRec(null);
           // Search → Work → Detail 흐름이면 SearchSheet 자동 복귀 + 검색어 유지.
           if (returnToSearchAfterDetail) {
-            setReturnToSearchAfterDetail(false);
-            setSearchOpen(true);
+            // 플래그 해제도 검색이 다시 열릴 때 같이 — 먼저 풀면 닫힌 검색 시트가 검색어를 지운다
+            afterSheet.then(() => {
+              setReturnToSearchAfterDetail(false);
+              setSearchOpen(true);
+            });
           }
         }}
+        onDismiss={afterSheet.onDismiss}
         onSearchPerson={(name) => {
           // 2026-05-20 (revised) — RN Modal z-stack 제약 우회.
           //   PWA: detail.closeDetail() 호출하지 않고 SearchSheet 위에 띄움(z-stack).
@@ -2130,7 +2136,7 @@ export default function DiscoverScreen() {
           track('detail_to_search_person', { name, from: 'discover' });
           setDetailOpen(false);
           setSearchInitialQuery(name);
-          setSearchOpen(true);
+          afterSheet.then(() => setSearchOpen(true));
           setReturnToDetailAfterSearch(true);
         }}
         // 3차 Phase E — DetailSheet '큐 시작'. 시트 닫고 (검색/복귀 플래그 클리어 —
@@ -2164,9 +2170,10 @@ export default function DiscoverScreen() {
           // Cast 진입으로 열린 SearchSheet 라면 DetailSheet 자동 복귀.
           if (returnToDetailAfterSearch) {
             setReturnToDetailAfterSearch(false);
-            setDetailOpen(true);
+            afterSheet.then(() => setDetailOpen(true));
           }
         }}
+        onDismiss={afterSheet.onDismiss}
         initialQuery={searchInitialQuery}
         // 작품 탭 흐름에서 DetailSheet 진입 후 복귀 가능 → 검색 컨텍스트 보존.
         preserveStateOnClose={returnToSearchAfterDetail}
@@ -2186,7 +2193,7 @@ export default function DiscoverScreen() {
           setReturnToDetailAfterSearch(false);
           // 반면 returnToSearchAfterDetail=true 로 — DetailSheet 닫으면 SearchSheet 복귀.
           setReturnToSearchAfterDetail(true);
-          setDetailOpen(true);
+          afterSheet.then(() => setDetailOpen(true));
         }}
       />
 
