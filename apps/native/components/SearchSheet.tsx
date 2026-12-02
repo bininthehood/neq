@@ -37,7 +37,7 @@ import {
 } from 'react-native';
 import { Text, TextInput, type TextInputHandle } from './Text';
 import { Image } from 'expo-image';
-import { Gesture, GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -660,7 +660,7 @@ function IdleContent({
   onRemoveRecent,
 }: {
   /** 2026-07-10 — pan-down dismiss 병행 인식용 (부모 pan 과 simultaneous 관계). */
-  scrollGesture: NativeGesture;
+  scrollGesture: ReturnType<typeof Gesture.Native>;
   onVerticalOffset: (y: number) => void;
   recents: RecentSearch[];
   trending: TrendingItem[];

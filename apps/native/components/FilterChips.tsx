@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   View,
   Pressable,
@@ -102,7 +102,7 @@ export default function FilterChips({
   const [anchorX, setAnchorX] = useState(0);
   const { width: windowWidth } = useWindowDimensions();
   // 2026-05-20 — chip row 의 viewport 절대 좌표 측정. 메뉴 위치 결정용.
-  const wrapRef = useRef<View>(null);
+  const wrapRef = useRef<ComponentRef<typeof View>>(null);
   const [chipRowRect, setChipRowRect] = useState<{ y: number; h: number } | null>(
     null,
   );

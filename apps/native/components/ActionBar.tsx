@@ -1,4 +1,4 @@
-import { forwardRef, useEffect } from 'react';
+import { forwardRef, useEffect, type ComponentRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { JellyPressable } from './JellyPressable';
 import Animated, {
@@ -26,7 +26,7 @@ interface Props {
 
 const SPRING_BEZIER = Easing.bezier(...easings.spring);
 
-const ActionBar = forwardRef<View, Props>(function ActionBar(
+const ActionBar = forwardRef<ComponentRef<typeof View>, Props>(function ActionBar(
   {
     isSaved,
     canRewind = false,

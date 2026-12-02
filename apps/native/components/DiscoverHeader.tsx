@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   Dimensions,
   Image,
@@ -110,7 +110,7 @@ export default function DiscoverHeader({
   // web 정합 — 페르소나가 1개뿐이거나 없으면 chip 자체를 렌더하지 않는다.
   const showChip = personas.length > 1;
 
-  const chipRef = useRef<View | null>(null);
+  const chipRef = useRef<ComponentRef<typeof View>>(null);
 
   function openDropdown() {
     const node = chipRef.current;

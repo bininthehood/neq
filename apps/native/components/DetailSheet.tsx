@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, type ComponentRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -148,7 +148,7 @@ export default function DetailSheet({
   // 닫힘 모션 2회 재생 클래스 원천 차단 + 드래그 중 후방(Discover) 노출.
   // share mode 는 풀스크린 라우트 자체가 진입 단위 → 슬라이드 없이 0 고정.
   const translateY = useSharedValue(mode === 'share' ? 0 : SCREEN_HEIGHT);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   // 2026-05-29 — 사용자 요청: detail sheet 스크롤 상단일 때만 swipe-down dismiss.
   // 스크롤 중간일 때는 일반 스크롤 유지. scrollY 추적 + pan gesture 조건 분기.
   const scrollY = useSharedValue(0);
