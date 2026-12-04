@@ -6,7 +6,7 @@ export const metadata: Metadata = {
     "neq 는 익명 사용자 식별만 사용하며 개인 식별 정보를 수집하지 않아요.",
 };
 
-const LAST_UPDATED = "2026-06-05";
+const LAST_UPDATED = "2026-12-04";
 
 export default function PrivacyPolicyPage() {
   return (
