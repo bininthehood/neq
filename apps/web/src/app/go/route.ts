@@ -10,6 +10,8 @@
 import type { NextRequest } from "next/server";
 
 const ALLOWED_SOURCES = new Set(["friends", "friends2", "community", "ig_bio", "web_landing"]);
+// 커뮤니티 큐레이션 글별 출처: comm-<곳>-<번호> (App Store ct 최대 40자 안)
+const COMMUNITY_SOURCE = /^comm-[a-z0-9]{1,20}-\d{1,3}$/;
 const APP_STORE_ID = "6773622396";
 
 function uaPlatform(ua: string): "ios" | "android" | "desktop" {
@@ -45,7 +47,7 @@ async function track(props: Record<string, unknown>): Promise<void> {
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
   const raw = q.get("utm_source") ?? "";
-  const source = ALLOWED_SOURCES.has(raw) ? raw : "other";
+  const source = ALLOWED_SOURCES.has(raw) || COMMUNITY_SOURCE.test(raw) ? raw : "other";
   const campaign = q.get("utm_campaign")?.slice(0, 64) || null;
 
   await track({
