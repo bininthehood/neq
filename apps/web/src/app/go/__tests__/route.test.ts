@@ -36,6 +36,17 @@ describe("GET /go", () => {
     expect(body.properties).toMatchObject({ source: s, campaign: "launch", ua_platform: "ios", is_internal: false });
   });
 
+  it.each(["comm-dcinside-1", "comm-clien-12"])("커뮤니티 글 출처 %s 는 그대로 ct", async (s) => {
+    const res = await GET(req(`utm_source=${s}`));
+    expect(new URL(res.headers.get("location")!).searchParams.get("ct")).toBe(s);
+    expect(captured().properties.source).toBe(s);
+  });
+
+  it.each(["comm-", "comm-Clien-1", "comm-a-1234", "comm-x-1&pt=9"])("형식이 틀린 커뮤니티 출처 %s 는 other", async (s) => {
+    const res = await GET(req(`utm_source=${encodeURIComponent(s)}`));
+    expect(new URL(res.headers.get("location")!).searchParams.get("ct")).toBe("other");
+  });
+
   it("기타·누락 출처는 other 로 기록하고 리다이렉트는 정상", async () => {
     for (const qs of ["utm_source=ig_post", ""]) {
       fetchMock.mockClear();
