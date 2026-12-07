@@ -249,7 +249,7 @@ async function purgeNotFound(admin: SupabaseClient, rows: QueueRow[]): Promise<v
     for (const chunk of chunked(ids)) {
       for (const table of ["tmdb_metadata", "tmdb_catalog", "tmdb_crawl_queue"]) {
         const { error } = await admin.from(table).delete().eq("media_type", mediaType).in("tmdb_id", chunk);
-        if (error) console.error(`[tmdb-bulk-crawl] 404 제거 실패 (${table}/${mediaType}):`, error.message);
+        if (error) throw new Error(`404 제거 실패 (${table}/${mediaType}): ${error.message}`);
       }
     }
   }
