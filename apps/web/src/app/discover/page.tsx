@@ -113,8 +113,9 @@ export default function DiscoverPage() {
     setHintsDone(next);
     track("tutorial_completed", { step, cards_seen: cardsSeenRef.current });
   }
-  function afterSave(method: "swipe_down" | "button" | "detail_save_button") {
-    if (!isARef.current) return;
+  /** A안 첫 저장 계측 + 저장 뒤 제안. 띄울 제안을 돌려준다 (OTT 시트면 첫 저장 토스트 생략 — 시트 버튼을 덮음). */
+  function afterSave(method: "swipe_down" | "button" | "detail_save_button"): SavePrompt {
+    if (!isARef.current) return null;
     const savesCount = getSaved().length;
     if (consumeOnce("first_save")) {
       track("first_save", { ms_since_open: msSinceOpen(), cards_seen: cardsSeenRef.current, method });
@@ -125,12 +126,13 @@ export default function DiscoverPage() {
       ...getPromptFlags(),
       hasOtt: getAccountPrefs().subscribedOtt.length > 0,
     });
-    if (!prompt) return;
+    if (!prompt) return null;
     // 저장 흡수 모션(480ms)이 끝난 뒤에 띄운다
     setTimeout(() => {
       setSavePrompt(prompt);
       track(prompt === "ott" ? "ott_prompt_shown" : "taste_prompt_shown", { saves_count: savesCount });
     }, 700);
+    return prompt;
   }
 
   const rec = useRecommendations();
@@ -435,10 +437,10 @@ export default function DiscoverPage() {
     const { isFirstSave } = trackCardSaved({ tmdb_id: id, title: current.title, source: reason });
     addSaved(current);
     setSavedIds((s) => new Set(s).add(id));
-    afterSave(reason);
+    const prompt = afterSave(reason);
     if (isFirstSave) {
       setSaveHintVisible(false);
-      toast.show("first-save", { onAction: () => router.push("/saved") });
+      if (prompt !== "ott") toast.show("first-save", { onAction: () => router.push("/saved") });
     }
     // TutorialFlow v3 — save 신호 emit (swipe-down 또는 button 둘 다 카운트)
     setSaveActionCount((c) => c + 1);
@@ -541,11 +543,11 @@ export default function DiscoverPage() {
       });
       addSaved(r);
       setSavedIds((s) => new Set(s).add(id));
-      afterSave("detail_save_button");
+      const prompt = afterSave("detail_save_button");
       if (isFirstSave) {
         // 첫 저장 reward — undo 대신 Saved 진입 action (자동 이동 없음).
         setSaveHintVisible(false);
-        toast.show("first-save", { onAction: () => router.push("/saved") });
+        if (prompt !== "ott") toast.show("first-save", { onAction: () => router.push("/saved") });
         return;
       }
       toast.show("save", {
