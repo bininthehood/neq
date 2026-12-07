@@ -154,14 +154,18 @@ async function refresh(): Promise<boolean> {
 
 /** 공개 repo Actions 로그·이슈 대신 로컬에만 남긴다. 키는 apps/web/.env.local 의 POSTHOG_PAT. */
 function posthogReport(): void {
-  const dir = process.env.POSTHOG_REPORT_DIR ?? path.join(homedir(), ".orca/bots/bot/reports/posthog");
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const r = spawnSync(
-    process.execPath,
-    ["--env-file-if-exists=apps/web/.env.local", "--import", "tsx", "scripts/posthog-gate-check.ts"],
-    { cwd: repo, stdio: "inherit", env: { ...process.env, POSTHOG_REPORT_DIR: dir } },
-  );
-  log(`posthog gate-check exit ${r.status}`);
+  try {
+    const dir = process.env.POSTHOG_REPORT_DIR ?? path.join(homedir(), ".orca/bots/bot/reports/posthog");
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const r = spawnSync(
+      process.execPath,
+      ["--env-file-if-exists=apps/web/.env.local", "--import", "tsx", "scripts/posthog-gate-check.ts"],
+      { cwd: repo, stdio: "inherit", env: { ...process.env, POSTHOG_REPORT_DIR: dir }, timeout: 10 * 60 * 1000 },
+    );
+    log(`posthog gate-check exit ${r.status}${r.error ? ` ${r.error.message}` : ""}`);
+  } catch (err) {
+    log(`posthog gate-check failed ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 async function main() {
