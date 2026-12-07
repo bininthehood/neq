@@ -78,3 +78,7 @@ apps/native/selfIdentity.plist
 /*.jpg
 /*.jpeg
 /*.zip
+
+# PostHog 리포트 — 공개 repo 에 커밋 금지 (POSTHOG_REPORT_DIR 미설정 시 현재 폴더에 생김)
+posthog-*-result.md
+posthog-gate-*.md
