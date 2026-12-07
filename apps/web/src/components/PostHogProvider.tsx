@@ -53,10 +53,10 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
       },
     });
 
-    // 내부 확인·자동화 방문 표시 — 신규 방문자 지표에서 제외용 (persist 되는 super property)
+    // 내부 확인 방문 표시 — 신규 방문자 지표에서 제외용 (persist 되는 super property).
+    // ponytail: 자동화(navigator.webdriver) 는 posthog-js 가 이미 전송 안 함 — 따로 표시 불필요
     const internal = internalFlagFromSearch(window.location.search);
     if (internal !== null) posthog.register({ is_internal: internal });
-    posthog.register({ is_automation: navigator.webdriver === true });
 
     trackSessionStartedOnce();
   }, []);
