@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import posthog from "posthog-js";
 import { getDeviceId } from "@/lib/device-id";
 import { track } from "@/lib/analytics";
-import { ensureSessionAnalyticsState } from "@/lib/activation-analytics";
+import { ensureSessionAnalyticsState, internalFlagFromSearch } from "@/lib/activation-analytics";
 
 /**
  * PostHog 초기화 + deviceId를 distinct_id로 연결.
@@ -52,6 +52,11 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
         }
       },
     });
+
+    // 내부 확인·자동화 방문 표시 — 신규 방문자 지표에서 제외용 (persist 되는 super property)
+    const internal = internalFlagFromSearch(window.location.search);
+    if (internal !== null) posthog.register({ is_internal: internal });
+    posthog.register({ is_automation: navigator.webdriver === true });
 
     trackSessionStartedOnce();
   }, []);

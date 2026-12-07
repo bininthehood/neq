@@ -48,3 +48,15 @@ export function ensureSessionAnalyticsState(storage: StorageLike): SessionAnalyt
     shouldTrackSessionStarted: !alreadyTracked,
   };
 }
+
+/**
+ * `?internal=1` → true, `?internal=0` → false, 그 외 null (기존 표시 유지).
+ * /go 의 internal=1 과 같은 약속. PostHog super property `is_internal` 로 저장돼
+ * 같은 브라우저의 이후 이벤트 전부에 붙음 — 내부 확인 방문을 지표에서 뺄 때 사용.
+ */
+export function internalFlagFromSearch(search: string): boolean | null {
+  const v = new URLSearchParams(search).get("internal");
+  if (v === "1") return true;
+  if (v === "0") return false;
+  return null;
+}
