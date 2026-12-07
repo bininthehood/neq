@@ -23,13 +23,14 @@ describe("InstallBanner", () => {
     render(<InstallBanner />);
   }
 
-  it("iOS Safari 발견 화면에서는 보임", () => {
-    setup("/discover");
+  it("iOS Safari 저장 화면에서는 보임", () => {
+    setup("/saved");
     expect(screen.queryByText("neq, 앱으로 열기")).not.toBeNull();
   });
 
   // 회귀: 고정 배너가 온보딩 하단 CTA(맞아요·다음)를 덮어 첫 카드까지 못 감
-  it.each(["/onboarding", "/onboarding/complete"])("%s 에서는 숨김", (path) => {
+  // 회귀: 발견 ActionBar(저장 버튼)도 덮음 — 온보딩 A안 첫 화면
+  it.each(["/onboarding", "/onboarding/complete", "/discover"])("%s 에서는 숨김", (path) => {
     setup(path);
     expect(screen.queryByText("neq, 앱으로 열기")).toBeNull();
   });

@@ -57,9 +57,10 @@ export default function InstallBanner() {
     localStorage.setItem("neq_install_dismissed", String(Date.now()));
   };
 
-  // 온보딩은 하단 고정 CTA(시작하기·다음·맞아요) 흐름 — 배너(fixed bottom-20)가
-  // 버튼을 덮어 iOS Safari 신규가 첫 카드까지 못 가던 문제. 온보딩 끝난 뒤 노출.
-  if (!show || pathname?.startsWith("/onboarding")) return null;
+  // 배너(fixed bottom-20)가 하단 버튼을 덮는 화면에서는 숨김:
+  // 온보딩 CTA(시작하기·다음·맞아요), 발견 ActionBar(저장) — 온보딩 A안은 첫 화면이 발견이라
+  // iOS 신규가 저장 버튼을 못 누름. 저장·프로필 화면에서만 노출.
+  if (!show || pathname?.startsWith("/onboarding") || pathname?.startsWith("/discover")) return null;
 
   return (
     <div
