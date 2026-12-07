@@ -5,6 +5,7 @@ import posthog from "posthog-js";
 import { getDeviceId } from "@/lib/device-id";
 import { track } from "@/lib/analytics";
 import { ensureSessionAnalyticsState, internalFlagFromSearch } from "@/lib/activation-analytics";
+import { ensureOnboardingVariant } from "@/lib/onboarding-a";
 
 /**
  * PostHog 초기화 + deviceId를 distinct_id로 연결.
@@ -57,6 +58,9 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
     // ponytail: 자동화(navigator.webdriver) 는 posthog-js 가 이미 전송 안 함 — 따로 표시 불필요
     const internal = internalFlagFromSearch(window.location.search);
     if (internal !== null) posthog.register({ is_internal: internal });
+    // 웹 온보딩 A안 — 신규만 'A' (없으면 기존 흐름). 네이티브 1.1.0 과 같은 슈퍼 속성.
+    const variant = ensureOnboardingVariant();
+    if (variant) posthog.register({ onboarding_variant: variant });
 
     trackSessionStartedOnce();
   }, []);
