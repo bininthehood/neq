@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   ensureSessionAnalyticsState,
+  internalFlagFromSearch,
   NEQ_SESSION_ID_KEY,
   NEQ_SESSION_STARTED_KEY,
 } from "../activation-analytics";
@@ -42,5 +43,14 @@ describe("ensureSessionAnalyticsState", () => {
       sessionId: "sess_existing",
       shouldTrackSessionStarted: false,
     });
+  });
+});
+
+describe("internalFlagFromSearch", () => {
+  it("internal=1 / internal=0 / 없음", () => {
+    expect(internalFlagFromSearch("?internal=1")).toBe(true);
+    expect(internalFlagFromSearch("?utm_source=x&internal=0")).toBe(false);
+    expect(internalFlagFromSearch("")).toBeNull();
+    expect(internalFlagFromSearch("?internal=yes")).toBeNull();
   });
 });
