@@ -20,10 +20,11 @@
  *  - native vs web 분리 ($lib property)
  */
 import { writeFileSync } from "node:fs";
+import path from "node:path";
 
 const PH_HOST = (process.env.POSTHOG_HOST || "https://us.i.posthog.com").replace(/\/$/, "");
 const PH_PROJECT_ID = process.env.POSTHOG_PROJECT_ID;
-const PH_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY;
+const PH_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY || process.env.POSTHOG_PAT;
 
 if (!PH_PROJECT_ID || !PH_API_KEY) {
   console.error("[release-readiness] missing POSTHOG_PROJECT_ID or POSTHOG_PERSONAL_API_KEY");
@@ -309,11 +310,12 @@ async function main() {
 
   lines.push("---");
   lines.push("");
-  lines.push("_생성: `scripts/posthog-release-readiness.ts`. W5 일상 점검은 `posthog-gate-check.yml` 참조._");
+  lines.push("_생성: `scripts/posthog-release-readiness.ts`. W5 일상 점검은 `scripts/posthog-gate-check.ts` 참조._");
 
   const md = lines.join("\n");
-  console.log(md);
-  writeFileSync("posthog-release-readiness-result.md", md);
+  const out = path.join(process.env.POSTHOG_REPORT_DIR || ".", "posthog-release-readiness-result.md");
+  writeFileSync(out, md, { mode: 0o600 });
+  console.log(`[release-readiness] wrote ${out}`);
 }
 
 main().catch((e) => {

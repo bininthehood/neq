@@ -18,7 +18,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { checkDbGuard } from "./lib/db-guard";
 import { resolveBatchTarget } from "./lib/batch-target";
-import { queueKey, selectQueueForGuard, type CrawlQueueRow as QueueRow } from "./lib/crawl-queue";
+import { chunked, queueKey, selectQueueForGuard, type CrawlQueueRow as QueueRow } from "./lib/crawl-queue";
 import {
   TmdbNotFoundError,
   RateLimiter,
@@ -143,12 +143,12 @@ async function loadExistingQueueKeys(admin: SupabaseClient, rows: QueueRow[]): P
   const existing = new Set<string>();
   for (const mediaType of ["movie", "tv"] as const) {
     const ids = rows.filter((row) => row.media_type === mediaType).map((row) => row.tmdb_id);
-    for (let i = 0; i < ids.length; i += 100) {
+    for (const chunk of chunked(ids)) {
       const { data, error } = await admin
         .from("tmdb_metadata")
         .select("tmdb_id, media_type")
         .eq("media_type", mediaType)
-        .in("tmdb_id", ids.slice(i, i + 100));
+        .in("tmdb_id", chunk);
       if (error) throw new Error(`기존 metadata 조회 실패: ${error.message}`);
       for (const row of data ?? []) existing.add(queueKey(row as QueueRow));
     }
@@ -224,13 +224,14 @@ async function clearQueueSuccess(
   for (const mediaType of ["movie", "tv"] as const) {
     const typeIds = ids.filter(([, t]) => t === mediaType).map(([id]) => id);
     if (typeIds.length === 0) continue;
-    const { error } = await admin
-      .from("tmdb_crawl_queue")
-      .delete()
-      .eq("media_type", mediaType)
-      .in("tmdb_id", typeIds);
-    if (error) {
-      console.error(`[tmdb-bulk-crawl] 큐 삭제 실패 (${mediaType}):`, error.message);
+    // 실패를 삼키면 같은 행이 큐 맨 앞에 남아 매회 다시 가져온다 → throw 로 배치를 실패 처리
+    for (const chunk of chunked(typeIds)) {
+      const { error } = await admin
+        .from("tmdb_crawl_queue")
+        .delete()
+        .eq("media_type", mediaType)
+        .in("tmdb_id", chunk);
+      if (error) throw new Error(`큐 삭제 실패 (${mediaType}): ${error.message}`);
     }
   }
 }
@@ -245,8 +246,7 @@ async function purgeNotFound(admin: SupabaseClient, rows: QueueRow[]): Promise<v
   if (rows.length === 0) return;
   for (const mediaType of ["movie", "tv"] as const) {
     const ids = rows.filter((row) => row.media_type === mediaType).map((row) => row.tmdb_id);
-    for (let i = 0; i < ids.length; i += 100) {
-      const chunk = ids.slice(i, i + 100);
+    for (const chunk of chunked(ids)) {
       for (const table of ["tmdb_metadata", "tmdb_catalog", "tmdb_crawl_queue"]) {
         const { error } = await admin.from(table).delete().eq("media_type", mediaType).in("tmdb_id", chunk);
         if (error) console.error(`[tmdb-bulk-crawl] 404 제거 실패 (${table}/${mediaType}):`, error.message);

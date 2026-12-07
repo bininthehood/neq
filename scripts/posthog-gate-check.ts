@@ -1,21 +1,22 @@
 /**
  * W5 게이트 4지표 daily 체크 (HogQL API).
  *
- * 출력: `posthog-gate-result.md` (workflow 의 다음 step 이 gh issue comment 로 발송).
- * 호출처: `.github/workflows/posthog-gate-check.yml` (매일 09:00 UTC).
+ * 출력: `$POSTHOG_REPORT_DIR/posthog-gate-<날짜>.md` (기본 현재 폴더). 공개 로그·이슈에는 남기지 않는다.
+ * 호출처: 집 배치 `scripts/local-mirror-daily.ts` (매일 03:00 KST). 2026-12-07 GH Actions 에서 이전.
  *
  * 환경 변수:
- *  - POSTHOG_PERSONAL_API_KEY (필수, read 권한)
+ *  - POSTHOG_PERSONAL_API_KEY 또는 POSTHOG_PAT (필수, read 권한)
  *  - POSTHOG_PROJECT_ID (필수)
  *  - POSTHOG_HOST (선택, 기본 https://us.i.posthog.com)
  */
 import { writeFileSync } from "node:fs";
+import path from "node:path";
 
 // GH Actions 에서 secret 미등록 시 환경변수가 빈 문자열로 set 됨. `??` 는 undefined 만
 // 대체하므로 빈 문자열을 보존 → URL 조립 실패. `||` 로 falsy 모두 default 적용.
 const PH_HOST = (process.env.POSTHOG_HOST || "https://us.i.posthog.com").replace(/\/$/, "");
 const PH_PROJECT_ID = process.env.POSTHOG_PROJECT_ID;
-const PH_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY;
+const PH_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY || process.env.POSTHOG_PAT;
 
 if (!PH_PROJECT_ID || !PH_API_KEY) {
   console.error("[gate-check] missing POSTHOG_PROJECT_ID or POSTHOG_PERSONAL_API_KEY");
@@ -162,11 +163,12 @@ async function main() {
     `| /saved 재방문율 14일 (\$pageview 폴백) | 참고 | ${fmt(rev1bPct, "%")} (${urev1b}/${u1b}) | — |`,
     `| Bridge → Discover 전환율 14일 | ≥ 80% | ${fmt(convPct, "%")} (${completed}/${shown}) | ${pass(convN, "gte", 80)} |`,
     "",
-    "_자동 생성 — `.github/workflows/posthog-gate-check.yml`. 산출물: `_workspace/posthog-w5-gate-queries-2026-05-13.md`_",
+    "_생성: `scripts/posthog-gate-check.ts`. 산출물: `_workspace/posthog-w5-gate-queries-2026-05-13.md`_",
   ].join("\n");
 
-  console.log(md);
-  writeFileSync("posthog-gate-result.md", md);
+  const out = path.join(process.env.POSTHOG_REPORT_DIR || ".", `posthog-gate-${today}.md`);
+  writeFileSync(out, md, { mode: 0o600 });
+  console.log(`[gate-check] wrote ${out}`);
 }
 
 main().catch((e) => {

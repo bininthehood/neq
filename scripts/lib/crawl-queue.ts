@@ -22,3 +22,12 @@ export function selectQueueForGuard<T extends CrawlQueueRow>(
     : rows;
   return eligible.toSorted((a, b) => Number(existing.has(queueKey(b))) - Number(existing.has(queueKey(a))));
 }
+
+/** PostgREST puts `in.(...)` filters in the URL; local Kong rejects ~2000 ids with "URI too long". */
+export const IN_FILTER_CHUNK = 100;
+
+export function chunked<T>(items: T[], size = IN_FILTER_CHUNK): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}

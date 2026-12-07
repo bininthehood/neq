@@ -9,10 +9,11 @@
  *     npx tsx scripts/posthog-stage-timings.ts
  */
 import { writeFileSync } from "node:fs";
+import path from "node:path";
 
 const PH_HOST = (process.env.POSTHOG_HOST || "https://us.i.posthog.com").replace(/\/$/, "");
 const PH_PROJECT_ID = process.env.POSTHOG_PROJECT_ID;
-const PH_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY;
+const PH_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY || process.env.POSTHOG_PAT;
 
 if (!PH_PROJECT_ID || !PH_API_KEY) {
   console.error("[stage-timings] missing POSTHOG_PROJECT_ID or POSTHOG_PERSONAL_API_KEY");
@@ -184,8 +185,9 @@ async function main() {
   lines.push("");
 
   const md = lines.join("\n");
-  console.log(md);
-  writeFileSync("posthog-stage-timings-result.md", md);
+  const out = path.join(process.env.POSTHOG_REPORT_DIR || ".", "posthog-stage-timings-result.md");
+  writeFileSync(out, md, { mode: 0o600 });
+  console.log(`[stage-timings] wrote ${out}`);
 }
 
 main().catch((e) => {
