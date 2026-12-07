@@ -2,14 +2,14 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { hasOnboarded, getSaved } from "@/lib/store";
+import { needsLegacyOnboarding } from "@/lib/onboarding-a";
 
 export default function Home() {
   const router = useRouter();
 
   useEffect(() => {
-    const saved = getSaved();
-    if (!hasOnboarded() && saved.length === 0) {
+    // 온보딩 A안 — 신규도 바로 발견 카드. 옛 9화면 온보딩은 A안을 끈 경우에만.
+    if (needsLegacyOnboarding()) {
       router.replace("/onboarding");
     } else {
       router.replace("/discover");

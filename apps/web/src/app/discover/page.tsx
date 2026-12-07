@@ -32,6 +32,21 @@ import DiscoverDeck from "@/components/discover/DiscoverDeck";
 import { useSync } from "@/hooks/useSync";
 import { usePersona } from "@/contexts/PersonaContext";
 import { useToast } from "@neq/design";
+import {
+  consumeOnce,
+  decideSavePrompt,
+  getHintsDone,
+  getPromptFlags,
+  isOnboardingA,
+  markHintDone,
+  markPromptDone,
+  msSinceOpen,
+  needsLegacyOnboarding,
+  nextHint,
+  type HintStep,
+  type SavePrompt,
+} from "@/lib/onboarding-a";
+import { CardHint, OttPromptSheet, TastePromptSheet, TasteSurveyOverlay } from "@/components/discover/OnboardingAPrompts";
 
 const metaInfo = (r: Recommendation) => [
   getPrimaryCountryName(r.country),
@@ -82,6 +97,43 @@ export default function DiscoverPage() {
   // 참조 중이라 false 고정 상수로 유지. 향후 다른 트리거(long-press 등) 도입 시 setter 부활.
   const [immersive] = useState(false);
   const [rewinding, setRewinding] = useState(false);
+  // 웹 온보딩 A안 (lib/onboarding-a.ts) — 첫 방문 바로 카드 + 카드 위 힌트 + 저장 뒤 제안
+  const isARef = useRef(false);
+  const [isA, setIsA] = useState(false);
+  const cardsSeenRef = useRef(0);
+  const [cardsSeen, setCardsSeen] = useState(0);
+  const [hintsDone, setHintsDone] = useState<HintStep[]>([]);
+  const [savePrompt, setSavePrompt] = useState<SavePrompt>(null);
+  const [tasteSurveyOpen, setTasteSurveyOpen] = useState(false);
+  // 함수 선언 — 아래 nextCard·저장 콜백에서 쓰므로 위에 둔다 (ref·setter 만 사용)
+  function completeHint(step: HintStep) {
+    if (!isARef.current) return;
+    const next = markHintDone(step);
+    if (!next) return;
+    setHintsDone(next);
+    track("tutorial_completed", { step, cards_seen: cardsSeenRef.current });
+  }
+  /** A안 첫 저장 계측 + 저장 뒤 제안. 띄울 제안을 돌려준다 (OTT 시트면 첫 저장 토스트 생략 — 시트 버튼을 덮음). */
+  function afterSave(method: "swipe_down" | "button" | "detail_save_button"): SavePrompt {
+    if (!isARef.current) return null;
+    const savesCount = getSaved().length;
+    if (consumeOnce("first_save")) {
+      track("first_save", { ms_since_open: msSinceOpen(), cards_seen: cardsSeenRef.current, method });
+    }
+    const prompt = decideSavePrompt({
+      isVariantA: true,
+      savesCount,
+      ...getPromptFlags(),
+      hasOtt: getAccountPrefs().subscribedOtt.length > 0,
+    });
+    if (!prompt) return null;
+    // 저장 흡수 모션(480ms)이 끝난 뒤에 띄운다
+    setTimeout(() => {
+      setSavePrompt(prompt);
+      track(prompt === "ott" ? "ott_prompt_shown" : "taste_prompt_shown", { saves_count: savesCount });
+    }, 700);
+    return prompt;
+  }
 
   const rec = useRecommendations();
   const detail = useDetailSheet();
@@ -246,6 +298,11 @@ export default function DiscoverPage() {
       providers_count: current.providers.length,
       saved: savedIds.has(current.tmdbId),
     });
+    cardsSeenRef.current += 1;
+    setCardsSeen(cardsSeenRef.current);
+    if (isARef.current && consumeOnce("first_card")) {
+      track("first_card_viewed", { ms_since_open: msSinceOpen(), tmdb_id: current.tmdbId, source: "discover_stack" });
+    }
   }, [current, topIdx, filtered.length, savedIds]);
 
   // --- nextCard ---
@@ -266,6 +323,7 @@ export default function DiscoverPage() {
     }
     // TutorialFlow v3 — 좌 스와이프 신호 emit
     setLeftSwipeCount((c) => c + 1);
+    completeHint("swipe_left");
     // 남은 10개 이하 → 다음 배치 백그라운드 프리페치
     if (topIdx >= filtered.length - 10 && !rec.prefetching) {
       rec.prefetchNextBatch();
@@ -332,6 +390,7 @@ export default function DiscoverPage() {
     detail.openDetail(originRect);
     // TutorialFlow v3 — Detail 진입 신호 emit (탭/액션바/키보드 등 모든 source 포함)
     setDetailOpenCount((c) => c + 1);
+    completeHint("tap");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topIdx, filtered.length, detail.openDetail]);
 
@@ -378,12 +437,14 @@ export default function DiscoverPage() {
     const { isFirstSave } = trackCardSaved({ tmdb_id: id, title: current.title, source: reason });
     addSaved(current);
     setSavedIds((s) => new Set(s).add(id));
+    const prompt = afterSave(reason);
     if (isFirstSave) {
       setSaveHintVisible(false);
-      toast.show("first-save", { onAction: () => router.push("/saved") });
+      if (prompt !== "ott") toast.show("first-save", { onAction: () => router.push("/saved") });
     }
     // TutorialFlow v3 — save 신호 emit (swipe-down 또는 button 둘 다 카운트)
     setSaveActionCount((c) => c + 1);
+    completeHint("swipe_down");
     setSaveAbsorbing(true);
     setSaveFlash(true);
     swipe.setSwiping(true);
@@ -482,10 +543,11 @@ export default function DiscoverPage() {
       });
       addSaved(r);
       setSavedIds((s) => new Set(s).add(id));
+      const prompt = afterSave("detail_save_button");
       if (isFirstSave) {
         // 첫 저장 reward — undo 대신 Saved 진입 action (자동 이동 없음).
         setSaveHintVisible(false);
-        toast.show("first-save", { onAction: () => router.push("/saved") });
+        if (prompt !== "ott") toast.show("first-save", { onAction: () => router.push("/saved") });
         return;
       }
       toast.show("save", {
@@ -534,13 +596,17 @@ export default function DiscoverPage() {
   // --- effects ---
   useEffect(() => {
     const saved = getSaved();
-    if (!hasOnboarded() && saved.length === 0) {
+    if (needsLegacyOnboarding()) {
       router.replace("/onboarding");
       return;
     }
+    const variantA = isOnboardingA();
+    isARef.current = variantA;
     /* eslint-disable react-hooks/set-state-in-effect --
        mount-only setup: localStorage 검사 → rec 로드 + saved IDs 동기화.
        SSR 에서 hasOnboarded/getSaved 접근 불가 → 정통 mount-effect 패턴. */
+    setIsA(variantA);
+    setHintsDone(getHintsDone());
     setMounted(true);
     rec.loadRecs("all", "all");
     setSavedIds(new Set(saved.map((s) => s.recommendation.tmdbId)));
@@ -627,7 +693,7 @@ export default function DiscoverPage() {
     const v3Done = localStorage.getItem("tutorialV3Shown") === "1";
     const v2Done = localStorage.getItem("neq_coach_v2_shown") === "1";
     // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR-safe mount-only localStorage 읽기.
-    setTutorialEligible(!v3Done && !v2Done);
+    setTutorialEligible(!v3Done && !v2Done && !isOnboardingA());
   }, []);
   // 첫 카드 로드되면 tutorial 활성화. (eligible=false 면 무시)
   useEffect(() => {
@@ -683,6 +749,33 @@ export default function DiscoverPage() {
     track("filter_changed", { kind: "my_ott_setup_cta", value: "tap" });
     router.push("/profile");
   }, [router]);
+
+  // --- 온보딩 A안: 힌트 완료 · 저장 뒤 제안 ---
+
+
+  const currentHint = isA && !detail.showDetail && !savePrompt ? nextHint(hintsDone, cardsSeen) : null;
+  const lastHintShownRef = useRef<HintStep | null>(null);
+  useEffect(() => {
+    if (!currentHint || lastHintShownRef.current === currentHint) return;
+    lastHintShownRef.current = currentHint;
+    track("tutorial_step_shown", { step: currentHint, cards_seen: cardsSeenRef.current });
+  }, [currentHint]);
+
+
+  function closeSavePrompt(kind: "ott" | "taste", outcome: "completed" | "dismissed" | "accepted") {
+    markPromptDone(kind);
+    setSavePrompt(null);
+    const event =
+      kind === "ott"
+        ? outcome === "completed" ? "ott_prompt_completed" : "ott_prompt_dismissed"
+        : outcome === "accepted" ? "taste_prompt_accepted" : "taste_prompt_dismissed";
+    track(event, {
+      saves_count: getSaved().length,
+      ...(event === "ott_prompt_completed" ? { providers_count: getAccountPrefs().subscribedOtt.length } : {}),
+    });
+    if (kind === "ott" && outcome === "completed") setSubscribedOtt(getAccountPrefs().subscribedOtt);
+    if (outcome === "accepted") setTasteSurveyOpen(true);
+  }
 
   // --- shared props ---
   const chipsProps = {
@@ -842,7 +935,7 @@ export default function DiscoverPage() {
       >
         {/* Zero-saved quiet hint — save 버튼(우측) 방향 정렬, 카드/포스터 위 미덮음.
             튜토리얼 진행 중엔 중복 안내라 숨김. */}
-        {saveHintVisible && !tutorialActive && (
+        {saveHintVisible && !tutorialActive && !isA && (
           <div
             className="px-5 pb-1 text-right"
             style={{
@@ -902,6 +995,24 @@ export default function DiscoverPage() {
             detailOpenCount,
           }}
           onClose={handleTutorialClose}
+        />
+      )}
+      {currentHint && <CardHint step={currentHint} />}
+      {savePrompt === "ott" && (
+        <OttPromptSheet onDone={() => closeSavePrompt("ott", "completed")} onDismiss={() => closeSavePrompt("ott", "dismissed")} />
+      )}
+      {savePrompt === "taste" && (
+        <TastePromptSheet onAccept={() => closeSavePrompt("taste", "accepted")} onDismiss={() => closeSavePrompt("taste", "dismissed")} />
+      )}
+      {tasteSurveyOpen && (
+        <TasteSurveyOverlay
+          onComplete={() => {
+            setTasteSurveyOpen(false);
+            persona.refresh();
+            setTopIdx(0);
+            rec.loadRecs("all", "all");
+          }}
+          onCancel={() => setTasteSurveyOpen(false)}
         />
       )}
       {current && detail.showDetail && <DetailSheet rec={current} showDetail={detail.showDetail} detailY={detail.detailY}
