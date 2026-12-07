@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { IconClose } from "./Icons";
 
 export default function InstallBanner() {
@@ -9,6 +10,7 @@ export default function InstallBanner() {
   const [platform, setPlatform] = useState<"ios" | "android" | null>(null);
   const [canInstall, setCanInstall] = useState(false);
   const deferredPrompt = useRef<Event | null>(null);
+  const pathname = usePathname();
 
   useEffect(() => {
     if (window.matchMedia("(display-mode: standalone)").matches) return;
@@ -55,7 +57,9 @@ export default function InstallBanner() {
     localStorage.setItem("neq_install_dismissed", String(Date.now()));
   };
 
-  if (!show) return null;
+  // 온보딩은 하단 고정 CTA(시작하기·다음·맞아요) 흐름 — 배너(fixed bottom-20)가
+  // 버튼을 덮어 iOS Safari 신규가 첫 카드까지 못 가던 문제. 온보딩 끝난 뒤 노출.
+  if (!show || pathname?.startsWith("/onboarding")) return null;
 
   return (
     <div
