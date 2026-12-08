@@ -2,7 +2,7 @@
   "expo": {
     "name": "neq,",
     "slug": "neko-native",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,6 +16,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.neq.app",
       "buildNumber": "62",
+      "icon": "./assets/neq.icon",
       "splash": {
         "image": "./assets/splash-icon-light.png",
         "resizeMode": "contain",
@@ -29,6 +30,7 @@
         "applinks:neq.me"
       ],
       "infoPlist": {
+        "CFBundleDisplayName": "네크",
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDevelopmentRegion": "ko",
         "CFBundleLocalizations": [
@@ -46,7 +48,7 @@
       "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0a0a0a"
+        "backgroundColor": "#071B20"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
