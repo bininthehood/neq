@@ -11,8 +11,10 @@ const full = readFileSync(assets + 'brand/icon.svg');
 const fg = Buffer.from(
   full
     .toString()
+    .replace(/<!--[\s\S]*?-->/, '')
     .replace(/<rect[^>]*\/>/, '')
-    .replace('scale(6.6)', 'scale(5.2)'),
+    .replace(/(<svg[^>]*>)/, '$1<g transform="translate(512 512) scale(0.8) translate(-512 -512)">')
+    .replace('</svg>', '</g></svg>'),
 );
 
 const out = [
