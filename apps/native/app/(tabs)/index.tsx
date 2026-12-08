@@ -28,7 +28,7 @@ import DiscoverHeader from '../../components/DiscoverHeader';
 import DetailSheet from '../../components/DetailSheet';
 import ActionBar, { ACTION_BAR_HEIGHT } from '../../components/ActionBar';
 import { Button } from '../../components/Button';
-import { GlassSurface } from '../../components/GlassSurface';
+import { GlassSurface, ON_INK } from '../../components/GlassSurface';
 import { TAB_BAR_SPACE } from '../../lib/tab-bar';
 import { IconArchive, IconRefresh, IconMoreVertical } from '../../components/Icons';
 import OnboardingStepOTT from '../../components/onboarding/OnboardingStepOTT';
@@ -1968,8 +1968,8 @@ export default function DiscoverScreen() {
             accessibilityLabel="카드 메뉴"
             testID="card-menu-button"
           >
-            <GlassSurface radius={22} />
-            <IconMoreVertical size={18} color={colors.label} />
+            <GlassSurface radius={22} onInk />
+            <IconMoreVertical size={18} color={ON_INK} />
           </Pressable>
         )}
 
