@@ -30,6 +30,7 @@
         "applinks:neq.me"
       ],
       "infoPlist": {
+        "CFBundleDisplayName": "네크",
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDevelopmentRegion": "ko",
         "CFBundleLocalizations": [

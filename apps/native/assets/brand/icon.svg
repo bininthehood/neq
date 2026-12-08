@@ -1,4 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- neq 앱 아이콘 원본 (1.1.1, 2026-12-08 제임스 선택: 눌린 말랑 콤마 + 광택, 꼬리 끝 뾰족). 바탕 #071B20 = 스플래시, 콤마 #58DCCB = 워드마크.
-     PNG 는 scripts/gen-icons.mjs 로 생성. iOS 26+ 는 neq.icon(Icon Composer) 이 정본. -->
-  <rect width="1024" height="1024" fill="#071B20"/><g transform="translate(512 440) scale(1.2)"><path d="M-215 0 C-215 -88 -119 -160 0 -160 C119 -160 215 -88 215 0 C215 130 150 250 -30 312 C40 232 120 152.3 20 159.3 C-30 161.4 -215 95 -215 0 Z" fill="#58DCCB"/></g><ellipse cx="0" cy="0" rx="50" ry="27" fill="#ffffff" fill-opacity="0.85" transform="translate(396 349) rotate(-24)"/></svg>
+  <!-- neq 앱 아이콘 원본 (1.1.1, 2026-12-08 제임스 결정: 워드마크 콤마 글리프 그대로).
+       콤마 패스 = assets/neq-wordmark-final.svg 의 콤마 패스 원본(좌표 그대로, 균일 배율만). 바탕 #071B20 = 스플래시, 콤마 #58DCCB = 워드마크.
+       배치: 무게중심과 외곽 상자 가운데의 중간점을 캔버스 가운데에, 높이 약 500px.
+       PNG 는 scripts/gen-icons.mjs 로 생성. iOS 26+ 는 neq.icon(Icon Composer) 이 정본. -->
+  <rect width="1024" height="1024" fill="#071B20"/>
+  <path fill="#58DCCB" transform="translate(512 512) scale(6.55) translate(-36.2 -57.8)" d="M40 24 C55 24 62 38 58 55 C53 80 36 98 12 118 C28 96 36 82 33 68 C19 71 9 57 13 42 C17 29 28 22 40 24 Z"/>
+</svg>
