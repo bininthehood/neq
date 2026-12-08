@@ -8,7 +8,8 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { colors, radius, spacing, easings, durations, shadowsNative, useThemeColors } from '../lib/tokens';
-import { GlassGroup, GlassSurface, useGlassEnabled } from './GlassSurface';
+import { palette } from '@neq/design';
+import { GlassGroup, GlassSurface, ON_INK, useGlassEnabled } from './GlassSurface';
 import { IconArrowUp, IconShare, IconSave } from './Icons';
 
 interface Props {
@@ -65,14 +66,14 @@ const ActionBar = forwardRef<ComponentRef<typeof View>, Props>(function ActionBa
       <GlassGroup style={styles.wrapInner} spacing={spacing.sm}>
       <View style={styles.left}>
         <JellyPressable style={styles.iconBtn} onPress={onShare} accessibilityRole="button" accessibilityLabel="공유" hitSlop={4}>
-          <GlassSurface radius={18} />
-          <IconShare size={17} color={colors.label} />
+          <GlassSurface radius={18} onInk />
+          <IconShare size={17} color={ON_INK} />
         </JellyPressable>
         {/* 처음 작품으로 — 첫 카드에선 할 일이 없어 숨김(2번째 카드부터). 공유 오른쪽이라 나타나도 공유는 제자리. */}
         {canRewind && (
           <JellyPressable style={styles.iconBtn} onPress={onRewind} accessibilityRole="button" accessibilityLabel="처음으로" hitSlop={4}>
-            <GlassSurface radius={18} />
-            <IconArrowUp size={17} color={colors.label} />
+            <GlassSurface radius={18} onInk />
+            <IconArrowUp size={17} color={ON_INK} />
           </JellyPressable>
         )}
       </View>
@@ -91,14 +92,14 @@ const ActionBar = forwardRef<ComponentRef<typeof View>, Props>(function ActionBa
               ? { backgroundColor: t.lime }
               : glass
                 ? { backgroundColor: 'transparent', shadowOpacity: 0 } // 유리는 그림자 없이(투명 면 그림자 = 오프스크린 렌더)
-                : { backgroundColor: t.surfaceRaised },
+                : { backgroundColor: palette.dark.surfaceRaised }, // 카드 위 = 모드 무관 다크 면(GlassSurface onInk 대체와 같음)
             saveFlash && [styles.saveBtnFlash, { shadowColor: t.lime }],
             saveBtnAnimStyle,
           ]}
         >
-          {/* idle: 유리(대체 raised) 위 시스템 label / active: 라임 채움 위 textInverse */}
-          {!saveActive && glass && <GlassSurface radius={radius.save} />}
-          <IconSave size={24} color={saveActive ? colors.textInverse : colors.label} filled={saveActive} />
+          {/* idle: 카드 위 유리(대체 = 다크 raised) 위 흰색 ON_INK / active: 라임 채움 위 textInverse */}
+          {!saveActive && glass && <GlassSurface radius={radius.save} onInk />}
+          <IconSave size={24} color={saveActive ? colors.textInverse : ON_INK} filled={saveActive} />
         </Animated.View>
       </JellyPressable>
       </GlassGroup>

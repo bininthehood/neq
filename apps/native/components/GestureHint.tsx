@@ -1,9 +1,9 @@
 import { View, Pressable, StyleSheet } from 'react-native';
 import { Text } from './Text';
-import { GlassSurface } from './GlassSurface';
+import { GlassSurface, ON_INK } from './GlassSurface';
 import { IconClose } from './Icons';
 import { HINT_COPY, type HintStep } from '../lib/onboarding';
-import { colors, radius } from '../lib/tokens';
+import { radius } from '../lib/tokens';
 import { fontsV2 } from '@neq/design';
 
 /**
@@ -15,7 +15,7 @@ export default function GestureHint({ step, onClose }: { step: HintStep; onClose
   return (
     <View style={styles.wrap} pointerEvents="box-none" testID={`gesture-hint-${step}`}>
       <View style={styles.pill} pointerEvents="box-none" accessibilityLiveRegion="polite">
-        <GlassSurface radius={radius.toast} />
+        <GlassSurface radius={radius.toast} onInk />
         <Text style={styles.text} accessibilityRole="text">
           {HINT_COPY[step]}
         </Text>
@@ -26,7 +26,7 @@ export default function GestureHint({ step, onClose }: { step: HintStep; onClose
           accessibilityRole="button"
           accessibilityLabel="안내 닫기"
         >
-          <IconClose size={16} color={colors.label} />
+          <IconClose size={16} color={ON_INK} />
         </Pressable>
       </View>
     </View>
@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
   },
   text: {
     flexShrink: 1,
-    color: colors.label,
+    color: ON_INK, // 카드 위 유리 — 모드 무관 흰색 (GlassSurface onInk)
     fontSize: 15,
     fontFamily: fontsV2.bodySemi,
   },
