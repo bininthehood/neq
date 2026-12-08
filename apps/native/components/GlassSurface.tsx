@@ -4,7 +4,7 @@
  * - iOS 26 + Liquid Glass API 가용 + 투명도 줄이기 꺼짐 → `GlassView` clear 프리셋 그대로. 틴트·글자 그림자·
  *   테두리 없음 — 시스템이 그리는 그대로 둔다(2026-12-02 3차, 제임스: "세부 조정 없이 시스템 프리셋").
  *   유리 위 글자·아이콘은 `colors.label`(iOS 시스템 라벨 색, 다크·라이트 자동). 걸린 상태는 굵기·체크로만.
- *   예외 하나: 다크 모드에서만 유리 안쪽에 흰색 12% 서리층(1.1.1, 2026-12-08 제임스 — "다크에서 너무 어둡다").
+ *   예외 하나: 다크 모드에서만 유리 안쪽에 흰색 12% 서리층(1.1.0 OTA, 2026-12-08 제임스 — "다크에서 너무 어둡다").
  * - 그 밖(iOS 26 미만, 투명도 줄이기, Android) → 같은 모양의 불투명 `surfaceRaised` + 부드러운 그림자.
  *   가짜 블러로 흉내 내지 않는다.
  * - 가용성은 OS 버전이 아니라 API 로 판단(DESIGN.md 구현 메모).
@@ -71,7 +71,8 @@ export function GlassSurface({ radius, style }: { radius: number; style?: StyleP
       glassEffectStyle="clear"
       style={[StyleSheet.absoluteFill, { borderRadius: radius }, style]}
     >
-      {dark && <View style={[StyleSheet.absoluteFill, styles.frost, { borderRadius: radius }]} />}
+      {/* 모서리 덮어쓰기(저장 탭 시트 아래 0 등)도 같이 따른다. */}
+      {dark && <View style={[StyleSheet.absoluteFill, styles.frost, { borderRadius: radius }, style]} />}
     </GlassView>
   );
 }
