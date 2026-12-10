@@ -7,7 +7,9 @@
  */
 export type CardFrame = { left: number; top: number; width: number; height: number };
 
-export const CARD_GAP = 7;
+export const CARD_GAP = 14; // 카드 사이 (2026-12-10 협의체 132 피드백, 7 → 14)
+/** 필터 줄이 닫혔을 때 카드 위 끝 — 헤더 바로 아래 */
+export const CARD_TOP_COLLAPSED = 7;
 export const PEEK_ABOVE_TAB = 20;
 const CARD_MIN_TOP = 8;
 
@@ -17,6 +19,20 @@ export function computeCardFrame(w: number, h: number, tabSpace: number): CardFr
   const height = Math.max(0, Math.round(Math.min((w - 12) * 1.5, bottom - CARD_MIN_TOP)));
   const width = Math.round((height * 2) / 3);
   return { left: Math.round((w - width) / 2), top: Math.max(0, Math.round(bottom - height)), width, height };
+}
+
+/**
+ * 필터 줄이 닫혔을 때 카드를 위로 늘리는 양 (2026-12-10 협의체 132). 아래 끝·다음 카드 위치는 그대로,
+ * 위 끝만 헤더 아래(CARD_TOP_COLLAPSED)까지 → 포스터는 cover 로 좌우가 조금 잘린다. 넘김 간격도 같은 양만큼 늘어난다.
+ */
+export function collapsedStretch(f: CardFrame): number {
+  return Math.max(0, f.top - CARD_TOP_COLLAPSED);
+}
+
+/** 늘어난 카드에서 2:3 포스터(cover)의 좌우 잘림 비율 (0~1, 양쪽 합). */
+export function posterCropRatio(width: number, height: number): number {
+  const posterW = (height * 2) / 3;
+  return posterW > width ? 1 - width / posterW : 0;
 }
 
 /** 화면 바탕 블러용 작은 포스터 (TMDB w92). TMDB 경로가 아니면 그대로. */

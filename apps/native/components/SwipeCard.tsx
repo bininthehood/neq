@@ -10,7 +10,7 @@ import { displayProviders } from '../lib/providers';
 import { fontsV2 } from '@neq/design';
 import { colors, palette, radius, shadowsNative, useThemeColors } from '../lib/tokens';
 import { TAB_BAR_SPACE } from '../lib/tab-bar';
-import { computeCardFrame, CARD_GAP, type CardFrame } from '../lib/card-frame';
+import { computeCardFrame, collapsedStretch, CARD_GAP, type CardFrame } from '../lib/card-frame';
 
 /**
  * 1.1.0 숏폼식 세로 피드 (2026-11-27) — 카드 위치를 UI 스레드에서 계산한다.
@@ -41,6 +41,8 @@ interface Props {
   sinkIdxSV: SharedValue<number>;
   sinkP: SharedValue<number>;
   frame: CardFrame | null;
+  /** 필터 줄이 닫혀 카드 위 끝이 늘어난 양 (index 가 보간, feedH 에도 같은 양이 더해짐). 아래 끝은 그대로. */
+  stretchSV?: SharedValue<number>;
 }
 
 type CardCategory = 'movie' | 'series' | 'variety';
@@ -56,7 +58,7 @@ const TOP_INK = ['rgba(4,20,24,0.42)', 'rgba(4,20,24,0)'] as const;
 const HANGUL = /[\u3131-\uD79D]/;
 
 export type { CardFrame };
-export { CARD_GAP };
+export { CARD_GAP, collapsedStretch };
 /** 2:3 카드 + 다음 카드 엿보기 틀 (lib/card-frame.ts). SkeletonCard·index 오버레이가 같은 값을 쓴다. */
 export const cardFrame = (w: number, h: number): CardFrame => computeCardFrame(w, h, TAB_BAR_SPACE);
 /** frame 이 있으면 카드 절대 위치를 그 값으로 (없으면 styles.card 의 꽉 찬 기본값). */
@@ -87,6 +89,7 @@ export default function SwipeCard({
   sinkIdxSV,
   sinkP,
   frame,
+  stretchSV,
 }: Props) {
   const t = useThemeColors(); // Animated.View 색은 hex 만 (lib/tokens.ts Reanimated 규칙)
 
@@ -127,6 +130,14 @@ export default function SwipeCard({
     };
   });
 
+  // 필터 줄 닫힘 — 위 끝만 늘린다 (포스터는 cover 라 좌우가 조금 잘림). 레이아웃 값이라 넘김 매 프레임 style 과 분리해
+  // 늘림이 바뀔 때(250ms)만 갱신한다.
+  const stretchStyle = useAnimatedStyle(() => {
+    const st = stretchSV ? stretchSV.value : 0;
+    if (!frame || !Number.isFinite(st)) return {};
+    return { top: frame.top - st, height: frame.height + st };
+  });
+
   // B' — 엿보는 정도 0(현재 카드)~1(아래 다음 카드). 넘김과 함께 보간돼 올라오며 원래대로 돌아온다.
   const peekP = useDerivedValue(() => {
     'worklet';
@@ -143,7 +154,7 @@ export default function SwipeCard({
 
   return (
     <Animated.View
-      style={[styles.card, frameStyle(frame), { backgroundColor: t.surface }, cardStyle]}
+      style={[styles.card, frameStyle(frame), { backgroundColor: t.surface }, stretchStyle, cardStyle]}
       // refresh-race-2026-06-06 spec 의 카드 시그니처 정확 매칭용
       testID={`swipe-card-${rec.tmdbId}`}
     >
