@@ -5,6 +5,7 @@ import {
   Pressable,
   Share,
   Modal,
+  AccessibilityInfo,
 } from 'react-native';
 import { Text } from '../../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -39,6 +40,7 @@ import ApertureBreathLoader from '../../components/feedback/ApertureBreathLoader
 import { buildSeededMixItems, mergeGenreQueueItems, mixLabelOf } from '../../lib/mix-utils';
 import { prefetchRelated } from '../../lib/data-prefetch';
 import { prefetchPosters } from '../../lib/image-prefetch';
+import { blurPosterUrl } from '../../lib/card-frame';
 import {
   consumePendingMixSeed,
   type MixStartSource,
@@ -152,6 +154,18 @@ export default function DiscoverScreen() {
   // 1.1.0 온보딩 A안 (2026-11-27) — 첫 실행 강제 온보딩 진입 제거. 신규도 바로 이 화면(트렌딩 콜드 스타트).
   // 기존 10단계 화면은 프로필(취향 추가·OTT)과 저장 뒤 제안에서 재사용한다.
   const reducedMotion = useReducedMotion();
+  // B' 화면 바탕 블러 — 투명도 줄이기·대비 증가가 켜지면 단색 바탕 (유리 대체 면과 같은 규칙)
+  const [solidBg, setSolidBg] = useState(false);
+  useEffect(() => {
+    let rt = false;
+    let ic = false;
+    const apply = () => setSolidBg(rt || ic);
+    AccessibilityInfo.isReduceTransparencyEnabled().then((v) => { rt = v; apply(); }).catch(() => {});
+    AccessibilityInfo.isDarkerSystemColorsEnabled().then((v) => { ic = v; apply(); }).catch(() => {});
+    const s1 = AccessibilityInfo.addEventListener('reduceTransparencyChanged', (v) => { rt = v; apply(); });
+    const s2 = AccessibilityInfo.addEventListener('darkerSystemColorsChanged', (v) => { ic = v; apply(); });
+    return () => { s1.remove(); s2.remove(); };
+  }, []);
 
   // 페르소나 전환 — Discover 헤더 chip 에서 사용 (web `DiscoverHeader` 정합).
   const persona = usePersona();
@@ -1198,7 +1212,7 @@ export default function DiscoverScreen() {
     const MENU_W = 220;
     const menuH = inMix ? 60 : 104;
     const W = stackWRef.current || 390;
-    const H = feedH.value || 700;
+    const H = feedBox?.h || 700; // feedH 는 넘김 간격(카드 높이 + 틈)이라 피드 높이는 feedBox
     const left = Math.min(Math.max(x - MENU_W / 2, 12), W - MENU_W - 12);
     const above = y - menuH - 24;
     const top = above >= 12 ? above : Math.min(y + 24, H - menuH - 12);
@@ -1669,11 +1683,15 @@ export default function DiscoverScreen() {
   // 세로 피드 마운트 창 (위치는 SwipeCard worklet 이 index·pageSV 로 계산)
   const windowStart = Math.max(0, activeTopIdx - WINDOW_BEFORE);
   const feedWindow = activeDeck.slice(windowStart, activeTopIdx + WINDOW_AFTER + 1);
-  // 엿보는 자리가 빈 면으로 뜨지 않게 다음 포스터들을 미리 받아 둔다 (B')
-  const nextPosters = activeDeck.slice(activeTopIdx + 1, activeTopIdx + 4).map((r) => r.posterUrl).filter(Boolean).join('|');
+  // B' — 다음 카드 포스터는 창(top+1~+3) 마운트와 upcomingPosterKey(top+4~+6)가 이미 받는다.
+  // 화면 바탕 블러용 작은 포스터(w92)만 다음 3장 미리 받아 넘길 때 바탕이 늦지 않게.
+  const nextBlurKey = activeDeck
+    .slice(activeTopIdx + 1, activeTopIdx + 4)
+    .map((r) => (r.posterUrl ? blurPosterUrl(r.posterUrl) : ''))
+    .join('|');
   useEffect(() => {
-    if (nextPosters) Image.prefetch(nextPosters.split('|')).catch(() => {});
-  }, [nextPosters]);
+    if (nextBlurKey) prefetchPosters(nextBlurKey.split('|'), 3);
+  }, [nextBlurKey]);
   // 3차 — 큐 진행 카운트 총량. mixQueueRef 는 ref 지만 mixPump 가 hydrate 1건마다
   // 리렌더를 일으켜 렌더 시점 값이 최신 (pump effect 참조).
   const mixTotal = inMix ? mixDeck.length + mixQueueRef.current.length : 0;
@@ -1798,9 +1816,9 @@ export default function DiscoverScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* B' — 화면 바탕 = 현재 포스터의 작은 이미지(w92) 블러. 탭바·헤더 유리 뒤로 비친다. 새 이미지가 올 때까지 이전 것을 유지하고 250ms 크로스페이드 */}
       <View style={styles.posterBg} pointerEvents="none">
-        {currentRec?.posterUrl ? (
+        {currentRec?.posterUrl && !solidBg ? (
           <Image
-            source={{ uri: currentRec.posterUrl.replace(/\/w\d+\//, '/w92/') }}
+            source={{ uri: blurPosterUrl(currentRec.posterUrl) }}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             blurRadius={24}
@@ -1839,7 +1857,7 @@ export default function DiscoverScreen() {
         onLayout={(e) => {
           const { width, height } = e.nativeEvent.layout;
           // 넘김 간격 = 카드 높이 + 틈 → 아래에 엿보이던 카드가 그대로 올라온다 (B')
-          feedH.value = cardFrame(width, height).height + CARD_GAP;
+          feedH.value = Math.max(1, cardFrame(width, height).height + CARD_GAP);
           stackWRef.current = width;
           setFeedBox((b) => (b && b.w === width && b.h === height ? b : { w: width, h: height }));
         }}

@@ -108,6 +108,12 @@ export default function SwipeCard({
       scale = 1 - 0.4 * p;
       opacity = p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4;
     }
+    // B' — 위로 떠난 이전 카드(한 칸 위에서 쉼)는 카드 위 여백에 아래 끝이 비치지 않게 마지막 1/4 구간에서 사라진다.
+    // 되돌아올 때는 첫 1/4 구간에서 나타난다. (가라앉는 카드는 위 sink 규칙 그대로)
+    if (!isSinking) {
+      const r = eff - pageSV.value + dragY.value / H;
+      if (r < -0.75) opacity = Math.max(0, (1 + r) * 4);
+    }
     if (isTop && holdSV !== undefined) scale = scale * (1 - 0.04 * safe(holdSV.value));
     if (isTop && pressSV !== undefined) scale = scale * (1 - 0.025 * safe(pressSV.value));
     return {
@@ -125,7 +131,10 @@ export default function SwipeCard({
   const peekP = useDerivedValue(() => {
     'worklet';
     const H = feedH.value > 0 ? feedH.value : 800;
-    const r = index - pageSV.value + dragY.value / H;
+    // 관심 없음으로 한 칸 당겨진 카드도 같은 위치 기준 (cardStyle 의 eff 와 동일)
+    const sinkIdx = sinkIdxSV.value;
+    const eff = sinkIdx >= 0 && index > sinkIdx ? index - 1 : index;
+    const r = eff - pageSV.value + dragY.value / H;
     return Number.isFinite(r) ? Math.min(1, Math.max(0, r)) : 0;
   });
   // 엿보는 카드는 잉크 30% 덮개 + 추천 문구(라임) 칩 숨김

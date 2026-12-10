@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeCardFrame, CARD_GAP, PEEK_ABOVE_TAB } from '../card-frame';
+import { computeCardFrame, blurPosterUrl, CARD_GAP, PEEK_ABOVE_TAB } from '../card-frame';
 
 const TAB = 88; // 홈 인디케이터 기기 TAB_BAR_SPACE (34 − 10 + 64)
 
@@ -17,5 +17,24 @@ describe('computeCardFrame (B\')', () => {
     expect(f.width).toBeLessThanOrEqual(w - 12);
     expect(f.top).toBeGreaterThanOrEqual(8);
     expect(Math.abs(f.left * 2 + f.width - w)).toBeLessThanOrEqual(1);
+  });
+
+  it('피드 높이가 거의 없으면 음수 크기 대신 0', () => {
+    for (const h of [0, 50, 120]) {
+      const f = computeCardFrame(390, h, TAB);
+      expect(f.height).toBeGreaterThanOrEqual(0);
+      expect(f.width).toBeGreaterThanOrEqual(0);
+      expect(f.top).toBeGreaterThanOrEqual(0);
+    }
+  });
+});
+
+describe('blurPosterUrl', () => {
+  it('TMDB 크기 경로를 w92 로', () => {
+    expect(blurPosterUrl('https://image.tmdb.org/t/p/w500/a.jpg')).toBe('https://image.tmdb.org/t/p/w92/a.jpg');
+    expect(blurPosterUrl('https://image.tmdb.org/t/p/original/a.jpg')).toBe('https://image.tmdb.org/t/p/w92/a.jpg');
+  });
+  it('TMDB 가 아니면 그대로', () => {
+    expect(blurPosterUrl('https://example.com/w300/a.jpg')).toBe('https://example.com/w300/a.jpg');
   });
 });

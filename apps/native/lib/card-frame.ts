@@ -13,7 +13,13 @@ const CARD_MIN_TOP = 8;
 
 export function computeCardFrame(w: number, h: number, tabSpace: number): CardFrame {
   const bottom = h - tabSpace - PEEK_ABOVE_TAB - CARD_GAP; // 카드 아래 끝
-  const height = Math.round(Math.min((w - 12) * 1.5, bottom - CARD_MIN_TOP));
+  // 첫 레이아웃 등 높이가 거의 없을 때 음수 크기가 Yoga·넘김 간격으로 새지 않게 0 하한
+  const height = Math.max(0, Math.round(Math.min((w - 12) * 1.5, bottom - CARD_MIN_TOP)));
   const width = Math.round((height * 2) / 3);
   return { left: Math.round((w - width) / 2), top: Math.max(0, Math.round(bottom - height)), width, height };
+}
+
+/** 화면 바탕 블러용 작은 포스터 (TMDB w92). TMDB 경로가 아니면 그대로. */
+export function blurPosterUrl(url: string): string {
+  return url.replace(/(image\.tmdb\.org\/t\/p\/)(w\d+|original)\//, '$1w92/');
 }
