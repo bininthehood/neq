@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeCardFrame, blurPosterUrl, CARD_GAP, PEEK_ABOVE_TAB } from '../card-frame';
+import { computeCardFrame, collapsedLift, blurPosterUrl, CARD_GAP, PEEK_ABOVE_TAB } from '../card-frame';
 
 const TAB = 88; // 홈 인디케이터 기기 TAB_BAR_SPACE (34 − 10 + 64)
 
@@ -26,6 +26,22 @@ describe('computeCardFrame (B\')', () => {
       expect(f.width).toBeGreaterThanOrEqual(0);
       expect(f.top).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe('collapsedLift', () => {
+  it.each([
+    ['15 Plus', 430, 932 - 59 - 48, 96],
+    ['17 Pro', 402, 874 - 62 - 48, 77],
+  ])('%s: 필터 줄 닫힘 → 카드 위 7pt, 엿보기 약 %#', (_n: string, w: number, h: number, peek: number) => {
+    const f = computeCardFrame(w, h, TAB);
+    const lift = collapsedLift(f);
+    expect(f.top - lift).toBe(CARD_GAP);
+    const nextTop = f.top - lift + f.height + CARD_GAP;
+    expect(Math.abs(h - TAB - nextTop - peek)).toBeLessThanOrEqual(1);
+  });
+  it('위 여백이 틈보다 작으면 올리지 않는다', () => {
+    expect(collapsedLift({ left: 0, top: 3, width: 10, height: 15 })).toBe(0);
   });
 });
 

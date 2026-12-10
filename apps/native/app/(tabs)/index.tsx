@@ -18,11 +18,13 @@ import Animated, {
   withSequence,
   Easing,
   cancelAnimation,
+  useAnimatedStyle,
+  useAnimatedReaction,
 } from 'react-native-reanimated';
 import { router, useFocusEffect, usePathname } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { subscribedOttToFilterOTTs } from '@neq/core';
-import SwipeCard, { SaveSticker, cardFrame, CARD_GAP } from '../../components/SwipeCard';
+import SwipeCard, { SaveSticker, cardFrame, CARD_GAP, collapsedLift } from '../../components/SwipeCard';
 import SkeletonCard from '../../components/SkeletonCard';
 import FilterChips, { OTT_OPTIONS } from '../../components/FilterChips';
 import DiscoverHeader from '../../components/DiscoverHeader';
@@ -187,6 +189,10 @@ export default function DiscoverScreen() {
   const feedH = useSharedValue(0);
   // B' — 현재 카드 아래 끝(피드 좌표). 그 아래(엿보는 다음 카드·탭바 위 여백) 터치는 현재 카드 동작에서 제외.
   const cardBottomSV = useSharedValue(Number.MAX_SAFE_INTEGER);
+  // 필터 줄 닫힘 → 카드·액션바·케밥을 헤더 바로 아래로 올리는 양 (협의체 132). 피드 좌표는 그대로, 그리기만 옮긴다.
+  const liftSV = useSharedValue(0);
+  const liftTargetSV = useSharedValue(-2); // -2 = 아직 틀 없음 → 첫 값은 보간 없이
+  const panningSV = useSharedValue(0); // 넘기는 중엔 위치를 바꾸지 않고 손을 뗀 뒤 따라간다
   const deckLenSV = useSharedValue(0);
   // 제스처가 요청한 마지막 topIdx — 이 값과 다른 topIdx commit(처음으로·되돌리기·새 로드·큐 전환)은 점프.
   const gestureTopRef = useRef(0);
@@ -293,10 +299,29 @@ export default function DiscoverScreen() {
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [feedBox, setFeedBox] = useState<{ w: number; h: number } | null>(null);
   const frame = useMemo(() => (feedBox ? cardFrame(feedBox.w, feedBox.h) : null), [feedBox]);
+  // 큐 중엔 큐 바가 칩 줄 자리를 쓰므로 내려간 위치 그대로
+  const liftTarget = frame && !filterBarOpen && !inMix ? collapsedLift(frame) : 0;
+  useEffect(() => {
+    if (frame) liftTargetSV.value = liftTarget;
+  }, [frame, liftTarget, liftTargetSV]);
+  useAnimatedReaction(
+    () => (panningSV.value === 1 ? -1 : liftTargetSV.value),
+    (v, prev) => {
+      if (v < 0 || v === prev) return;
+      // 칩 줄 등장(FILTER_BAR_ENTER)과 같은 250ms·곡선. 첫 틀·동작 줄이기는 즉시.
+      liftSV.value =
+        prev == null || prev === -2 || reducedMotion
+          ? v
+          : withTiming(v, { duration: 250, easing: Easing.bezier(0.25, 1, 0.5, 1) });
+    },
+    [reducedMotion],
+  );
+  const liftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -liftSV.value }] }));
   // 케밥 — 카드 우상단 안쪽. 칩 줄·큐 바가 떠 있으면 그 아래(CARD_MENU_TOP)로 비킨다.
   const kebabAt = frame
     ? {
-        top: filterBarOpen || inMix ? Math.max(CARD_MENU_TOP, frame.top + CARD_MENU_TOP_RAISED) : frame.top + CARD_MENU_TOP_RAISED,
+        // 내려간(칩 줄 열림) 위치 기준. 칩 줄이 닫히면 liftSV 만큼 카드와 함께 올라간다.
+        top: Math.max(CARD_MENU_TOP, frame.top + CARD_MENU_TOP_RAISED),
         right: frame.left + 12,
       }
     : null;
@@ -1183,7 +1208,7 @@ export default function DiscoverScreen() {
     .maxDistance(TAP_MAX_DISTANCE)
     .onBegin((e) => {
       'worklet';
-      if (e.y > cardBottomSV.value) return;
+      if (e.y > cardBottomSV.value - liftSV.value) return;
       pressSV.value = reducedMotion ? 1 : withTiming(1, { duration: 90 });
     })
     .onTouchesUp(() => {
@@ -1195,7 +1220,7 @@ export default function DiscoverScreen() {
       pressSV.value = reducedMotion ? 0 : withTiming(0, { duration: 150 });
     })
     .onStart((e) => {
-      if (e.y > cardBottomSV.value) return; // 엿보는 다음 카드 탭은 현재 카드 상세를 열지 않는다
+      if (e.y > cardBottomSV.value - liftSV.value) return; // 엿보는 다음 카드 탭은 현재 카드 상세를 열지 않는다
       runOnJS(handleCardTap)();
     });
 
@@ -1209,7 +1234,7 @@ export default function DiscoverScreen() {
     .maxDelay(DOUBLE_TAP_MAX_DELAY)
     .maxDistance(TAP_MAX_DISTANCE)
     .onStart((e) => {
-      if (e.y > cardBottomSV.value) return; // 엿보는 다음 카드 위 더블탭은 현재 카드를 저장하지 않는다
+      if (e.y > cardBottomSV.value - liftSV.value) return; // 엿보는 다음 카드 위 더블탭은 현재 카드를 저장하지 않는다
       runOnJS(handleDoubleTap)();
     });
 
@@ -1237,7 +1262,7 @@ export default function DiscoverScreen() {
     .maxDistance(12)
     .onStart((e) => {
       'worklet';
-      if (e.y > cardBottomSV.value) return; // 엿보는 다음 카드 위 길게 누르기는 현재 카드 메뉴를 열지 않는다
+      if (e.y > cardBottomSV.value - liftSV.value) return; // 엿보는 다음 카드 위 길게 누르기는 현재 카드 메뉴를 열지 않는다
       holdSV.value = withSequence(
         withTiming(1, { duration: 110 }),
         withTiming(0, { duration: 190 }),
@@ -1643,6 +1668,7 @@ export default function DiscoverScreen() {
     .onStart(() => {
       // 넘김 보간 중에 다시 잡으면 그 자리에서 손가락이 이어받는다 (빠른 연속 넘김).
       cancelAnimation(pageSV);
+      panningSV.value = 1;
     })
     .onUpdate((e) => {
       // 방향 잠금: 처음 10px 움직인 축으로 고정 (그 전엔 큰 쪽).
@@ -1685,6 +1711,7 @@ export default function DiscoverScreen() {
       settlePage(target);
     })
     .onFinalize(() => {
+      panningSV.value = 0;
       // 취소(시스템 제스처 등)로 끝나도 위치가 어중간하게 남지 않게
       if (dragY.value !== 0) settlePage(pageTargetSV.value);
     });
@@ -1904,9 +1931,9 @@ export default function DiscoverScreen() {
           // 라벨/role 은 SkeletonCard root(progressbar + "추천을 준비하고 있어요")가
           // 단일 보유. wrapper 는 liveRegion 만 — 중복 라벨 제거. E2E 라벨 검출은
           // SkeletonCard root 라벨로 유지됨.
-          <View style={styles.stack} accessibilityLiveRegion="polite">
+          <Animated.View style={[styles.stack, liftStyle]} accessibilityLiveRegion="polite">
             <SkeletonCard frame={frame} />
-          </View>
+          </Animated.View>
         )}
 
         {state === 'error' && (
@@ -1987,6 +2014,7 @@ export default function DiscoverScreen() {
                     sinkIdxSV={sinkIdxSV}
                     sinkP={sinkP}
                     frame={frame}
+                    liftSV={liftSV}
                   />
                 );
               })}
@@ -2009,8 +2037,8 @@ export default function DiscoverScreen() {
             currentRec(=top 카드) 기준 단일 렌더라 뒤 카드/EmptyState 노출 자체가 없음.
             믹스 중엔 숨김 (중첩 믹스는 후속 과제). */}
         {(state === 'ready' || inMix) && cardsToShow.length > 0 && (
-          <Pressable
-            style={[styles.cardMenuBtn, !(filterBarOpen || inMix) && styles.cardMenuBtnRaised, kebabAt && { top: kebabAt.top, right: kebabAt.right }]}
+          <AnimatedPressable
+            style={[styles.cardMenuBtn, !(filterBarOpen || inMix) && styles.cardMenuBtnRaised, kebabAt && { top: kebabAt.top, right: kebabAt.right }, liftStyle]}
             onPress={() => handleCardMenuPress('kebab_menu')}
             hitSlop={8}
             accessibilityRole="button"
@@ -2019,7 +2047,7 @@ export default function DiscoverScreen() {
           >
             <GlassSurface radius={22} onInk />
             <IconMoreVertical size={18} color={ON_INK} />
-          </Pressable>
+          </AnimatedPressable>
         )}
 
         {cardMenuOpen && currentRec && (
@@ -2032,7 +2060,7 @@ export default function DiscoverScreen() {
               testID="card-menu-backdrop"
             />
             <View
-              style={[styles.cardMenu, !(filterBarOpen || inMix) && styles.cardMenuRaised, kebabAt && { top: kebabAt.top + 52, right: kebabAt.right }, cardMenuAt && { top: cardMenuAt.top, left: cardMenuAt.left, right: undefined, width: 220 }]}
+              style={[styles.cardMenu, !(filterBarOpen || inMix) && styles.cardMenuRaised, kebabAt && { top: kebabAt.top + 52 - liftTarget, right: kebabAt.right }, cardMenuAt && { top: cardMenuAt.top, left: cardMenuAt.left, right: undefined, width: 220 }]}
               testID="card-menu"
             >
               <GlassSurface radius={radius.toast} />
@@ -2165,10 +2193,11 @@ export default function DiscoverScreen() {
             (web 은 loading/error/empty 를 전체화면 컴포넌트로 early-return 하므로 ready
             상태의 ActionBar 가 항상 렌더 — 구조상 jank 가 없다. native 는 같은
             SafeAreaView 안에서 분기하므로 slot 고정으로 동등 효과를 만든다.) */}
-        <View
+        <Animated.View
           style={[
             styles.actionBarSlot,
             frame && feedBox && { left: frame.left, right: frame.left, bottom: feedBox.h - frame.top - frame.height },
+            liftStyle,
           ]}
           pointerEvents="box-none"
         >
@@ -2184,7 +2213,7 @@ export default function DiscoverScreen() {
               onToggleSave={toggleLike}
             />
           )}
-        </View>
+        </Animated.View>
 
       </View>
 
@@ -2323,6 +2352,7 @@ export default function DiscoverScreen() {
   );
 }
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 // 칩 줄(top 8 + 높이 44) 아래 케밥 버튼. 칩 줄이 숨으면 카드 위 14 로 올라간다.
 const CARD_MENU_TOP = 60;
 const CARD_MENU_TOP_RAISED = 14;

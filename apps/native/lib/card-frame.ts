@@ -19,6 +19,14 @@ export function computeCardFrame(w: number, h: number, tabSpace: number): CardFr
   return { left: Math.round((w - width) / 2), top: Math.max(0, Math.round(bottom - height)), width, height };
 }
 
+/**
+ * 필터 줄이 닫혔을 때 카드를 올리는 양 (2026-12-10 협의체 132). 카드는 헤더 바로 아래(CARD_GAP)로 올라가고
+ * 크기·넘김 간격은 그대로라 그만큼 다음 카드 엿보기가 커진다 (15 Plus 약 96pt·17 Pro 약 77pt).
+ */
+export function collapsedLift(f: CardFrame): number {
+  return Math.max(0, f.top - CARD_GAP);
+}
+
 /** 화면 바탕 블러용 작은 포스터 (TMDB w92). TMDB 경로가 아니면 그대로. */
 export function blurPosterUrl(url: string): string {
   return url.replace(/(image\.tmdb\.org\/t\/p\/)(w\d+|original)\//, '$1w92/');

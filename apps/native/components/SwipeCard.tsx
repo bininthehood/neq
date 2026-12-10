@@ -10,7 +10,7 @@ import { displayProviders } from '../lib/providers';
 import { fontsV2 } from '@neq/design';
 import { colors, palette, radius, shadowsNative, useThemeColors } from '../lib/tokens';
 import { TAB_BAR_SPACE } from '../lib/tab-bar';
-import { computeCardFrame, CARD_GAP, type CardFrame } from '../lib/card-frame';
+import { computeCardFrame, collapsedLift, CARD_GAP, type CardFrame } from '../lib/card-frame';
 
 /**
  * 1.1.0 숏폼식 세로 피드 (2026-11-27) — 카드 위치를 UI 스레드에서 계산한다.
@@ -41,6 +41,8 @@ interface Props {
   sinkIdxSV: SharedValue<number>;
   sinkP: SharedValue<number>;
   frame: CardFrame | null;
+  /** 필터 줄이 닫혀 카드가 올라간 양 (index 가 보간). 넘김 간격과 무관한 전체 오프셋. */
+  liftSV?: SharedValue<number>;
 }
 
 type CardCategory = 'movie' | 'series' | 'variety';
@@ -56,7 +58,7 @@ const TOP_INK = ['rgba(4,20,24,0.42)', 'rgba(4,20,24,0)'] as const;
 const HANGUL = /[\u3131-\uD79D]/;
 
 export type { CardFrame };
-export { CARD_GAP };
+export { CARD_GAP, collapsedLift };
 /** 2:3 카드 + 다음 카드 엿보기 틀 (lib/card-frame.ts). SkeletonCard·index 오버레이가 같은 값을 쓴다. */
 export const cardFrame = (w: number, h: number): CardFrame => computeCardFrame(w, h, TAB_BAR_SPACE);
 /** frame 이 있으면 카드 절대 위치를 그 값으로 (없으면 styles.card 의 꽉 찬 기본값). */
@@ -87,6 +89,7 @@ export default function SwipeCard({
   sinkIdxSV,
   sinkP,
   frame,
+  liftSV,
 }: Props) {
   const t = useThemeColors(); // Animated.View 색은 hex 만 (lib/tokens.ts Reanimated 규칙)
 
@@ -118,7 +121,7 @@ export default function SwipeCard({
     if (isTop && pressSV !== undefined) scale = scale * (1 - 0.025 * safe(pressSV.value));
     return {
       transform: [
-        { translateY: safe(ty) },
+        { translateY: safe(ty - (liftSV ? liftSV.value : 0)) },
         { scale: safe(scale, 1) },
       ],
       opacity: safe(opacity, 1),
