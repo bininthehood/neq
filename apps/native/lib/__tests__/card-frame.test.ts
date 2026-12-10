@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeCardFrame, collapsedLift, blurPosterUrl, CARD_GAP, PEEK_ABOVE_TAB } from '../card-frame';
+import { computeCardFrame, collapsedStretch, posterCropRatio, blurPosterUrl, CARD_GAP, CARD_TOP_COLLAPSED, PEEK_ABOVE_TAB } from '../card-frame';
 
 const TAB = 88; // 홈 인디케이터 기기 TAB_BAR_SPACE (34 − 10 + 64)
 
@@ -29,19 +29,29 @@ describe('computeCardFrame (B\')', () => {
   });
 });
 
-describe('collapsedLift', () => {
+describe('collapsedStretch', () => {
   it.each([
-    ['15 Plus', 430, 932 - 59 - 48, 96],
-    ['17 Pro', 402, 874 - 62 - 48, 77],
-  ])('%s: 필터 줄 닫힘 → 카드 위 7pt, 엿보기 약 %#', (_n: string, w: number, h: number, peek: number) => {
+    ['15 Plus', 430, 932 - 59 - 48, 69, 0.099],
+    ['17 Pro', 402, 874 - 62 - 48, 50, 0.079],
+  ])('%s: 필터 줄 닫힘 → 위 끝만 헤더 아래 7pt (늘림 %ipt, 포스터 좌우 잘림 ≈%f)', (_n: string, w: number, h: number, stretch: number, crop: number) => {
     const f = computeCardFrame(w, h, TAB);
-    const lift = collapsedLift(f);
-    expect(f.top - lift).toBe(CARD_GAP);
-    const nextTop = f.top - lift + f.height + CARD_GAP;
-    expect(Math.abs(h - TAB - nextTop - peek)).toBeLessThanOrEqual(1);
+    const s = collapsedStretch(f);
+    expect(s).toBe(stretch);
+    expect(f.top - s).toBe(CARD_TOP_COLLAPSED);
+    expect(posterCropRatio(f.width, f.height + s)).toBeCloseTo(crop, 3);
   });
-  it('위 여백이 틈보다 작으면 올리지 않는다', () => {
-    expect(collapsedLift({ left: 0, top: 3, width: 10, height: 15 })).toBe(0);
+  it('위 여백이 7pt 이하면 늘리지 않는다 (SE 포함)', () => {
+    expect(collapsedStretch({ left: 0, top: 7, width: 10, height: 15 })).toBe(0);
+    expect(collapsedStretch({ left: 0, top: 3, width: 10, height: 15 })).toBe(0);
+    expect(collapsedStretch(computeCardFrame(375, 667 - 20 - 48, TAB))).toBe(1);
+  });
+});
+
+describe('posterCropRatio', () => {
+  it('2:3 이하 높이면 잘림 0, 세로로 길면 좌우 잘림', () => {
+    expect(posterCropRatio(400, 600)).toBe(0);
+    expect(posterCropRatio(400, 500)).toBe(0);
+    expect(posterCropRatio(400, 700)).toBeCloseTo(1 / 7, 6);
   });
 });
 

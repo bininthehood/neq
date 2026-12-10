@@ -25,7 +25,7 @@ import Animated, {
 import { router, useFocusEffect, usePathname } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { subscribedOttToFilterOTTs } from '@neq/core';
-import SwipeCard, { SaveSticker, cardFrame, CARD_GAP, collapsedLift } from '../../components/SwipeCard';
+import SwipeCard, { SaveSticker, cardFrame, CARD_GAP, collapsedStretch } from '../../components/SwipeCard';
 import SkeletonCard from '../../components/SkeletonCard';
 import FilterChips, { OTT_OPTIONS } from '../../components/FilterChips';
 import DiscoverHeader from '../../components/DiscoverHeader';
@@ -187,15 +187,17 @@ export default function DiscoverScreen() {
   // pageTargetSV = 넘김이 향하는 페이지. 제스처 worklet 이 먼저 옮기고 React topIdx 는 마운트 창만 정한다.
   const pageSV = useSharedValue(0);
   const pageTargetSV = useSharedValue(0);
-  const feedH = useSharedValue(0);
+  // 넘김 간격 = 카드 높이 + 틈. 필터 줄이 닫혀 카드가 늘어나면 같은 양만큼 늘어 다음 카드 자리는 그대로.
+  const feedBaseSV = useSharedValue(0);
   // B' — 현재 카드 아래 끝(피드 좌표). 그 아래(엿보는 다음 카드·탭바 위 여백) 터치는 현재 카드 동작에서 제외.
   const cardBottomSV = useSharedValue(Number.MAX_SAFE_INTEGER);
-  // 필터 줄 닫힘 → 카드·액션바·케밥을 헤더 바로 아래로 올리는 양 (협의체 132). 피드 좌표는 그대로, 그리기만 옮긴다.
-  // openSV 0(닫힘)~1(열림)을 보간하고, 올림 양 = (1 − openSV) × liftMaxSV.
+  // 필터 줄 닫힘 → 카드 위 끝만 헤더 바로 아래로 늘리는 양 (협의체 132). 아래 끝·다음 카드 자리는 그대로.
+  // openSV 0(닫힘)~1(열림)을 보간하고, 늘림 = (1 − openSV) × stretchMaxSV.
   const openSV = useSharedValue(0);
   const openTargetSV = useSharedValue(0);
-  const liftMaxSV = useSharedValue(0);
-  const liftSV = useDerivedValue(() => (1 - openSV.value) * liftMaxSV.value);
+  const stretchMaxSV = useSharedValue(0);
+  const stretchSV = useDerivedValue(() => (1 - openSV.value) * stretchMaxSV.value);
+  const feedH = useDerivedValue(() => Math.max(1, feedBaseSV.value + stretchSV.value));
   const panningSV = useSharedValue(0); // 넘기는 중엔 위치를 바꾸지 않고 손을 뗀 뒤 따라간다
   const deckLenSV = useSharedValue(0);
   // 제스처가 요청한 마지막 topIdx — 이 값과 다른 topIdx commit(처음으로·되돌리기·새 로드·큐 전환)은 점프.
@@ -305,12 +307,13 @@ export default function DiscoverScreen() {
   const frame = useMemo(() => (feedBox ? cardFrame(feedBox.w, feedBox.h) : null), [feedBox]);
   // 큐 중엔 큐 바가 칩 줄 자리를 쓰므로 내려간(열림) 위치 그대로
   const barOpen = filterBarOpen || inMix;
-  const liftMax = frame ? collapsedLift(frame) : 0;
+  const stretchMax = frame ? collapsedStretch(frame) : 0;
   useEffect(() => {
     openTargetSV.value = barOpen ? 1 : 0;
   }, [barOpen, openTargetSV]);
   useAnimatedReaction(
-    () => (panningSV.value === 1 ? -1 : openTargetSV.value),
+    // 넘기는 중·넘김 정착 보간 중엔 미룬다 (넘김 간격이 보간 도중 바뀌지 않게)
+    () => (panningSV.value === 1 || pageSV.value !== pageTargetSV.value ? -1 : openTargetSV.value),
     (v, prev) => {
       if (v < 0 || v === prev) return;
       // 칩 줄 등장(FILTER_BAR_ENTER)과 같은 250ms·곡선. 동작 줄이기는 즉시.
@@ -318,15 +321,21 @@ export default function DiscoverScreen() {
     },
     [reducedMotion],
   );
-  const liftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -liftSV.value }] }));
-  // 케밥 — 카드 우상단 안쪽(카드와 함께 오르내림). 칩 줄·큐 바가 떠 있고 카드 위 여백이 좁으면(작은 화면) 그 아래(CARD_MENU_TOP)로 비킨다.
+  // 케밥 — 카드 우상단 안쪽(카드 위 끝을 따라감). 칩 줄·큐 바가 떠 있고 카드 위 여백이 좁으면(작은 화면) 그 아래(CARD_MENU_TOP)로 비킨다.
   const kebabAt = frame
     ? { top: frame.top + CARD_MENU_TOP_RAISED, right: frame.left + 12, push: Math.max(0, CARD_MENU_TOP - frame.top - CARD_MENU_TOP_RAISED) }
     : null;
   const kebabPush = kebabAt?.push ?? 0;
   const kebabStyle = useAnimatedStyle(
-    () => ({ transform: [{ translateY: openSV.value * kebabPush - liftSV.value }] }),
+    () => ({ transform: [{ translateY: openSV.value * kebabPush - stretchSV.value }] }),
     [kebabPush],
+  );
+  // 큐 판 — 카드와 같이 위 끝만 늘었다 줄어든다 (큐 진입 중 보간). 판 색은 안쪽 정적 View 에.
+  const plateTop = frame ? frame.top - 4 : 0;
+  const plateH = frame ? frame.height + 8 : 0;
+  const mixPlateStyle = useAnimatedStyle(
+    () => (plateH > 0 ? { top: plateTop - stretchSV.value, height: plateH + stretchSV.value, bottom: undefined } : {}),
+    [plateTop, plateH],
   );
 
   // top 전환 시 hold 램프 하드 리셋 (onFinalize 이중 안전망). 일반·큐 덱 공통.
@@ -1211,7 +1220,7 @@ export default function DiscoverScreen() {
     .maxDistance(TAP_MAX_DISTANCE)
     .onBegin((e) => {
       'worklet';
-      if (e.y > cardBottomSV.value - liftSV.value) return;
+      if (e.y > cardBottomSV.value) return;
       pressSV.value = reducedMotion ? 1 : withTiming(1, { duration: 90 });
     })
     .onTouchesUp(() => {
@@ -1223,7 +1232,7 @@ export default function DiscoverScreen() {
       pressSV.value = reducedMotion ? 0 : withTiming(0, { duration: 150 });
     })
     .onStart((e) => {
-      if (e.y > cardBottomSV.value - liftSV.value) return; // 엿보는 다음 카드 탭은 현재 카드 상세를 열지 않는다
+      if (e.y > cardBottomSV.value) return; // 엿보는 다음 카드 탭은 현재 카드 상세를 열지 않는다
       runOnJS(handleCardTap)();
     });
 
@@ -1237,7 +1246,7 @@ export default function DiscoverScreen() {
     .maxDelay(DOUBLE_TAP_MAX_DELAY)
     .maxDistance(TAP_MAX_DISTANCE)
     .onStart((e) => {
-      if (e.y > cardBottomSV.value - liftSV.value) return; // 엿보는 다음 카드 위 더블탭은 현재 카드를 저장하지 않는다
+      if (e.y > cardBottomSV.value) return; // 엿보는 다음 카드 위 더블탭은 현재 카드를 저장하지 않는다
       runOnJS(handleDoubleTap)();
     });
 
@@ -1265,7 +1274,7 @@ export default function DiscoverScreen() {
     .maxDistance(12)
     .onStart((e) => {
       'worklet';
-      if (e.y > cardBottomSV.value - liftSV.value) return; // 엿보는 다음 카드 위 길게 누르기는 현재 카드 메뉴를 열지 않는다
+      if (e.y > cardBottomSV.value) return; // 엿보는 다음 카드 위 길게 누르기는 현재 카드 메뉴를 열지 않는다
       holdSV.value = withSequence(
         withTiming(1, { duration: 110 }),
         withTiming(0, { duration: 190 }),
@@ -1889,7 +1898,8 @@ export default function DiscoverScreen() {
         onFilterToggle={() => {
           const open = !filterBarOpen;
           setFilterBarOpen(open);
-          if (!open) setCardMenuOpen(false);
+          // 열고 닫을 때 ⋮ 가 카드 위 끝을 따라 움직이므로 열린 카드 메뉴는 닫는다
+          setCardMenuOpen(false);
           track('filter_bar_toggled', { open });
         }}
       />
@@ -1900,8 +1910,8 @@ export default function DiscoverScreen() {
           const { width, height } = e.nativeEvent.layout;
           // 넘김 간격 = 카드 높이 + 틈 → 아래에 엿보이던 카드가 그대로 올라온다 (B')
           const f = cardFrame(width, height);
-          feedH.value = Math.max(1, f.height + CARD_GAP);
-          liftMaxSV.value = collapsedLift(f);
+          feedBaseSV.value = f.height + CARD_GAP;
+          stretchMaxSV.value = collapsedStretch(f);
           cardBottomSV.value = f.top + f.height;
           stackWRef.current = width;
           setFeedBox((b) => (b && b.w === width && b.h === height ? b : { w: width, h: height }));
@@ -1911,13 +1921,11 @@ export default function DiscoverScreen() {
             mixBar(캡)와 같은 인셋(8) 로 한 덩어리, 하단은 bottom 4 로 하트와 분리. */}
         {inMix && (
           // 판은 정적 View(동적 색) — 카드와 함께 움직이도록 투명 Animated 래퍼만 옮긴다 (Reanimated × DynamicColorIOS 금지)
-          <Animated.View style={[StyleSheet.absoluteFill, liftStyle]} pointerEvents="none">
-            <View
-              style={[
-                styles.mixFrame,
-                frame && { top: frame.top - 4, left: frame.left - 4, width: frame.width + 8, height: frame.height + 8, right: undefined, bottom: undefined },
-              ]}
-            />
+          <Animated.View
+            style={[styles.mixPlateWrap, frame && { left: frame.left - 4, width: frame.width + 8 }, mixPlateStyle]}
+            pointerEvents="none"
+          >
+            <View style={[styles.mixFrame, frame && { top: 0, left: 0, right: 0, bottom: 0 }]} />
           </Animated.View>
         )}
         {/* 2026-06-22 (게이트 0 first_card_p50 11.9s 대응) — 로딩 origin 분기.
@@ -1939,9 +1947,9 @@ export default function DiscoverScreen() {
           // 라벨/role 은 SkeletonCard root(progressbar + "추천을 준비하고 있어요")가
           // 단일 보유. wrapper 는 liveRegion 만 — 중복 라벨 제거. E2E 라벨 검출은
           // SkeletonCard root 라벨로 유지됨.
-          <Animated.View style={[styles.stack, liftStyle]} accessibilityLiveRegion="polite">
-            <SkeletonCard frame={frame} />
-          </Animated.View>
+          <View style={styles.stack} accessibilityLiveRegion="polite">
+            <SkeletonCard frame={frame && !barOpen ? { ...frame, top: frame.top - stretchMax, height: frame.height + stretchMax } : frame} />
+          </View>
         )}
 
         {state === 'error' && (
@@ -2022,7 +2030,7 @@ export default function DiscoverScreen() {
                     sinkIdxSV={sinkIdxSV}
                     sinkP={sinkP}
                     frame={frame}
-                    liftSV={liftSV}
+                    stretchSV={stretchSV}
                   />
                 );
               })}
@@ -2068,7 +2076,7 @@ export default function DiscoverScreen() {
               testID="card-menu-backdrop"
             />
             <View
-              style={[styles.cardMenu, !(filterBarOpen || inMix) && styles.cardMenuRaised, kebabAt && { top: kebabAt.top + 52 + (barOpen ? kebabAt.push : -liftMax), right: kebabAt.right }, cardMenuAt && { top: cardMenuAt.top, left: cardMenuAt.left, right: undefined, width: 220 }]}
+              style={[styles.cardMenu, !(filterBarOpen || inMix) && styles.cardMenuRaised, kebabAt && { top: kebabAt.top + 52 + (barOpen ? kebabAt.push : -stretchMax), right: kebabAt.right }, cardMenuAt && { top: cardMenuAt.top, left: cardMenuAt.left, right: undefined, width: 220 }]}
               testID="card-menu"
             >
               <GlassSurface radius={radius.toast} />
@@ -2201,11 +2209,10 @@ export default function DiscoverScreen() {
             (web 은 loading/error/empty 를 전체화면 컴포넌트로 early-return 하므로 ready
             상태의 ActionBar 가 항상 렌더 — 구조상 jank 가 없다. native 는 같은
             SafeAreaView 안에서 분기하므로 slot 고정으로 동등 효과를 만든다.) */}
-        <Animated.View
+        <View
           style={[
             styles.actionBarSlot,
             frame && feedBox && { left: frame.left, right: frame.left, bottom: feedBox.h - frame.top - frame.height },
-            liftStyle,
           ]}
           pointerEvents="box-none"
         >
@@ -2221,7 +2228,7 @@ export default function DiscoverScreen() {
               onToggleSave={toggleLike}
             />
           )}
-        </Animated.View>
+        </View>
 
       </View>
 
@@ -2474,6 +2481,7 @@ const styles = StyleSheet.create({
     // 배경은 GlassSurface (칩 줄 자리 — 같은 유리 묶음 수)
   },
   // 큐 하이라이트 플레이트 — 카드 둘레 4px 아쿠아 옅은 면 (카드 radius 24 + 4).
+  mixPlateWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   mixFrame: {
     position: 'absolute',
     left: 2,
