@@ -185,6 +185,8 @@ export default function DiscoverScreen() {
   const pageSV = useSharedValue(0);
   const pageTargetSV = useSharedValue(0);
   const feedH = useSharedValue(0);
+  // B' — 현재 카드 아래 끝(피드 좌표). 그 아래(엿보는 다음 카드·탭바 위 여백) 터치는 현재 카드 동작에서 제외.
+  const cardBottomSV = useSharedValue(Number.MAX_SAFE_INTEGER);
   const deckLenSV = useSharedValue(0);
   // 제스처가 요청한 마지막 topIdx — 이 값과 다른 topIdx commit(처음으로·되돌리기·새 로드·큐 전환)은 점프.
   const gestureTopRef = useRef(0);
@@ -943,6 +945,10 @@ export default function DiscoverScreen() {
   const activeDeck = inMix ? filterHidden(mixDeck, hiddenKeys) : filteredRecs;
   const activeTopIdx = inMix ? mixTopIdx : topIdx;
   const currentRec = activeDeck[activeTopIdx];
+  // B' 바탕 블러 — 새로고침·필터 변경으로 덱이 잠깐 비어도 마지막 포스터를 유지 (단색으로 꺼졌다 켜지지 않게)
+  const [bgPoster, setBgPoster] = useState<string | null>(null);
+  const curPoster = currentRec?.posterUrl ?? null;
+  if (curPoster && curPoster !== bgPoster) setBgPoster(curPoster); // 렌더 중 파생 갱신 (React 권장 패턴)
 
   // 제스처 worklet 이 쓰는 덱 길이 (다음 작품 유무). 끝 +1 까지 넘기면 "더 가져오는 중" 로더.
   useEffect(() => {
@@ -1175,8 +1181,9 @@ export default function DiscoverScreen() {
   const tap = Gesture.Tap()
     .maxDuration(TAP_MAX_MS)
     .maxDistance(TAP_MAX_DISTANCE)
-    .onBegin(() => {
+    .onBegin((e) => {
       'worklet';
+      if (e.y > cardBottomSV.value) return;
       pressSV.value = reducedMotion ? 1 : withTiming(1, { duration: 90 });
     })
     .onTouchesUp(() => {
@@ -1187,7 +1194,8 @@ export default function DiscoverScreen() {
       'worklet';
       pressSV.value = reducedMotion ? 0 : withTiming(0, { duration: 150 });
     })
-    .onStart(() => {
+    .onStart((e) => {
+      if (e.y > cardBottomSV.value) return; // 엿보는 다음 카드 탭은 현재 카드 상세를 열지 않는다
       runOnJS(handleCardTap)();
     });
 
@@ -1200,7 +1208,8 @@ export default function DiscoverScreen() {
     .numberOfTaps(2)
     .maxDelay(DOUBLE_TAP_MAX_DELAY)
     .maxDistance(TAP_MAX_DISTANCE)
-    .onStart(() => {
+    .onStart((e) => {
+      if (e.y > cardBottomSV.value) return; // 엿보는 다음 카드 위 더블탭은 현재 카드를 저장하지 않는다
       runOnJS(handleDoubleTap)();
     });
 
@@ -1228,6 +1237,7 @@ export default function DiscoverScreen() {
     .maxDistance(12)
     .onStart((e) => {
       'worklet';
+      if (e.y > cardBottomSV.value) return; // 엿보는 다음 카드 위 길게 누르기는 현재 카드 메뉴를 열지 않는다
       holdSV.value = withSequence(
         withTiming(1, { duration: 110 }),
         withTiming(0, { duration: 190 }),
@@ -1816,9 +1826,9 @@ export default function DiscoverScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* B' — 화면 바탕 = 현재 포스터의 작은 이미지(w92) 블러. 탭바·헤더 유리 뒤로 비친다. 새 이미지가 올 때까지 이전 것을 유지하고 250ms 크로스페이드 */}
       <View style={styles.posterBg} pointerEvents="none">
-        {currentRec?.posterUrl && !solidBg ? (
+        {bgPoster && !solidBg ? (
           <Image
-            source={{ uri: blurPosterUrl(currentRec.posterUrl) }}
+            source={{ uri: blurPosterUrl(bgPoster) }}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             blurRadius={24}
@@ -1857,7 +1867,9 @@ export default function DiscoverScreen() {
         onLayout={(e) => {
           const { width, height } = e.nativeEvent.layout;
           // 넘김 간격 = 카드 높이 + 틈 → 아래에 엿보이던 카드가 그대로 올라온다 (B')
-          feedH.value = Math.max(1, cardFrame(width, height).height + CARD_GAP);
+          const f = cardFrame(width, height);
+          feedH.value = Math.max(1, f.height + CARD_GAP);
+          cardBottomSV.value = f.top + f.height;
           stackWRef.current = width;
           setFeedBox((b) => (b && b.w === width && b.h === height ? b : { w: width, h: height }));
         }}
