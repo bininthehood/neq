@@ -21,7 +21,7 @@ import Animated, {
 import { router, useFocusEffect, usePathname } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { subscribedOttToFilterOTTs } from '@neq/core';
-import SwipeCard, { SaveSticker, cardFrame } from '../../components/SwipeCard';
+import SwipeCard, { SaveSticker, cardFrame, CARD_GAP } from '../../components/SwipeCard';
 import SkeletonCard from '../../components/SkeletonCard';
 import FilterChips, { OTT_OPTIONS } from '../../components/FilterChips';
 import DiscoverHeader from '../../components/DiscoverHeader';
@@ -1669,6 +1669,11 @@ export default function DiscoverScreen() {
   // 세로 피드 마운트 창 (위치는 SwipeCard worklet 이 index·pageSV 로 계산)
   const windowStart = Math.max(0, activeTopIdx - WINDOW_BEFORE);
   const feedWindow = activeDeck.slice(windowStart, activeTopIdx + WINDOW_AFTER + 1);
+  // 엿보는 자리가 빈 면으로 뜨지 않게 다음 포스터들을 미리 받아 둔다 (B')
+  const nextPosters = activeDeck.slice(activeTopIdx + 1, activeTopIdx + 4).map((r) => r.posterUrl).filter(Boolean).join('|');
+  useEffect(() => {
+    if (nextPosters) Image.prefetch(nextPosters.split('|')).catch(() => {});
+  }, [nextPosters]);
   // 3차 — 큐 진행 카운트 총량. mixQueueRef 는 ref 지만 mixPump 가 hydrate 1건마다
   // 리렌더를 일으켜 렌더 시점 값이 최신 (pump effect 참조).
   const mixTotal = inMix ? mixDeck.length + mixQueueRef.current.length : 0;
@@ -1791,6 +1796,19 @@ export default function DiscoverScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      {/* B' — 화면 바탕 = 현재 포스터의 작은 이미지(w92) 블러. 탭바·헤더 유리 뒤로 비친다. 새 이미지가 올 때까지 이전 것을 유지하고 250ms 크로스페이드 */}
+      <View style={styles.posterBg} pointerEvents="none">
+        {currentRec?.posterUrl ? (
+          <Image
+            source={{ uri: currentRec.posterUrl.replace(/\/w\d+\//, '/w92/') }}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            blurRadius={24}
+            transition={250}
+          />
+        ) : null}
+        <View style={[StyleSheet.absoluteFill, styles.posterBgScrim]} />
+      </View>
       <DiscoverHeader
         personas={persona.personas}
         activePersonaId={persona.activePersonaId}
@@ -1820,7 +1838,8 @@ export default function DiscoverScreen() {
         style={styles.stackWrap}
         onLayout={(e) => {
           const { width, height } = e.nativeEvent.layout;
-          feedH.value = height;
+          // 넘김 간격 = 카드 높이 + 틈 → 아래에 엿보이던 카드가 그대로 올라온다 (B')
+          feedH.value = cardFrame(width, height).height + CARD_GAP;
           stackWRef.current = width;
           setFeedBox((b) => (b && b.w === width && b.h === height ? b : { w: width, h: height }));
         }}
@@ -2288,10 +2307,14 @@ const FILTER_BAR_ENTER = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  // 바탕은 posterBg (현재 포스터 블러) — 컨테이너는 투명
+  container: { flex: 1 },
+  // 위로 넉넉히 — 상태바 영역까지 덮는다 (부모 padding 과 무관하게)
+  posterBg: { position: 'absolute', top: -200, left: 0, right: 0, bottom: 0, backgroundColor: colors.bg },
+  posterBgScrim: { backgroundColor: colors.bg, opacity: 0.3 },
   // 헤더는 DiscoverHeader 컴포넌트로 분리 (워드마크 + 페르소나 chip + search).
-  // 2026-12-01 안3 — 피드(카드)는 떠 있는 탭바 위에서 끝난다. feedH = 카드 간격이라 넘길 때 틈 6.
-  stackWrap: { flex: 1, marginBottom: TAB_BAR_SPACE },
+  // 2026-12-10 B' — 피드는 화면 끝(탭바 뒤)까지. 다음 카드 윗부분이 탭바 뒤로 엿보인다 (cardFrame).
+  stackWrap: { flex: 1 },
   // 항목 1 (증상 B) — ActionBar 고정 높이 slot. ready 여부와 무관하게 항상
   // ACTION_BAR_HEIGHT(64px) 점유 → stackWrap flex 재배분으로 인한 카드 점프 차단.
   // ActionBar 컴포넌트 자체 높이(saveBtn 56 + pb 8)도 64 라 slot 을 정확히 채운다.
@@ -2300,7 +2323,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 6,
     right: 6,
-    // 카드 아래 끝 안쪽 (stackWrap 이 탭바 위에서 끝남)
+    // 카드 아래 끝 안쪽 (index 에서 카드 프레임 기준으로 덮어씀)
     bottom: 6,
     height: ACTION_BAR_HEIGHT,
     justifyContent: 'flex-end',

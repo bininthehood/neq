@@ -3,12 +3,14 @@ import { View, StyleSheet } from 'react-native';
 import { Text } from './Text';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import type { Recommendation } from '../lib/types';
 import { getOTTIcon, getGenreLabels, friendMemo } from '@neq/core';
 import { displayProviders } from '../lib/providers';
 import { fontsV2 } from '@neq/design';
 import { colors, palette, radius, shadowsNative, useThemeColors } from '../lib/tokens';
+import { TAB_BAR_SPACE } from '../lib/tab-bar';
+import { computeCardFrame, CARD_GAP, type CardFrame } from '../lib/card-frame';
 
 /**
  * 1.1.0 숏폼식 세로 피드 (2026-11-27) — 카드 위치를 UI 스레드에서 계산한다.
@@ -53,23 +55,14 @@ const ON_INK = palette.dark;
 const TOP_INK = ['rgba(4,20,24,0.42)', 'rgba(4,20,24,0)'] as const;
 const HANGUL = /[\u3131-\uD79D]/;
 
-export type CardFrame = { left: number; top: number; width: number; height: number };
-/**
- * 2026-12-02 — 카드 = 포스터와 같은 2:3. 피드 영역(좌우 6·아래 6 여백) 안에서 가장 큰 2:3, 가운데 정렬.
- * 포스터가 카드를 꽉 채워 아래 블러 띠가 사라진다(제임스 결정). SkeletonCard·index 오버레이가 같은 값을 쓴다.
- */
-export function cardFrame(w: number, h: number): CardFrame {
-  const width = Math.round(Math.min(w - 12, ((h - 6) * 2) / 3));
-  const height = Math.round(width * 1.5);
-  return { left: Math.round((w - width) / 2), top: Math.max(0, Math.round((h - 6 - height) / 2)), width, height };
-}
+export type { CardFrame };
+export { CARD_GAP };
+/** 2:3 카드 + 다음 카드 엿보기 틀 (lib/card-frame.ts). SkeletonCard·index 오버레이가 같은 값을 쓴다. */
+export const cardFrame = (w: number, h: number): CardFrame => computeCardFrame(w, h, TAB_BAR_SPACE);
 /** frame 이 있으면 카드 절대 위치를 그 값으로 (없으면 styles.card 의 꽉 찬 기본값). */
 export const frameStyle = (f: CardFrame | null) =>
   f ? { top: f.top, left: f.left, width: f.width, height: f.height, right: undefined, bottom: undefined } : null;
-/**
- * 2026-12-01 안3 — 카드는 탭바 위에서 끝난다(index.tsx 피드 영역 marginBottom = TAB_BAR_SPACE).
- * 카드 아래 안쪽에 뜨는 액션바(64) 만큼 정보 영역을 올린다 (SkeletonCard 와 공유).
- */
+/** 카드 아래 안쪽에 뜨는 액션바(64) 만큼 정보 영역을 올린다 (SkeletonCard 와 공유). */
 export const CARD_BOTTOM_OVERLAY = 64;
 /** 친구 메모 위치 — 발견 화면 케밥(top 60, 44) 바로 아래. index.tsx CARD_MENU_TOP 과 맞춤. */
 const MEMO_TOP = 60 + 44 + 14;
@@ -128,13 +121,25 @@ export default function SwipeCard({
     };
   });
 
+  // B' — 엿보는 정도 0(현재 카드)~1(아래 다음 카드). 넘김과 함께 보간돼 올라오며 원래대로 돌아온다.
+  const peekP = useDerivedValue(() => {
+    'worklet';
+    const H = feedH.value > 0 ? feedH.value : 800;
+    const r = index - pageSV.value + dragY.value / H;
+    return Number.isFinite(r) ? Math.min(1, Math.max(0, r)) : 0;
+  });
+  // 엿보는 카드는 잉크 30% 덮개 + 추천 문구(라임) 칩 숨김
+  const peekDimStyle = useAnimatedStyle(() => ({ opacity: 0.3 * peekP.value }));
+  const memoStyle = useAnimatedStyle(() => ({ opacity: 1 - peekP.value }));
+
   return (
     <Animated.View
       style={[styles.card, frameStyle(frame), { backgroundColor: t.surface }, cardStyle]}
       // refresh-race-2026-06-06 spec 의 카드 시그니처 정확 매칭용
       testID={`swipe-card-${rec.tmdbId}`}
     >
-      <CardInner rec={rec} immersive={immersive} />
+      <CardInner rec={rec} immersive={immersive} memoStyle={memoStyle} />
+      <Animated.View pointerEvents="none" style={[styles.peekDim, peekDimStyle]} />
       {isTop ? <SinkDim tmdbId={rec.tmdbId} sinkCardIdSV={sinkCardIdSV} sinkP={sinkP} /> : null}
     </Animated.View>
   );
@@ -192,9 +197,12 @@ function SinkDim({
 export const CardInner = memo(function CardInner({
   rec,
   immersive,
+  memoStyle,
 }: {
   rec: Recommendation;
   immersive: boolean;
+  /** 친구 메모 칩 투명도 (엿보는 카드에서 숨김) */
+  memoStyle?: ReturnType<typeof useAnimatedStyle>;
 }) {
   // 2026-05-20 — Recommendation.type 3종 (`'movie' | 'series' | 'variety'`) 확장 완료.
   // 서버 enrichment 가 TV + Reality/Talk 장르 통과 시 'variety' 라벨. as string 캐스팅
@@ -247,9 +255,9 @@ export const CardInner = memo(function CardInner({
       {(
         <>
           {memoText && infoVisible ? (
-            <View style={styles.memoSticker} pointerEvents="none" testID={`friend-memo-${rec.tmdbId}`}>
+            <Animated.View style={[styles.memoSticker, memoStyle]} pointerEvents="none" testID={`friend-memo-${rec.tmdbId}`}>
               <Text style={styles.memoText} numberOfLines={1}>{memoText}</Text>
-            </View>
+            </Animated.View>
           ) : null}
           {/* bottom — year·titleEn / title+badges / reason / otts.
               4차-2 (2026-07-10) 피드백: 필을 타이틀 블록 최상단이 아닌 작품명 헤더
@@ -413,6 +421,8 @@ const styles = StyleSheet.create({
   saveSticker: { backgroundColor: ON_INK.lime },
   saveStickerText: { fontFamily: fontsV2.title, fontSize: 24, color: ON_INK.textInverse },
   sinkDim: { ...StyleSheet.absoluteFill, backgroundColor: '#041418' },
+  // 엿보는 카드 덮개 — 카드 잉크와 같은 청록 잉크 (Animated 색은 hex)
+  peekDim: { ...StyleSheet.absoluteFill, backgroundColor: '#041418' },
   ottChip: {
     width: 22,
     height: 22,
