@@ -18,7 +18,6 @@ import { reserveDailyBudget } from "./recommend-budget";
  * 환경변수 누락 시: 기존 동작 (single-instance 에서만 유효한 제한). 안전한 dev 경험.
  */
 
-const WINDOW_MS = 60_000;
 const WINDOW_SECONDS = 60;
 const MAX_REQUESTS = 60;
 
@@ -35,9 +34,12 @@ const redis: Redis | null = (() => {
 
 const memoryRequests = new Map<string, { count: number; resetAt: number }>();
 
-function checkInMemory(ip: string): { allowed: boolean; remaining: number } {
+type Limit = { prefix: string; max: number; windowSeconds: number };
+const DEFAULT_LIMIT: Limit = { prefix: "rl", max: MAX_REQUESTS, windowSeconds: WINDOW_SECONDS };
+
+function checkInMemory(key: string, { max, windowSeconds }: Limit): { allowed: boolean; remaining: number } {
   const now = Date.now();
-  const entry = memoryRequests.get(ip);
+  const entry = memoryRequests.get(key);
 
   if (memoryRequests.size > 1_000) {
     for (const [key, val] of memoryRequests) {
@@ -46,36 +48,38 @@ function checkInMemory(ip: string): { allowed: boolean; remaining: number } {
   }
 
   if (!entry || entry.resetAt < now) {
-    memoryRequests.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-    return { allowed: true, remaining: MAX_REQUESTS - 1 };
+    memoryRequests.set(key, { count: 1, resetAt: now + windowSeconds * 1000 });
+    return { allowed: true, remaining: max - 1 };
   }
 
-  if (entry.count >= MAX_REQUESTS) {
+  if (entry.count >= max) {
     return { allowed: false, remaining: 0 };
   }
 
   entry.count++;
-  return { allowed: true, remaining: MAX_REQUESTS - entry.count };
+  return { allowed: true, remaining: max - entry.count };
 }
 
+/** 기본값은 /api/recommend (분당 60회). 다른 라우트는 prefix 를 달리해 카운터를 나눈다. */
 export async function checkRateLimit(
   ip: string,
+  limit: Limit = DEFAULT_LIMIT,
 ): Promise<{ allowed: boolean; remaining: number }> {
-  if (!redis) return checkInMemory(ip);
+  const key = `${limit.prefix}:${ip}`;
+  if (!redis) return checkInMemory(key, limit);
 
-  const key = `rl:${ip}`;
   try {
     const count = await redis.incr(key);
     if (count === 1) {
       // 첫 호출에서만 TTL 설정 — 이후 같은 키는 만료 후 자동 리셋.
-      await redis.expire(key, WINDOW_SECONDS);
+      await redis.expire(key, limit.windowSeconds);
     }
-    if (count > MAX_REQUESTS) {
+    if (count > limit.max) {
       return { allowed: false, remaining: 0 };
     }
-    return { allowed: true, remaining: MAX_REQUESTS - count };
+    return { allowed: true, remaining: limit.max - count };
   } catch {
-    return checkInMemory(ip);
+    return checkInMemory(key, limit);
   }
 }
 

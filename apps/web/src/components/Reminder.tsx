@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { usePathname } from "next/navigation";
 import { getSaved, getWatchReports } from "@/lib/store";
 import { IconClose } from "./Icons";
 
@@ -20,6 +21,7 @@ function computeReminder(): { show: boolean; count: number } {
 }
 
 export default function Reminder() {
+  const pathname = usePathname();
   // SSR 시점엔 항상 null. mount 후 useEffect 에서 localStorage 읽음 → hydration mismatch 회피
   const [show, setShow] = useState(false);
   const [unwatchedCount, setUnwatchedCount] = useState(0);
@@ -40,7 +42,8 @@ export default function Reminder() {
     localStorage.setItem(REMINDER_KEY, String(Date.now()));
   }, []);
 
-  if (!show) return null;
+  // 영어 대기 명단(/en)에는 한국어 리마인더를 띄우지 않는다.
+  if (!show || pathname?.startsWith("/en")) return null;
 
   return (
     <div

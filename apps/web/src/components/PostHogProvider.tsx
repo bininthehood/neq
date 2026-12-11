@@ -19,6 +19,8 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
     initedRef.current = true;
 
     const trackSessionStartedOnce = () => {
+      // 영어 대기 명단(/en)은 국내 신규·세션 지표에서 뺀다 — waitlist_joined 와 $pageview 로만 본다.
+      if (window.location.pathname.startsWith("/en")) return;
       try {
         const state = ensureSessionAnalyticsState(window.sessionStorage);
         if (state.shouldTrackSessionStarted) {

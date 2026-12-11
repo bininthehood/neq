@@ -183,4 +183,6 @@ export type NekoEvent =
   // 입고 알림 프로브 (2026-07-21) — 미서비스(KR provider 0) 상세의 계측 전용 프로브.
   // 판정 = arrival_notify_tapped / arrival_probe_shown (person×작품 유니크 집계).
   | "arrival_probe_shown"           // 버튼 실렌더 + 타국 조회 settle 시점 (tmdb_id, media_type, pill_shown)
-  | "arrival_notify_tapped";        // "알려드릴게요" 탭 (tmdb_id, media_type, foreign_countries). 로컬 dedup — 재탭 미발화
+  | "arrival_notify_tapped"        // "알려드릴게요" 탭 (tmdb_id, media_type, foreign_countries). 로컬 dedup — 재탭 미발화
+  // 영어 대기 명단 (/en, 2026-12-11 글로벌 수요 검증) — 국내 지표와 분리. 이메일은 싣지 않음
+  | "waitlist_joined";              // country, services(쉼표 문자열), ct(glb-* | direct), is_internal
