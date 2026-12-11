@@ -21,6 +21,16 @@ import { GESTURE_SCHEME, getOnboardingVariant } from '../lib/onboarding';
 import { attachPostHogInstance, detachPostHogInstance } from '../lib/analytics';
 import { installErrorCapture, scrubExceptionEvent } from '../lib/error-capture';
 
+// ponytail: Intl 기본값 = Hermes 가 읽은 기기 설정. 실패하면 null (속성 비움).
+function deviceIntl(): { locale: string | null; timeZone: string | null } {
+  try {
+    const o = Intl.DateTimeFormat().resolvedOptions();
+    return { locale: o.locale || null, timeZone: o.timeZone || null };
+  } catch {
+    return { locale: null, timeZone: null };
+  }
+}
+
 interface Props {
   children: React.ReactNode;
 }
@@ -57,10 +67,22 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
               ? Constants.expoConfig?.android?.versionCode?.toString()
               : Constants.expoConfig?.ios?.buildNumber) ??
             null,
+          // 2026-12-11 — 기기 언어·시간대. SDK 는 expo-localization(미설치)이 있을 때만 채워 비어 있었다.
+          // Hermes 내장 Intl 로 보강 (새 의존성 없음). customAppProperties 라 init 직후 첫 이벤트부터 붙는다.
+          $locale: props.$locale ?? deviceIntl().locale,
+          $timezone: props.$timezone ?? deviceIntl().timeZone,
         }),
         // 2026-11-30 — $exception 메시지·프레임에서 개인정보 제거 (lib/error-capture).
         before_send: (e) => scrubExceptionEvent(e),
       });
+      // 2026-12-11 — 정적 슈퍼 속성은 생성 직후 등록. 예전엔 effect 에서 attachPostHogInstance(큐 flush) 뒤에
+      // 등록해, init 전 큐잉된 app_open·cold_start_v2·첫 렌더 $exception 에 빠졌다. SDK 는 register·capture 를
+      // 같은 init 대기열에 넣어 호출 순서대로 처리하므로 여기서 먼저 부르면 이후 모든 이벤트에 붙는다.
+      // 내부 사용자 표시는 dev 빌드(__DEV__)만 확실히 판별된다 (스토어·TestFlight 는 같은 production 바이너리라 설정 안 함).
+      // 네이티브 익명 사용자는 사람 프로필이 없어 사람 속성이 저장되지 않는다 → 모든 이벤트에 붙는 슈퍼 속성으로.
+      if (__DEV__) ph.register({ is_internal_build: true });
+      // 1.1.0 — 조작 체계(card_swiped down 의 뜻이 1.0.x 저장 → 이전 작품) + 온보딩 A안 (협의체 정의).
+      ph.register({ gesture_scheme: GESTURE_SCHEME });
       // 2026-11-30 — 네이티브 JS 오류 수집 (1.1.0 출시 조건). 처리 안 된 오류·Promise 거부 → $exception.
       // 첫 렌더 오류도 잡도록 effect 가 아니라 생성 직후. 1회 가드는 installErrorCapture 안.
       installErrorCapture(ph, globalThis as never, __DEV__);
@@ -73,13 +95,7 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
   useEffect(() => {
     if (!client) return;
     attachPostHogInstance(client);
-    // 2026-11-27 — 내부 사용자 표시. dev 빌드(__DEV__)만 확실히 판별된다 (스토어 빌드는 설정 안 함).
-    // TestFlight 는 스토어와 같은 production 바이너리라 JS·빌드 env 로 구분 불가 (계획 결정 기록 참조).
-    // 네이티브 익명 사용자는 사람 프로필이 없어 사람 속성이 저장되지 않는다 → 모든 이벤트에 붙는 슈퍼 속성으로.
-    if (__DEV__) client.register({ is_internal_build: true });
-    // 1.1.0 — 조작 체계(card_swiped down 의 뜻이 1.0.x 저장 → 이전 작품) + 온보딩 A안 (협의체 정의).
     // onboarding_variant 는 1.1.0 신규 설치만 'A' — 없으면 기존 흐름. 첫 실행은 _layout 이 first_open 직전에 등록.
-    client.register({ gesture_scheme: GESTURE_SCHEME });
     void getOnboardingVariant().then((v) => {
       if (v) client.register({ onboarding_variant: v });
     });

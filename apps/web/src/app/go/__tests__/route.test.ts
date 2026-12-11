@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET } from "../route";
+import { classifyUa } from "@/lib/ua-class";
 
 const fetchMock = vi.fn();
 
@@ -80,5 +81,31 @@ describe("GET /go", () => {
     const s = JSON.stringify(captured());
     expect(s).not.toContain("iPhone OS");
     expect(captured().properties.$process_person_profile).toBe(false);
+  });
+});
+
+describe("classifyUa", () => {
+  it.each([
+    ["facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)", true, "meta"],
+    ["meta-externalagent/1.1", true, "meta"],
+    ["Barcelona 289.0.0.77.109 (iPhone14,2; iOS 17_0)", true, "threads"],
+    ["Twitterbot/1.0", true, "twitter"],
+    ["Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)", true, "slack"],
+    ["Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)", true, "discord"],
+    ["facebookexternalhit/1.1;kakaotalk-scrap/1.0", true, "kakao_scrap"],
+    ["Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", true, "google"],
+    ["SomeLinkPreview/2.0", true, "other_bot"],
+    ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 10.8.0", false, "kakaotalk_inapp"],
+    ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1", false, "safari"],
+    ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Barcelona 289.0.0.77.109", false, "threads_inapp"],
+    ["", false, "unknown"],
+  ])("%s → bot=%s %s", (ua, isBot, family) => {
+    expect(classifyUa(ua)).toEqual({ is_bot: isBot, ua_family: family });
+  });
+
+  it("봇이어도 302 + is_bot 기록", async () => {
+    const res = await GET(req("utm_source=ig_bio", "facebookexternalhit/1.1"));
+    expect(res.status).toBe(302);
+    expect(captured().properties).toMatchObject({ is_bot: true, ua_family: "meta" });
   });
 });

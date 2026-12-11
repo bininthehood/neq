@@ -1,13 +1,14 @@
 /**
  * GET /go — 출시 유입용 출처 리다이렉트 (neq.me/go?utm_source=ig_bio)
  *
- * 1. PostHog 에 store_redirect {source, campaign, ua_platform, is_internal} 기록
+ * 1. PostHog 에 store_redirect {source, campaign, ua_platform, is_internal, is_bot, ua_family} 기록
  * 2. App Store 캠페인 링크로 302 (ct=source, pt=APPSTORE_PROVIDER_TOKEN 있으면)
  *
  * 앱 첫 실행과 같은 사람으로 묶지 않음 (지문 추적 금지) — 날짜·출처별 집계만.
  * 설치 수는 App Store Connect 캠페인 지표(ct) 로 확인.
  */
 import type { NextRequest } from "next/server";
+import { classifyUa } from "@/lib/ua-class";
 
 const ALLOWED_SOURCES = new Set(["friends", "friends2", "community", "ig_bio", "web_landing"]);
 // 커뮤니티 큐레이션 글별 출처: comm-<곳>-<번호> (App Store ct 최대 40자 안)
@@ -50,10 +51,13 @@ export async function GET(req: NextRequest) {
   const source = ALLOWED_SOURCES.has(raw) || COMMUNITY_SOURCE.test(raw) ? raw : "other";
   const campaign = q.get("utm_campaign")?.slice(0, 64) || null;
 
+  const ua = req.headers.get("user-agent") ?? "";
+  // 봇이어도 리다이렉트는 그대로 — 분석에서 is_bot 으로 거른다.
   await track({
     source,
     campaign,
-    ua_platform: uaPlatform(req.headers.get("user-agent") ?? ""),
+    ua_platform: uaPlatform(ua),
+    ...classifyUa(ua),
     is_internal: q.get("internal") === "1",
   });
 
