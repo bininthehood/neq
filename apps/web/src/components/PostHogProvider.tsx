@@ -63,6 +63,8 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
     const internal = internalFlagFromSearch(window.location.search);
     if (internal !== null) posthog.register({ is_internal: internal });
     // 웹 온보딩 A안 — 신규만 'A' (없으면 기존 흐름). 네이티브 1.1.0 과 같은 슈퍼 속성.
+    // /en 에서는 예전 국내 방문이 남긴 슈퍼 속성도 뗀다 — 국내 화면에 돌아가면 init 때 다시 등록된다.
+    if (isEn) posthog.unregister("onboarding_variant");
     const variant = isEn ? null : ensureOnboardingVariant();
     if (variant) posthog.register({ onboarding_variant: variant });
 

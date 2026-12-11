@@ -22,6 +22,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "rate-limited" }, { status: 429, headers: { "Retry-After": "600" } });
   }
 
+  // 정상 본문은 300바이트 안팎. 큰 본문은 파싱 전에 버린다.
+  if (Number(req.headers.get("content-length") ?? 0) > 4096) {
+    return NextResponse.json({ error: "invalid" }, { status: 413 });
+  }
   let body: unknown;
   try {
     body = await req.json();

@@ -21,3 +21,18 @@ create table if not exists public.waitlist_signups (
 alter table public.waitlist_signups enable row level security;
 -- 정책 없음 = RLS 로 anon·authenticated 의 select/insert/update/delete 전부 거부. 권한도 회수.
 revoke all on public.waitlist_signups from anon, authenticated;
+
+-- 최후 방어선: 행 수 상한. rate limit(IP 기준·Redis 장애 시 인스턴스별)이 뚫려도 용량을 지킨다.
+-- 5만 행 ≈ 15MB. 4주 검증 판정선(100명)의 500배라 정상 유입으로는 닿지 않는다.
+create or replace function public.waitlist_signups_cap() returns trigger
+language plpgsql as $$
+begin
+  if (select count(*) from public.waitlist_signups) >= 50000 then
+    raise exception 'waitlist_signups cap reached' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists waitlist_signups_cap on public.waitlist_signups;
+create trigger waitlist_signups_cap before insert on public.waitlist_signups
+  for each row execute function public.waitlist_signups_cap();

@@ -39,6 +39,16 @@ describe("POST /api/waitlist", () => {
     expect((await POST(req(ok))).status).toBe(400);
   });
 
+  it("큰 본문 → 413, insert 없음", async () => {
+    const big = new NextRequest("http://x/api/waitlist", {
+      method: "POST",
+      body: JSON.stringify(ok),
+      headers: { "content-length": "5000" },
+    });
+    expect((await POST(big)).status).toBe(413);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
   it("DB 오류 → 503", async () => {
     insert.mockResolvedValue({ error: { code: "42P01", message: "missing" } });
     expect((await POST(req(ok))).status).toBe(503);
