@@ -13,8 +13,11 @@
  */
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { isEnWaitlistPath } from "@/lib/waitlist";
 
 export default function OfflineBanner() {
+  const pathname = usePathname();
   const [offline, setOffline] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -38,7 +41,8 @@ export default function OfflineBanner() {
     };
   }, []);
 
-  if (!mounted || !offline) return null;
+  // 영어 대기 명단(/en)에는 한국어 배너를 띄우지 않는다.
+  if (!mounted || !offline || isEnWaitlistPath(pathname)) return null;
 
   return (
     <div

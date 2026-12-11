@@ -187,4 +187,6 @@ export type NekoEvent =
   // /go → 웹 (데스크톱·Android) 'iPhone으로 받기' 배너
   | "go_banner_shown"               // ?go=<source> 로 진입해 배너 노출 (source)
   | "go_banner_qr_opened"           // QR 펼침 (source)
-  | "go_banner_store_clicked";      // iPad(데스크톱 UA) 'App Store에서 받기' 탭 (source)
+  | "go_banner_store_clicked"       // iPad(데스크톱 UA) 'App Store에서 받기' 탭 (source)
+  // 영어 대기 명단 (/en, 2026-12-11 글로벌 수요 검증) — 국내 지표와 분리. 이메일은 싣지 않음
+  | "waitlist_joined";              // country, services(쉼표 문자열), ct(glb-* | direct), is_internal

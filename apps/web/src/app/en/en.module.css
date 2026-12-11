@@ -1,0 +1,388 @@
+/* Night Pool (DESIGN.md) — 이 페이지 전용 토큰. 웹 전역 토큰(Quiet Ink)과 섞지 않는다. */
+.page {
+  --bg: #071b20;
+  --surface: #0e252a;
+  --raised: #17343a;
+  --text: #f3faf8;
+  --text-2: #a9c2c0;
+  --meta: #82a09e;
+  --lime: #d8f547;
+  --on-lime: #071b20;
+  --aqua: #58dccb;
+  --danger: #ff7a6b;
+  --wordmark: #58dccb;
+  --ink: rgba(4, 20, 24, 0.9);
+
+  color-scheme: dark;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "SUIT Variable", "SUIT", -apple-system, system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  /* 전역 html,body{user-select:none}(앱 셸용) 해제 — 문구·주소를 복사할 수 있게 */
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.page ::selection {
+  background: color-mix(in srgb, var(--aqua) 30%, transparent);
+  color: var(--text);
+}
+
+@media (prefers-color-scheme: light) {
+  .page {
+    --bg: #eaf6f5;
+    --surface: #ffffff;
+    --raised: #d8ebe9;
+    --text: #0f2a2f;
+    --text-2: #43626a;
+    --meta: #4f6d73;
+    --on-lime: #0f2a2f;
+    --aqua: #00716a;
+    --danger: #c0392b;
+    --wordmark: #007b72;
+    color-scheme: light;
+  }
+}
+
+/* 전역 globals.css 가 768px+ 에서 앱 셸(body > div)을 420~480px 폰 폭으로 묶는다. 이 페이지만 푼다. */
+:global(body):has(.page) > :global(div) {
+  max-width: none;
+  box-shadow: none;
+}
+
+/* 전역 필름 그레인(Quiet Ink)도 이 페이지에선 끈다 */
+:global(body):has(.page)::after {
+  display: none;
+}
+
+.wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 20px 32px;
+  display: grid;
+  gap: 24px;
+  grid-template-areas: "mark" "head" "feed" "form" "foot";
+}
+
+.wordmark {
+  grid-area: mark;
+  display: block;
+  height: 24px;
+  aspect-ratio: 692 / 306;
+  background: var(--wordmark);
+  mask: url("/neq-logo.png") left center / contain no-repeat;
+  -webkit-mask: url("/neq-logo.png") left center / contain no-repeat;
+}
+
+.head {
+  grid-area: head;
+}
+
+.h1 {
+  font-family: var(--en-display), sans-serif;
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: 0;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.lead {
+  margin: 16px 0 0;
+  color: var(--text-2);
+  max-width: 34em;
+}
+
+/* 포스터 피드 — 앱의 세로 카드 피드를 짧은 루프로. 카드 반경 24, 아래 청록 잉크(DESIGN.md). */
+.feed {
+  grid-area: feed;
+  height: 360px;
+  overflow: hidden;
+  border-radius: 24px;
+  mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+}
+
+.track {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(220px, 64%);
+  margin: 0 auto;
+  animation: feedUp 36s linear infinite;
+}
+
+@keyframes feedUp {
+  /* 목록을 두 번 이어 붙였으므로 절반(+간격 절반) 올라가면 처음과 같은 장면 */
+  to {
+    transform: translateY(calc(-50% - 7px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    animation: none;
+  }
+}
+
+.card {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 2 / 3;
+  border-radius: 24px;
+  overflow: hidden;
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.card figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 48px 14px 14px;
+  background: linear-gradient(to top, var(--ink), rgba(4, 20, 24, 0));
+  color: #f3faf8;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cardTitle {
+  font-family: var(--en-display), sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.3;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.cardWhere {
+  font-size: 13px;
+  font-weight: 600;
+  color: #d8f547;
+}
+
+.form {
+  grid-area: form;
+}
+
+.formInner {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 440px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  padding: 0;
+}
+
+.input {
+  height: 48px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--raised);
+  color: var(--text);
+  padding: 0 16px;
+  font: inherit;
+  font-size: 16px; /* iOS 확대 방지 */
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+select.input {
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 22px) 21px, calc(100% - 17px) 21px;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 40px;
+}
+
+.input::placeholder {
+  color: var(--meta);
+}
+
+.input:focus-visible,
+.check:has(input:focus-visible),
+.cta:focus-visible {
+  outline: 2px solid var(--aqua);
+  outline-offset: 2px;
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 12px;
+  border-radius: 14px;
+  background: var(--raised);
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--aqua);
+}
+
+.check:has(input:checked) {
+  font-weight: 800;
+}
+
+.trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* 라임 = 행동. 젤리 프레스(DESIGN.md Motion) */
+.cta {
+  height: 52px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--lime);
+  color: var(--on-lime);
+  font: inherit;
+  font-weight: 800;
+  font-size: 16px;
+  cursor: pointer;
+  transition: transform 280ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.cta:active {
+  transform: scale(1.02, 0.94);
+  transition-duration: 90ms;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cta:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+  .check:hover {
+    background: color-mix(in srgb, var(--raised) 80%, var(--aqua));
+  }
+}
+
+.cta:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta,
+  .cta:active {
+    transition: none;
+    transform: none;
+  }
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--meta);
+}
+
+.note a {
+  color: var(--aqua);
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.done {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px;
+  border-radius: 24px;
+  background: var(--surface);
+  max-width: 440px;
+}
+
+.doneTitle {
+  margin: 0;
+  font-family: var(--en-display), sans-serif;
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--text);
+}
+
+.foot {
+  grid-area: foot;
+  font-size: 11px;
+  color: var(--meta);
+  max-width: 44em;
+}
+
+@media (min-width: 880px) {
+  .wrap {
+    padding: 40px 32px 48px;
+    column-gap: 64px;
+    row-gap: 32px;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas:
+      "mark feed"
+      "head feed"
+      "form feed"
+      "foot foot";
+    align-items: start;
+  }
+
+  .h1 {
+    font-size: 40px;
+  }
+
+  .feed {
+    height: 640px;
+    position: sticky;
+    top: 40px;
+  }
+
+  .track {
+    width: 260px;
+  }
+}

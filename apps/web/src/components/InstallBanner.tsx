@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { isEnWaitlistPath } from "@/lib/waitlist";
 import { IconClose } from "./Icons";
 
 export default function InstallBanner() {
@@ -60,7 +61,7 @@ export default function InstallBanner() {
   // 배너(fixed bottom-20)가 하단 버튼을 덮는 화면에서는 숨김:
   // 온보딩 CTA(시작하기·다음·맞아요), 발견 ActionBar(저장) — 온보딩 A안은 첫 화면이 발견이라
   // iOS 신규가 저장 버튼을 못 누름. 저장·프로필 화면에서만 노출.
-  if (!show || pathname?.startsWith("/onboarding") || pathname?.startsWith("/discover")) return null;
+  if (!show || pathname?.startsWith("/onboarding") || pathname?.startsWith("/discover") || isEnWaitlistPath(pathname)) return null;
 
   return (
     <div
