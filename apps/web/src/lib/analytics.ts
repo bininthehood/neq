@@ -183,4 +183,7 @@ export type NekoEvent =
   // 입고 알림 프로브 (2026-07-21) — 미서비스(KR provider 0) 상세의 계측 전용 프로브.
   // 판정 = arrival_notify_tapped / arrival_probe_shown (person×작품 유니크 집계).
   | "arrival_probe_shown"           // 버튼 실렌더 + 타국 조회 settle 시점 (tmdb_id, media_type, pill_shown)
-  | "arrival_notify_tapped";        // "알려드릴게요" 탭 (tmdb_id, media_type, foreign_countries). 로컬 dedup — 재탭 미발화
+  | "arrival_notify_tapped"
+  // /go → 웹 (데스크톱·Android) 'iPhone으로 받기' 배너
+  | "go_banner_shown"               // ?go=<source> 로 진입해 배너 노출 (source)
+  | "go_banner_qr_opened";          // QR 펼침 (source)        // "알려드릴게요" 탭 (tmdb_id, media_type, foreign_countries). 로컬 dedup — 재탭 미발화
