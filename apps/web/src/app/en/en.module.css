@@ -22,6 +22,14 @@
   font-family: "SUIT Variable", "SUIT", -apple-system, system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.55;
+  /* 전역 html,body{user-select:none}(앱 셸용) 해제 — 문구·주소를 복사할 수 있게 */
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.page ::selection {
+  background: color-mix(in srgb, var(--aqua) 30%, transparent);
+  color: var(--text);
 }
 
 @media (prefers-color-scheme: light) {
@@ -44,6 +52,11 @@
 :global(body):has(.page) > :global(div) {
   max-width: none;
   box-shadow: none;
+}
+
+/* 전역 필름 그레인(Quiet Ink)도 이 페이지에선 끈다 */
+:global(body):has(.page)::after {
+  display: none;
 }
 
 .wrap {
@@ -74,7 +87,7 @@
   font-weight: 700;
   font-size: 26px;
   line-height: 1.2;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
   margin: 0;
   text-wrap: balance;
 }
@@ -276,6 +289,15 @@ select.input {
 .cta:active {
   transform: scale(1.02, 0.94);
   transition-duration: 90ms;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cta:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+  .check:hover {
+    background: color-mix(in srgb, var(--raised) 80%, var(--aqua));
+  }
 }
 
 .cta:disabled {

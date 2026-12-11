@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { usePathname } from "next/navigation";
+import { isEnWaitlistPath } from "@/lib/waitlist";
 import { getSaved, getWatchReports } from "@/lib/store";
 import { IconClose } from "./Icons";
 
@@ -43,7 +44,7 @@ export default function Reminder() {
   }, []);
 
   // 영어 대기 명단(/en)에는 한국어 리마인더를 띄우지 않는다.
-  if (!show || pathname?.startsWith("/en")) return null;
+  if (!show || isEnWaitlistPath(pathname)) return null;
 
   return (
     <div

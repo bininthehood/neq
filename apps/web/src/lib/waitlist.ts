@@ -29,8 +29,14 @@ export const WAITLIST_COUNTRIES = [
 const SERVICE_IDS = new Set<string>(WAITLIST_SERVICES.map((s) => s.id));
 export const COUNTRY_IDS = new Set<string>([...WAITLIST_COUNTRIES.map(([code]) => code), "OTHER"]);
 // RFC 전체가 아니라 오타 거르기용. 실제 확인은 출시 알림 메일이 한다.
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// ASCII 만 — JS toLowerCase 와 DB lower() 결과가 다른 문자(İ 등)로 CHECK 가 깨지는 걸 막는다.
+const EMAIL_RE = /^[\x21-\x3f\x41-\x7e]+@[a-z0-9.-]+\.[a-z]{2,}$/;
 const CT_RE = /^glb-[a-z0-9-]{1,32}$/;
+
+/** /en 과 하위 경로만 (/enter 같은 미래 라우트는 제외). 국내 지표·배너 분리에 쓴다. */
+export function isEnWaitlistPath(pathname: string | null | undefined): boolean {
+  return pathname === "/en" || !!pathname?.startsWith("/en/");
+}
 
 /** `?ct=glb-*` 만 인정, 그 외(없음·국내 ct·이상값)는 'direct'. */
 export function parseCt(raw: string | null | undefined): string {

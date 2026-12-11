@@ -1,6 +1,11 @@
 -- 영어 대기 명단 (neq.me/en, 2026-12-11 글로벌 수요 검증)
 -- 이메일은 출시 알림 전용. PostHog 로 보내지 않고 여기에만 둔다.
--- 익명(anon) 은 insert 만 가능, 읽기·수정·삭제 불가. 조회는 대시보드/service_role 로만.
+--
+-- 접근: 클라이언트(anon·authenticated)는 읽기·쓰기 모두 불가. 쓰기는 /api/waitlist 서버 라우트가
+-- service_role 로만 한다 — 검증·허니팟·rate limit 을 거치지 않는 직접 insert 를 막기 위해서다.
+-- (anon 키는 공개값이라 anon insert 를 열면 PostgREST 로 바로 수백만 행을 넣어
+--  2026-08-17 처럼 Free 500MB 를 넘겨 프로젝트 전체가 402 로 막힐 수 있다.)
+-- 조회는 대시보드 SQL 또는 service_role 로만.
 
 create table if not exists public.waitlist_signups (
   id         uuid primary key default gen_random_uuid(),
@@ -14,13 +19,5 @@ create table if not exists public.waitlist_signups (
 );
 
 alter table public.waitlist_signups enable row level security;
-
--- 테이블 권한부터 좁힌다: anon 은 insert 만, authenticated 는 아무것도.
+-- 정책 없음 = RLS 로 anon·authenticated 의 select/insert/update/delete 전부 거부. 권한도 회수.
 revoke all on public.waitlist_signups from anon, authenticated;
-grant insert (email, country, services, ct) on public.waitlist_signups to anon;
-
-drop policy if exists "anon insert only" on public.waitlist_signups;
-create policy "anon insert only" on public.waitlist_signups
-  for insert to anon
-  with check (true);
--- select/update/delete 정책 없음 = RLS 로 전부 거부.

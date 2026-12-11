@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Unbounded } from "next/font/google";
 import WaitlistForm from "./WaitlistForm";
 import s from "./en.module.css";
@@ -21,6 +21,14 @@ export const metadata: Metadata = {
   alternates: { canonical: "/en" },
   openGraph: { type: "website", locale: "en_US", url: "/en", title: TITLE, description: DESCRIPTION, siteName: "neq," },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
+};
+
+// 루트 themeColor 는 Quiet Ink(#12110E) — 이 페이지만 Night Pool bg 로.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#071B20" },
+    { media: "(prefers-color-scheme: light)", color: "#EAF6F5" },
+  ],
 };
 
 // 2026-12-11 TMDB watch/providers 기준 실제 시청처. 나라마다 다르다는 걸 보여주려고 나라를 섞었다.

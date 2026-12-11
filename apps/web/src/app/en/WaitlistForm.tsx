@@ -43,7 +43,7 @@ export default function WaitlistForm() {
       const res = await fetch("/api/waitlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: fd.get("email"), country, services, ct, website: fd.get("website") }),
+        body: JSON.stringify({ email: fd.get("email"), country, services, ct, hp_check: fd.get("hp_check") }),
       });
       if (res.status === 429) return setStatus("limited");
       if (!res.ok) return setStatus("error");
@@ -113,7 +113,7 @@ export default function WaitlistForm() {
       </label>
 
       {/* 봇 거르기 — 사람에게는 안 보인다 */}
-      <input type="text" name="website" tabIndex={-1} autoComplete="off" className={s.trap} aria-hidden="true" />
+      <input type="text" name="hp_check" tabIndex={-1} autoComplete="off" className={s.trap} aria-hidden="true" />
 
       <button type="submit" disabled={status === "sending"} className={s.cta}>
         {status === "sending" ? "Joining…" : "Join the waitlist"}

@@ -36,3 +36,13 @@ describe("validateWaitlist", () => {
     expect(validateWaitlist({ ...ok, services: "netflix" })).toBeNull();
   });
 });
+
+describe("isEnWaitlistPath", () => {
+  it("/en 과 하위만", async () => {
+    const { isEnWaitlistPath } = await import("../waitlist");
+    expect(isEnWaitlistPath("/en")).toBe(true);
+    expect(isEnWaitlistPath("/en/x")).toBe(true);
+    expect(isEnWaitlistPath("/enter")).toBe(false);
+    expect(isEnWaitlistPath(null)).toBe(false);
+  });
+});

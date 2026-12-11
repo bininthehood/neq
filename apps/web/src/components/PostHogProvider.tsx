@@ -6,6 +6,7 @@ import { getDeviceId } from "@/lib/device-id";
 import { track } from "@/lib/analytics";
 import { ensureSessionAnalyticsState, internalFlagFromSearch } from "@/lib/activation-analytics";
 import { ensureOnboardingVariant } from "@/lib/onboarding-a";
+import { isEnWaitlistPath } from "@/lib/waitlist";
 
 /**
  * PostHog 초기화 + deviceId를 distinct_id로 연결.
@@ -18,9 +19,10 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
     if (initedRef.current) return; // React Strict Mode 이중 실행 방지
     initedRef.current = true;
 
+    // 영어 대기 명단(/en)은 국내 신규·세션·온보딩 A안 지표에서 뺀다 — waitlist_joined 와 $pageview 로만 본다.
+    const isEn = isEnWaitlistPath(window.location.pathname);
     const trackSessionStartedOnce = () => {
-      // 영어 대기 명단(/en)은 국내 신규·세션 지표에서 뺀다 — waitlist_joined 와 $pageview 로만 본다.
-      if (window.location.pathname.startsWith("/en")) return;
+      if (isEn) return;
       try {
         const state = ensureSessionAnalyticsState(window.sessionStorage);
         if (state.shouldTrackSessionStarted) {
@@ -61,7 +63,7 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
     const internal = internalFlagFromSearch(window.location.search);
     if (internal !== null) posthog.register({ is_internal: internal });
     // 웹 온보딩 A안 — 신규만 'A' (없으면 기존 흐름). 네이티브 1.1.0 과 같은 슈퍼 속성.
-    const variant = ensureOnboardingVariant();
+    const variant = isEn ? null : ensureOnboardingVariant();
     if (variant) posthog.register({ onboarding_variant: variant });
 
     trackSessionStartedOnce();
