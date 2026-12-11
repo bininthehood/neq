@@ -77,6 +77,14 @@ describe("GET /go", () => {
     expect(captured().properties).toMatchObject({ destination: "web", ua_platform: platform, is_bot: false });
   });
 
+  it("to=store 면 데스크톱 UA(iPad)도 App Store", async () => {
+    const res = await GET(req("utm_source=ig_bio&to=store", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15"));
+    const loc = new URL(res.headers.get("location")!);
+    expect(loc.host).toBe("apps.apple.com");
+    expect(loc.searchParams.get("ct")).toBe("ig_bio");
+    expect(captured().properties).toMatchObject({ destination: "app_store", ua_platform: "desktop" });
+  });
+
   it("웹으로 갈 때 internal=1 을 넘김, 출처 검증은 그대로", async () => {
     const res = await GET(req("utm_source=evil%3Cx%3E&internal=1", "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/605.1.15"));
     const loc = new URL(res.headers.get("location")!);

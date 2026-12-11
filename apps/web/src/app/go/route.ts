@@ -52,7 +52,9 @@ export async function GET(req: NextRequest) {
   const platform = uaPlatform(ua);
   const cls = classifyUa(ua);
   // 봇은 App Store 로 — 링크 미리보기가 앱 이름·아이콘 카드로 뜨게 (기존 동작 유지).
-  const destination = platform === "ios" || cls.is_bot ? "app_store" : "web";
+  // to=store: 웹 배너의 'App Store에서 받기' (iPadOS Safari 는 Mac UA 라 여기서 iOS 로 안 잡힘).
+  const destination =
+    platform === "ios" || cls.is_bot || q.get("to") === "store" ? "app_store" : "web";
   await track({ source, campaign, ua_platform: platform, destination, ...cls, is_internal: internal });
 
   let location: string;

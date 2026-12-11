@@ -12,6 +12,6 @@ export function GET(req: NextRequest) {
   const size = n + 8; // 4모듈 quiet zone
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
   return new Response(svg, {
-    headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" },
+    headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=3600" }, // pt 교체 시 최대 1시간 옛 QR
   });
 }
