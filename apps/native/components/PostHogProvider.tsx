@@ -21,6 +21,16 @@ import { GESTURE_SCHEME, getOnboardingVariant } from '../lib/onboarding';
 import { attachPostHogInstance, detachPostHogInstance } from '../lib/analytics';
 import { installErrorCapture, scrubExceptionEvent } from '../lib/error-capture';
 
+// ponytail: Intl 기본값 = Hermes 가 읽은 기기 설정. 실패하면 null (속성 비움).
+function deviceIntl(): { locale: string | null; timeZone: string | null } {
+  try {
+    const o = Intl.DateTimeFormat().resolvedOptions();
+    return { locale: o.locale || null, timeZone: o.timeZone || null };
+  } catch {
+    return { locale: null, timeZone: null };
+  }
+}
+
 interface Props {
   children: React.ReactNode;
 }
@@ -48,19 +58,35 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
         // 2026-11-27 — 모든 이벤트에 앱 버전·빌드. SDK 는 expo-application(미설치, 네이티브 모듈)이
         // 있을 때만 채우므로 빌드에 내장된 app.json 값으로 보강 → 1.1.0 vs 1.0.4 비교용.
         // Android 는 versionCode (2026-11-30 QA — 전에는 ios.buildNumber 만 봐서 Android 이벤트에 iOS 빌드 번호가 붙었음).
-        customAppProperties: (props) => ({
-          ...props,
-          $app_version: props.$app_version ?? Constants.expoConfig?.version ?? null,
-          $app_build:
-            props.$app_build ??
-            (Platform.OS === 'android'
-              ? Constants.expoConfig?.android?.versionCode?.toString()
-              : Constants.expoConfig?.ios?.buildNumber) ??
-            null,
-        }),
+        customAppProperties: (props) => {
+          const intl = deviceIntl();
+          return {
+            ...props,
+            $app_version: props.$app_version ?? Constants.expoConfig?.version ?? null,
+            $app_build:
+              props.$app_build ??
+              (Platform.OS === 'android'
+                ? Constants.expoConfig?.android?.versionCode?.toString()
+                : Constants.expoConfig?.ios?.buildNumber) ??
+              null,
+            // 2026-12-11 — 기기 언어·시간대. SDK 는 expo-localization(미설치)이 있을 때만 채워 비어 있었다.
+            // Hermes 내장 Intl 로 보강 (새 의존성 없음). customAppProperties 라 init 직후 첫 이벤트부터 붙는다.
+            $locale: props.$locale ?? intl.locale,
+            $timezone: props.$timezone ?? intl.timeZone,
+            // 정적 슈퍼 속성은 register 가 아니라 여기 — SDK 가 init 중 보내는 Application Installed/Updated/Opened
+            // 에도 붙고, 저장된 register 값보다 우선한다 (enrichProperties: 공통 속성이 마지막).
+            // 내부 사용자 표시는 dev 빌드(__DEV__)만 확실히 판별된다 (스토어·TestFlight 는 같은 production 바이너리).
+            // 네이티브 익명 사용자는 사람 프로필이 없어 사람 속성이 저장되지 않는다 → 모든 이벤트에 붙는 속성으로.
+            ...(__DEV__ ? { is_internal_build: true } : {}),
+            // 1.1.0 — 조작 체계(card_swiped down 의 뜻이 1.0.x 저장 → 이전 작품) + 온보딩 A안 (협의체 정의).
+            gesture_scheme: GESTURE_SCHEME,
+          };
+        },
         // 2026-11-30 — $exception 메시지·프레임에서 개인정보 제거 (lib/error-capture).
         before_send: (e) => scrubExceptionEvent(e),
       });
+      // 예전 버전은 effect 에서 register 해 기기에 저장됐다 → 스토어 빌드에선 남은 dev 표시를 지운다.
+      if (!__DEV__) ph.unregister('is_internal_build');
       // 2026-11-30 — 네이티브 JS 오류 수집 (1.1.0 출시 조건). 처리 안 된 오류·Promise 거부 → $exception.
       // 첫 렌더 오류도 잡도록 effect 가 아니라 생성 직후. 1회 가드는 installErrorCapture 안.
       installErrorCapture(ph, globalThis as never, __DEV__);
@@ -73,13 +99,7 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
   useEffect(() => {
     if (!client) return;
     attachPostHogInstance(client);
-    // 2026-11-27 — 내부 사용자 표시. dev 빌드(__DEV__)만 확실히 판별된다 (스토어 빌드는 설정 안 함).
-    // TestFlight 는 스토어와 같은 production 바이너리라 JS·빌드 env 로 구분 불가 (계획 결정 기록 참조).
-    // 네이티브 익명 사용자는 사람 프로필이 없어 사람 속성이 저장되지 않는다 → 모든 이벤트에 붙는 슈퍼 속성으로.
-    if (__DEV__) client.register({ is_internal_build: true });
-    // 1.1.0 — 조작 체계(card_swiped down 의 뜻이 1.0.x 저장 → 이전 작품) + 온보딩 A안 (협의체 정의).
     // onboarding_variant 는 1.1.0 신규 설치만 'A' — 없으면 기존 흐름. 첫 실행은 _layout 이 first_open 직전에 등록.
-    client.register({ gesture_scheme: GESTURE_SCHEME });
     void getOnboardingVariant().then((v) => {
       if (v) client.register({ onboarding_variant: v });
     });
