@@ -73,21 +73,20 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
             // Hermes 내장 Intl 로 보강 (새 의존성 없음). customAppProperties 라 init 직후 첫 이벤트부터 붙는다.
             $locale: props.$locale ?? intl.locale,
             $timezone: props.$timezone ?? intl.timeZone,
+            // 정적 슈퍼 속성은 register 가 아니라 여기 — SDK 가 init 중 보내는 Application Installed/Updated/Opened
+            // 에도 붙고, 저장된 register 값보다 우선한다 (enrichProperties: 공통 속성이 마지막).
+            // 내부 사용자 표시는 dev 빌드(__DEV__)만 확실히 판별된다 (스토어·TestFlight 는 같은 production 바이너리).
+            // 네이티브 익명 사용자는 사람 프로필이 없어 사람 속성이 저장되지 않는다 → 모든 이벤트에 붙는 속성으로.
+            ...(__DEV__ ? { is_internal_build: true } : {}),
+            // 1.1.0 — 조작 체계(card_swiped down 의 뜻이 1.0.x 저장 → 이전 작품) + 온보딩 A안 (협의체 정의).
+            gesture_scheme: GESTURE_SCHEME,
           };
         },
         // 2026-11-30 — $exception 메시지·프레임에서 개인정보 제거 (lib/error-capture).
         before_send: (e) => scrubExceptionEvent(e),
       });
-      // 2026-12-11 — 정적 슈퍼 속성은 생성 직후 등록. 예전엔 effect 에서 attachPostHogInstance(큐 flush) 뒤에
-      // 등록해, init 전 큐잉된 app_open·cold_start_v2·첫 렌더 $exception 에 빠졌다. SDK 는 register·capture 를
-      // 같은 init 대기열에 넣어 호출 순서대로 처리하므로 여기서 먼저 부르면 이후 모든 이벤트에 붙는다.
-      // 내부 사용자 표시는 dev 빌드(__DEV__)만 확실히 판별된다 (스토어·TestFlight 는 같은 production 바이너리라 설정 안 함).
-      // 네이티브 익명 사용자는 사람 프로필이 없어 사람 속성이 저장되지 않는다 → 모든 이벤트에 붙는 슈퍼 속성으로.
-      // register 는 기기에 저장된다 → 같은 기기에 dev 빌드 뒤 스토어 빌드를 깔면 남은 표시를 지운다.
-      if (__DEV__) ph.register({ is_internal_build: true });
-      else ph.unregister('is_internal_build');
-      // 1.1.0 — 조작 체계(card_swiped down 의 뜻이 1.0.x 저장 → 이전 작품) + 온보딩 A안 (협의체 정의).
-      ph.register({ gesture_scheme: GESTURE_SCHEME });
+      // 예전 버전은 effect 에서 register 해 기기에 저장됐다 → 스토어 빌드에선 남은 dev 표시를 지운다.
+      if (!__DEV__) ph.unregister('is_internal_build');
       // 2026-11-30 — 네이티브 JS 오류 수집 (1.1.0 출시 조건). 처리 안 된 오류·Promise 거부 → $exception.
       // 첫 렌더 오류도 잡도록 effect 가 아니라 생성 직후. 1회 가드는 installErrorCapture 안.
       installErrorCapture(ph, globalThis as never, __DEV__);

@@ -22,7 +22,8 @@ const BOT_FAMILIES: Array<[RegExp, string]> = [
 
 /** UA → { is_bot, ua_family }. 사람 브라우저는 앱 내 브라우저·플랫폼 수준만 짧게 분류. */
 export function classifyUa(ua: string): { is_bot: boolean; ua_family: string } {
-  if (!ua) return { is_bot: false, ua_family: "unknown" };
+  // 실제 브라우저는 UA 를 항상 보낸다 — 없으면 스크립트로 본다.
+  if (!ua) return { is_bot: true, ua_family: "unknown" };
   for (const [re, family] of BOT_FAMILIES) if (re.test(ua)) return { is_bot: true, ua_family: family };
   if (/KAKAOTALK/i.test(ua)) return { is_bot: false, ua_family: "kakaotalk_inapp" };
   if (/Barcelona/i.test(ua)) return { is_bot: false, ua_family: "threads_inapp" };

@@ -104,7 +104,7 @@ describe("classifyUa", () => {
     ["Mozilla/5.0 (Linux; Android 10; CUBOT X30) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36", false, "chrome"],
     ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 350.0", false, "instagram_inapp"],
     ["Lynx/2.8.9", false, "other"],
-    ["", false, "unknown"],
+    ["", true, "unknown"],
   ])("%s → bot=%s %s", (ua, isBot, family) => {
     expect(classifyUa(ua)).toEqual({ is_bot: isBot, ua_family: family });
   });
