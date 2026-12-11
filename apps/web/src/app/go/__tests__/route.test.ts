@@ -51,15 +51,45 @@ describe("GET /go", () => {
   it("기타·누락 출처는 other 로 기록하고 리다이렉트는 정상", async () => {
     for (const qs of ["utm_source=ig_post", ""]) {
       fetchMock.mockClear();
-      const res = await GET(req(qs, "Mozilla/5.0 (Linux; Android 14)"));
+      const res = await GET(req(qs));
       expect(res.status).toBe(302);
       expect(new URL(res.headers.get("location")!).searchParams.get("ct")).toBe("other");
-      expect(captured().properties).toMatchObject({ source: "other", campaign: null, ua_platform: "android" });
+      expect(captured().properties).toMatchObject({ source: "other", campaign: null, ua_platform: "ios" });
     }
   });
 
-  it("internal=1 이면 is_internal=true, 데스크톱 판별", async () => {
-    await GET(req("utm_source=ig_bio&internal=1", "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)"));
+  it("iOS 는 App Store, destination=app_store", async () => {
+    await GET(req("utm_source=ig_bio"));
+    expect(captured().properties).toMatchObject({ destination: "app_store", ua_platform: "ios" });
+  });
+
+  it.each([
+    ["desktop", "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15"],
+    ["android", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36"],
+  ])("%s 사람은 웹 발견 화면으로, 출처는 ?go=", async (platform, ua) => {
+    const res = await GET(req("utm_source=comm-clien-12", ua));
+    expect(res.status).toBe(302);
+    const loc = new URL(res.headers.get("location")!);
+    expect(loc.origin).toBe("https://neq.me");
+    expect(loc.pathname).toBe("/discover");
+    expect(loc.searchParams.get("go")).toBe("comm-clien-12");
+    expect(loc.searchParams.has("internal")).toBe(false);
+    expect(captured().properties).toMatchObject({ destination: "web", ua_platform: platform, is_bot: false });
+  });
+
+  it("to=store 면 데스크톱 UA(iPad)도 App Store", async () => {
+    const res = await GET(req("utm_source=ig_bio&to=store", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15"));
+    const loc = new URL(res.headers.get("location")!);
+    expect(loc.host).toBe("apps.apple.com");
+    expect(loc.searchParams.get("ct")).toBe("ig_bio");
+    expect(captured().properties).toMatchObject({ destination: "app_store", ua_platform: "desktop" });
+  });
+
+  it("웹으로 갈 때 internal=1 을 넘김, 출처 검증은 그대로", async () => {
+    const res = await GET(req("utm_source=evil%3Cx%3E&internal=1", "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/605.1.15"));
+    const loc = new URL(res.headers.get("location")!);
+    expect(loc.searchParams.get("go")).toBe("other");
+    expect(loc.searchParams.get("internal")).toBe("1");
     expect(captured().properties).toMatchObject({ is_internal: true, ua_platform: "desktop" });
   });
 
@@ -113,5 +143,11 @@ describe("classifyUa", () => {
     const res = await GET(req("utm_source=ig_bio", "facebookexternalhit/1.1"));
     expect(res.status).toBe(302);
     expect(captured().properties).toMatchObject({ is_bot: true, ua_family: "meta" });
+  });
+
+  it.each(["facebookexternalhit/1.1", "Slackbot-LinkExpanding 1.0", ""])("데스크톱 봇(%s)도 App Store 로 — 미리보기 유지", async (ua) => {
+    const res = await GET(req("utm_source=ig_bio", ua));
+    expect(new URL(res.headers.get("location")!).host).toBe("apps.apple.com");
+    expect(captured().properties).toMatchObject({ is_bot: true, destination: "app_store" });
   });
 });

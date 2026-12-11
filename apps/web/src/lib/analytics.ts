@@ -184,5 +184,9 @@ export type NekoEvent =
   // 판정 = arrival_notify_tapped / arrival_probe_shown (person×작품 유니크 집계).
   | "arrival_probe_shown"           // 버튼 실렌더 + 타국 조회 settle 시점 (tmdb_id, media_type, pill_shown)
   | "arrival_notify_tapped"        // "알려드릴게요" 탭 (tmdb_id, media_type, foreign_countries). 로컬 dedup — 재탭 미발화
+  // /go → 웹 (데스크톱·Android) 'iPhone으로 받기' 배너
+  | "go_banner_shown"               // ?go=<source> 로 진입해 배너 노출 (source)
+  | "go_banner_qr_opened"           // QR 펼침 (source)
+  | "go_banner_store_clicked"       // iPad(데스크톱 UA) 'App Store에서 받기' 탭 (source)
   // 영어 대기 명단 (/en, 2026-12-11 글로벌 수요 검증) — 국내 지표와 분리. 이메일은 싣지 않음
   | "waitlist_joined";              // country, services(쉼표 문자열), ct(glb-* | direct), is_internal
