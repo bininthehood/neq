@@ -32,6 +32,7 @@ describe("validateWaitlist", () => {
     expect(validateWaitlist({ ...ok, email: "nope" })).toBeNull();
     expect(validateWaitlist({ ...ok, email: `${"a".repeat(250)}@x.com` })).toBeNull();
     expect(validateWaitlist({ ...ok, country: "KR" })).toBeNull();
+    for (const c of ["GB", "FR", "DE", "IE", "NO", "CH"]) expect(validateWaitlist({ ...ok, country: c })).toBeNull();
     expect(validateWaitlist({ ...ok, services: ["hulu"] })).toBeNull();
     expect(validateWaitlist({ ...ok, services: "netflix" })).toBeNull();
   });

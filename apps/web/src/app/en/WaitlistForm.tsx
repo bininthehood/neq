@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import posthog from "posthog-js";
 import { track } from "@/lib/analytics";
-import { COUNTRY_IDS, WAITLIST_COUNTRIES, WAITLIST_SERVICES, parseCt } from "@/lib/waitlist";
+import { COUNTRY_IDS, EXCLUDED_REGION_NOTE, WAITLIST_COUNTRIES, WAITLIST_SERVICES, parseCt } from "@/lib/waitlist";
 import s from "./en.module.css";
 
 /** 브라우저 언어의 지역(en-PH → PH)이 목록에 있으면 미리 고른다. */
@@ -84,6 +84,7 @@ export default function WaitlistForm() {
           ))}
           <option value="OTHER">Somewhere else</option>
         </select>
+        <span className={s.note}>{EXCLUDED_REGION_NOTE}</span>
       </label>
 
       <fieldset className={s.field}>

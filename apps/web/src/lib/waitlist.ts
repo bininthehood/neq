@@ -14,17 +14,19 @@ export const WAITLIST_SERVICES = [
 export type WaitlistService = (typeof WAITLIST_SERVICES)[number]["id"];
 
 // ponytail: K-콘텐츠 해외 수요가 큰 나라 위주(이름순). 목록 밖은 OTHER. 판정 후 필요하면 늘린다.
+// EU·EEA·UK·스위스는 뺐다(2026-12-11 제임스 결정) — GDPR 수준 고지 없이 이메일을 받지 않기 위해.
 // 이름을 Intl.DisplayNames 로 만들지 않는 이유: 서버(Node ICU)·브라우저 결과가 달라 hydration 이 깨진다.
 export const WAITLIST_COUNTRIES = [
   ["AR", "Argentina"], ["AU", "Australia"], ["BR", "Brazil"], ["CA", "Canada"], ["CL", "Chile"],
-  ["CO", "Colombia"], ["EG", "Egypt"], ["FR", "France"], ["DE", "Germany"], ["HK", "Hong Kong"],
-  ["IN", "India"], ["ID", "Indonesia"], ["IE", "Ireland"], ["IT", "Italy"], ["JP", "Japan"],
-  ["MY", "Malaysia"], ["MX", "Mexico"], ["NL", "Netherlands"], ["NZ", "New Zealand"], ["NG", "Nigeria"],
-  ["PE", "Peru"], ["PH", "Philippines"], ["PL", "Poland"], ["SA", "Saudi Arabia"], ["SG", "Singapore"],
-  ["ZA", "South Africa"], ["ES", "Spain"], ["SE", "Sweden"], ["TW", "Taiwan"], ["TH", "Thailand"],
-  ["TR", "Türkiye"], ["AE", "United Arab Emirates"], ["GB", "United Kingdom"], ["US", "United States"],
-  ["VN", "Vietnam"],
+  ["CO", "Colombia"], ["EG", "Egypt"], ["HK", "Hong Kong"], ["IN", "India"], ["ID", "Indonesia"],
+  ["JP", "Japan"], ["MY", "Malaysia"], ["MX", "Mexico"], ["NZ", "New Zealand"], ["NG", "Nigeria"],
+  ["PE", "Peru"], ["PH", "Philippines"], ["SA", "Saudi Arabia"], ["SG", "Singapore"], ["ZA", "South Africa"],
+  ["TW", "Taiwan"], ["TH", "Thailand"], ["TR", "Türkiye"], ["AE", "United Arab Emirates"],
+  ["US", "United States"], ["VN", "Vietnam"],
 ] as const;
+
+// 위 지역 거주자가 'Somewhere else' 로 넣지 않게 안내만 한다. 서버는 목록 밖 코드를 어차피 거부한다.
+export const EXCLUDED_REGION_NOTE = "Not available in the EU, EEA, UK or Switzerland yet.";
 
 const SERVICE_IDS = new Set<string>(WAITLIST_SERVICES.map((s) => s.id));
 export const COUNTRY_IDS = new Set<string>([...WAITLIST_COUNTRIES.map(([code]) => code), "OTHER"]);
