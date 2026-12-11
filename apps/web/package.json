@@ -26,6 +26,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "serwist": "^9.5.7",
+    "toqr": "^0.1.1",
     "web-push": "^3.6.7"
   },
   "devDependencies": {
