@@ -58,20 +58,23 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
         // 2026-11-27 — 모든 이벤트에 앱 버전·빌드. SDK 는 expo-application(미설치, 네이티브 모듈)이
         // 있을 때만 채우므로 빌드에 내장된 app.json 값으로 보강 → 1.1.0 vs 1.0.4 비교용.
         // Android 는 versionCode (2026-11-30 QA — 전에는 ios.buildNumber 만 봐서 Android 이벤트에 iOS 빌드 번호가 붙었음).
-        customAppProperties: (props) => ({
-          ...props,
-          $app_version: props.$app_version ?? Constants.expoConfig?.version ?? null,
-          $app_build:
-            props.$app_build ??
-            (Platform.OS === 'android'
-              ? Constants.expoConfig?.android?.versionCode?.toString()
-              : Constants.expoConfig?.ios?.buildNumber) ??
-            null,
-          // 2026-12-11 — 기기 언어·시간대. SDK 는 expo-localization(미설치)이 있을 때만 채워 비어 있었다.
-          // Hermes 내장 Intl 로 보강 (새 의존성 없음). customAppProperties 라 init 직후 첫 이벤트부터 붙는다.
-          $locale: props.$locale ?? deviceIntl().locale,
-          $timezone: props.$timezone ?? deviceIntl().timeZone,
-        }),
+        customAppProperties: (props) => {
+          const intl = deviceIntl();
+          return {
+            ...props,
+            $app_version: props.$app_version ?? Constants.expoConfig?.version ?? null,
+            $app_build:
+              props.$app_build ??
+              (Platform.OS === 'android'
+                ? Constants.expoConfig?.android?.versionCode?.toString()
+                : Constants.expoConfig?.ios?.buildNumber) ??
+              null,
+            // 2026-12-11 — 기기 언어·시간대. SDK 는 expo-localization(미설치)이 있을 때만 채워 비어 있었다.
+            // Hermes 내장 Intl 로 보강 (새 의존성 없음). customAppProperties 라 init 직후 첫 이벤트부터 붙는다.
+            $locale: props.$locale ?? intl.locale,
+            $timezone: props.$timezone ?? intl.timeZone,
+          };
+        },
         // 2026-11-30 — $exception 메시지·프레임에서 개인정보 제거 (lib/error-capture).
         before_send: (e) => scrubExceptionEvent(e),
       });
@@ -80,7 +83,9 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
       // 같은 init 대기열에 넣어 호출 순서대로 처리하므로 여기서 먼저 부르면 이후 모든 이벤트에 붙는다.
       // 내부 사용자 표시는 dev 빌드(__DEV__)만 확실히 판별된다 (스토어·TestFlight 는 같은 production 바이너리라 설정 안 함).
       // 네이티브 익명 사용자는 사람 프로필이 없어 사람 속성이 저장되지 않는다 → 모든 이벤트에 붙는 슈퍼 속성으로.
+      // register 는 기기에 저장된다 → 같은 기기에 dev 빌드 뒤 스토어 빌드를 깔면 남은 표시를 지운다.
       if (__DEV__) ph.register({ is_internal_build: true });
+      else ph.unregister('is_internal_build');
       // 1.1.0 — 조작 체계(card_swiped down 의 뜻이 1.0.x 저장 → 이전 작품) + 온보딩 A안 (협의체 정의).
       ph.register({ gesture_scheme: GESTURE_SCHEME });
       // 2026-11-30 — 네이티브 JS 오류 수집 (1.1.0 출시 조건). 처리 안 된 오류·Promise 거부 → $exception.

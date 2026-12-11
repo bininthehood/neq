@@ -98,6 +98,12 @@ describe("classifyUa", () => {
     ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 10.8.0", false, "kakaotalk_inapp"],
     ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1", false, "safari"],
     ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Barcelona 289.0.0.77.109", false, "threads_inapp"],
+    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0", true, "imessage"],
+    ["Mozilla/5.0 (compatible; Yeti/1.1; +http://naver.me/spd)", true, "naver_daum"],
+    ["WhatsApp/2.23.20.0 A", true, "whatsapp"],
+    ["Mozilla/5.0 (Linux; Android 10; CUBOT X30) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36", false, "chrome"],
+    ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 350.0", false, "instagram_inapp"],
+    ["Lynx/2.8.9", false, "other"],
     ["", false, "unknown"],
   ])("%s → bot=%s %s", (ua, isBot, family) => {
     expect(classifyUa(ua)).toEqual({ is_bot: isBot, ua_family: family });

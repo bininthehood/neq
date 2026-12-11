@@ -5,13 +5,19 @@ const BOT_FAMILIES: Array<[RegExp, string]> = [
   // Threads 앱 내 브라우저(사람)도 "Barcelona" 를 담는다 → 브라우저 엔진(AppleWebKit) 없는 것만 미리보기로.
   [/^(?!.*AppleWebKit).*Barcelona/i, "threads"],
   [/kakaotalk-scrap/i, "kakao_scrap"],
+  // iMessage 미리보기는 facebookexternalhit·Twitterbot 을 함께 흉내 낸다.
+  [/facebookexternalhit.*Twitterbot/i, "imessage"],
   [/facebookexternalhit|Facebot|meta-externalagent|meta-externalfetcher/i, "meta"],
   [/Twitterbot/i, "twitter"],
   [/Slackbot|Slack-ImgProxy/i, "slack"],
   [/Discordbot/i, "discord"],
   [/Googlebot|Google-InspectionTool|GoogleOther/i, "google"],
   [/bingbot/i, "bing"],
-  [/bot|crawler|spider|preview|scrap|curl|wget|python-requests|headless/i, "other_bot"],
+  [/Yeti\/|Daumoa/i, "naver_daum"],
+  [/^WhatsApp\//i, "whatsapp"],
+  // 대소문자 구분: Googlebot·AhrefsBot·bot 은 잡고 CUBOT(기기명)은 안 잡음.
+  [/[a-z]bot\b|[A-Za-z]Bot\b|\b[Bb]ot\b/, "other_bot"],
+  [/crawler|spider|preview|scrap|^curl|^wget|python-requests|headless/i, "other_bot"],
 ];
 
 /** UA → { is_bot, ua_family }. 사람 브라우저는 앱 내 브라우저·플랫폼 수준만 짧게 분류. */
