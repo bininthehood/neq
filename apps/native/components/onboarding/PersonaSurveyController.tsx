@@ -30,6 +30,7 @@ import TasteSurveyFavoritesPicker, {
   type FavoritePickItem,
 } from './TasteSurveyFavoritesPicker';
 import TasteSurveyStep from './TasteSurveyStep';
+import { IconClose } from '../Icons';
 
 /**
  * Persona v2 — 정적 풀 기반 취향 설문 state machine (native, 2026-06-06).
@@ -437,7 +438,7 @@ function SurveyHeader({
             pressed && { opacity: 0.85 },
           ]}
         >
-          <Text style={styles.closeIcon}>✕</Text>
+          <IconClose size={16} color={colors.textSecondary} />
         </Pressable>
 
         <Image
@@ -505,11 +506,6 @@ const styles = StyleSheet.create({
   closeBtnPlaceholder: {
     width: 32,
     height: 32,
-  },
-  closeIcon: {
-    color: colors.textSecondary,
-    fontSize: 16,
-    lineHeight: 16,
   },
   brandLogo: {
     tintColor: colors.wordmark, // 워드마크 = 아쿠아 (DESIGN.md Brand — 단색 알파 PNG 재색칠)

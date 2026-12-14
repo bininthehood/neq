@@ -1,17 +1,19 @@
 /**
- * 유리 진단 (숨은 화면) — 프로필 '버전' 5번 탭. 프로덕션 빌드에서도 열린다. 이벤트 없음.
+ * 유리 진단 (숨은 화면) — 프로필 '버전' 5번 탭. 내부 테스트 기기(lib/internal-device)만 열린다 —
+ * 딥링크 neko://glass-diag 도 아래 게이트에서 막힌다. 이벤트 없음.
  * iOS 27 실기기에서 칩·팝오버 유리가 평평한 원인을 변형별로 나란히 보기 위한 화면.
  * 같은 크기 칩 8개를 포스터 위에 깔고 각 아래 라벨.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GlassContainer, GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Text } from '../components/Text';
 import { GlassSurface, useGlassEnabled } from '../components/GlassSurface';
 import { getSaved } from '../lib/store';
+import { isInternalDevice } from '../lib/internal-device';
 import { radius, useThemeColors } from '../lib/tokens';
 
 const CHIP = { width: 120, height: 32, borderRadius: radius.chip } as const;
@@ -26,7 +28,16 @@ function safe(fn: () => boolean): string {
   }
 }
 
-export default function GlassDiag() {
+export default function GlassDiagGate() {
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    isInternalDevice().then(setAllowed);
+  }, []);
+  if (allowed === null) return null;
+  return allowed ? <GlassDiag /> : <Redirect href="/" />;
+}
+
+function GlassDiag() {
   const t = useThemeColors();
   const glassOn = useGlassEnabled();
   const [poster, setPoster] = useState<string | null>(null);

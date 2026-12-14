@@ -1,11 +1,14 @@
 import { useEffect, useState, useCallback } from 'react';
-import { View, Pressable, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { Text } from '../../components/Text';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
 import type { Recommendation } from '../../lib/types';
 import { env } from '../../lib/env';
 import { track } from '../../lib/analytics';
-import { colors, spacing, radius, fontSizePx } from '../../lib/tokens';
+import { colors, spacing, fontsV2 } from '../../lib/tokens';
+import { loadErrorMessage } from '../../lib/load-error';
+import { Button } from '../../components/Button';
+import { IconRefresh } from '../../components/Icons';
 import DetailSheet from '../../components/DetailSheet';
 import ApertureBreathLoader from '../../components/feedback/ApertureBreathLoader';
 
@@ -23,7 +26,8 @@ import ApertureBreathLoader from '../../components/feedback/ApertureBreathLoader
 export default function ShareScreen() {
   const params = useLocalSearchParams<{ id: string; type?: string }>();
 
-  const tmdbId = Number(params.id);
+  // 양의 정수만 (1.5·-3·1e400 같은 값은 서버가 400 → 다시 시도해도 소용없음)
+  const tmdbId = /^\d{1,9}$/.test(params.id ?? '') ? Number(params.id) : NaN;
   // displayType: UI 노출용 3종 ('variety' 보존). tmdbType: TMDB API 호출용 2종
   // (variety 는 TMDB 에서 TV 로 취급). web `apps/web/src/app/share/[id]/page.tsx` 정합.
   const displayType: 'movie' | 'series' | 'variety' =
@@ -32,12 +36,15 @@ export default function ShareScreen() {
 
   const [rec, setRec] = useState<Recommendation | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // 발견 탭 오류 블록(index.tsx state==='error')과 같은 모양 — 제목 + 안내 + 버튼.
+  // retry=false 는 다시 해도 같은 결과(잘못된 링크·없는 작품)라 '발견으로'만.
+  const [error, setError] = useState<{ title: string; hint: string; retry: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   // hydrate — web fetchWork 동등. `/api/tmdb/hydrate` 는 Recommendation 풀 객체를 반환.
   useEffect(() => {
     if (!tmdbId || isNaN(tmdbId)) {
-      setError('유효하지 않은 작품이에요');
+      setError({ title: '작품을 찾지 못했어요', hint: '링크가 올바른지 확인해 주세요', retry: false });
       setLoading(false);
       return;
     }
@@ -49,7 +56,11 @@ export default function ShareScreen() {
         );
         if (!res.ok) {
           if (!cancelled) {
-            setError('작품을 찾지 못했어요');
+            setError(
+              res.status === 404 || res.status === 400
+                ? { title: '작품을 찾지 못했어요', hint: '더 이상 볼 수 없는 작품일 수 있어요', retry: false }
+                : { title: '문제가 생겼어요', hint: loadErrorMessage(`(${res.status})`), retry: true },
+            );
             setLoading(false);
           }
           return;
@@ -61,7 +72,7 @@ export default function ShareScreen() {
         track('share_viewed', { tmdb_id: data.tmdbId, title: data.title, source: 'native_share' });
       } catch {
         if (!cancelled) {
-          setError('네트워크 오류가 발생했어요');
+          setError({ title: '문제가 생겼어요', hint: loadErrorMessage('network'), retry: true });
           setLoading(false);
         }
       }
@@ -69,7 +80,13 @@ export default function ShareScreen() {
     return () => {
       cancelled = true;
     };
-  }, [tmdbId, type]);
+  }, [tmdbId, type, attempt]);
+
+  const handleRetry = useCallback(() => {
+    setError(null);
+    setLoading(true);
+    setAttempt((n) => n + 1);
+  }, []);
 
   const handleClose = useCallback(() => {
     router.dismissTo('/'); // 2026-12-01 루트 Stack 의 (tabs) 로 (콜드 스타트면 replace 로 동작)
@@ -88,10 +105,15 @@ export default function ShareScreen() {
     return (
       <View style={styles.center}>
         <Stack.Screen options={{ headerShown: false }} />
-        <Text style={styles.errorText}>{error ?? '작품을 찾지 못했어요'}</Text>
-        <Pressable style={styles.errorButton} onPress={handleClose}>
-          <Text style={styles.errorButtonText}>추천 보기</Text>
-        </Pressable>
+        <View style={styles.errorBlock}>
+          <IconRefresh size={48} color={colors.danger} />
+          <Text style={styles.errorTitle}>{error?.title ?? '작품을 찾지 못했어요'}</Text>
+          <Text style={styles.errorHint}>{error?.hint ?? '링크가 올바른지 확인해 주세요'}</Text>
+          <View style={styles.errorActions}>
+            {error?.retry && <Button label="다시 시도" onPress={handleRetry} />}
+            <Button label="발견으로" variant={error?.retry ? 'ghost' : 'secondary'} onPress={handleClose} />
+          </View>
+        </View>
       </View>
     );
   }
@@ -112,14 +134,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.md,
-  },
-  errorText: { color: colors.textMeta, fontSize: fontSizePx.base },
-  errorButton: {
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.full,
-    backgroundColor: colors.surface,
   },
-  errorButtonText: { color: colors.textPrimary, fontWeight: '600' },
+  // index.tsx emptyBlock/emptyTitle/emptyHint/emptyActions 와 같은 값
+  errorBlock: { alignItems: 'center', maxWidth: 260 },
+  errorTitle: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontFamily: fontsV2.bodySemi,
+    textAlign: 'center',
+    marginTop: spacing.md,
+  },
+  errorHint: { color: colors.textMeta, fontSize: 13, textAlign: 'center', marginTop: 4, lineHeight: 19 },
+  errorActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
 });

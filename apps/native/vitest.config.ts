@@ -13,6 +13,8 @@ import path from 'path';
  * 추가 통합 test 가 필요하면 jest-expo 도입 (별도 PR).
  */
 export default defineConfig({
+  // RN 전역 — 앱에선 항상 정의됨. 없으면 `if (__DEV__)` 줄이 ReferenceError 로 터져 테스트가 엉뚱한 이유로 통과한다.
+  define: { __DEV__: 'false' },
   test: {
     environment: 'node',
     globals: true,

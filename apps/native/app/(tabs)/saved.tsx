@@ -38,7 +38,7 @@ import { setPendingMixSeed } from '../../lib/mix-bridge';
 import DetailSheet from '../../components/DetailSheet';
 import SearchSheet from '../../components/SearchSheet';
 import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
-import { IconSearch, IconArchive, IconBang, IconCheckPop, IconBookmark } from '../../components/Icons';
+import { IconSearch, IconArchive, IconBang, IconCheckPop, IconBookmark, IconClose } from '../../components/Icons';
 import { Button } from '../../components/Button';
 import { JellyPressable } from '../../components/JellyPressable';
 import { GlassSurface, useGlassEnabled } from '../../components/GlassSurface';
@@ -741,7 +741,7 @@ export default function SavedScreen() {
               ) : null;
             })()}
             <Text style={styles.activeChipText}>{ottFilter}</Text>
-            <Text style={styles.activeChipX}>✕</Text>
+            <IconClose size={12} color={colors.label} />
           </JellyPressable>
         </View>
       )}
@@ -1648,11 +1648,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.label,
     fontFamily: fontsV2.bodySemi,
-  },
-  activeChipX: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.label,
   },
   empty: {
     flex: 1,

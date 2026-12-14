@@ -188,7 +188,7 @@ export default function PrivacyPolicyPage() {
         <p className="mt-3 text-neutral-300">
           분석 이벤트 (PostHog) 의 본인 데이터 삭제를 원하시면 아래 연락처로 디바이스
           ID 를 알려주세요. 30일 이내 처리해요. EU 거주자는 추가로 데이터 이동권,
-          반대권, 처리제한권을 갖아요 — 동일 연락처로 요청 가능해요.
+          반대권, 처리제한권을 가져요 — 동일 연락처로 요청 가능해요.
         </p>
       </section>
 

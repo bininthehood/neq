@@ -8,6 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { colors, spacing, durations, easings, useThemeColors, fontsV2 } from '../../lib/tokens';
 import { WORDMARK_ASSET, WORDMARK_ASPECT_RATIO } from './data';
+import { IconClose } from '../Icons';
 
 /**
  * Onboarding V2 (D4a, native) 공통 헤더.
@@ -71,7 +72,7 @@ export default function StepHeader({ current, total, onBack, onSkip, skipLabel =
               accessibilityLabel={skipLabel}
               style={styles.skipBtn}
             >
-              <Text style={styles.skipIcon}>✕</Text>
+              <IconClose size={14} color={colors.textMuted} />
             </Pressable>
           ) : null}
         </View>
@@ -166,11 +167,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  skipIcon: {
-    color: colors.textMuted,
-    fontSize: 14,
-    lineHeight: 14,
   },
   progressRow: {
     flexDirection: 'row',

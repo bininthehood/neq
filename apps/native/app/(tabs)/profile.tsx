@@ -6,6 +6,8 @@ import {
   Pressable,
   Alert,
   Modal,
+  Linking,
+  Platform,
 } from 'react-native';
 import { Text } from '../../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,7 +31,7 @@ import {
   setSubscribedOtt,
 } from '../../lib/store';
 import { OTT_OPTIONS } from '../../components/onboarding/data';
-import { wipeCloudData } from '../../lib/sync';
+import { markCloudWipePending, wipeCloudData } from '../../lib/sync';
 import {
   calcMonthlyWatch,
   calcTypeDistribution,
@@ -43,8 +45,9 @@ import { usePersona } from '../../contexts/PersonaContext';
 import PersonaSection from '../../components/PersonaSection';
 import SearchSheet from '../../components/SearchSheet';
 import DistributionChart from '../../components/DistributionChart';
-import { IconClose, IconCheck, IconSearch } from '../../components/Icons';
+import { IconClose, IconCheck, IconSearch, IconChevronRight } from '../../components/Icons';
 import { track } from '../../lib/analytics';
+import { isInternalDevice } from '../../lib/internal-device';
 import { Button } from '../../components/Button';
 import { GlassSurface } from '../../components/GlassSurface';
 import OnboardingStepOTT from '../../components/onboarding/OnboardingStepOTT';
@@ -87,10 +90,10 @@ const OTT_ICON_LOOKUP: Record<string, string> = {
   coupang: 'Coupang Play',
 };
 
-// Profile OTT 변경 섹션 — comingSoon (Coupang Play) 자동 제외.
-// onboarding step 9 의 정합 로직 (`OnboardingStepOTT.tsx:39-44`) 과 동일.
-const COMING_SOON_PROVIDER_IDS = new Set(
-  OTT_OPTIONS.filter((o) => o.comingSoon).map((o) => o.providerId),
+// Profile OTT 변경 섹션 — 목록에 있고 지원 중인 OTT 만 남김. 1.2.0 에서 목록에서 뺀 Coupang Play(356)를
+// 예전에 저장한 사용자도 여기서 정리된다 (안 하면 'OTT 없음' 안내가 숨고 내 OTT 필터가 빈 결과).
+const SUPPORTED_PROVIDER_IDS = new Set(
+  OTT_OPTIONS.filter((o) => !o.comingSoon).map((o) => o.providerId),
 );
 
 function MonthlyBar({
@@ -118,6 +121,21 @@ function MonthlyBar({
       style={[styles.monthlyBar, { backgroundColor: color }, animStyle]}
     />
   );
+}
+
+// 웹 처리방침·약관과 같은 주소. 문의 메일 = 처리방침에 적힌 연락처 그대로.
+const PRIVACY_URL = 'https://neq.me/privacy';
+const TERMS_URL = 'https://neq.me/terms';
+const LICENSES_URL = 'https://neq.me/licenses';
+const CONTACT_EMAIL = 'dusgod30@gmail.com';
+
+function openLink(url: string) {
+  Linking.openURL(url).catch(() => Alert.alert('링크를 열 수 없어요', url));
+}
+
+function contactMailto(appVersion: string, deviceId: string): string {
+  const body = `\n\n\n---\n앱 버전: ${appVersion}\n기기: ${Platform.OS} ${Platform.Version}\n문의용 ID: ${deviceId}`;
+  return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('[neq] 문의')}&body=${encodeURIComponent(body)}`;
 }
 
 export default function ProfileScreen() {
@@ -161,10 +179,10 @@ export default function ProfileScreen() {
     setStats(s);
     setReportsRaw(reports);
     setDeviceId(did);
-    // comingSoon 자동 제외 (재진입 시 안전 — `OnboardingStepOTT.tsx:39-44` 정합).
+    // 지원 OTT 만 (재진입 시 안전 — `OnboardingStepOTT.tsx` 정합).
     setSubscribedOttState(
       new Set(
-        prefs.subscribedOtt.filter((id) => !COMING_SOON_PROVIDER_IDS.has(id)),
+        prefs.subscribedOtt.filter((id) => SUPPORTED_PROVIDER_IDS.has(id)),
       ),
     );
     setOttLoaded(true);
@@ -274,9 +292,11 @@ export default function ProfileScreen() {
             // W5 Task E — local + cloud 동시 정리.
             // local 만 비우면 다음 sync 의 pull 단계에서 서버 데이터가 부활하므로
             // web `apps/web/src/app/profile/page.tsx:89-93` 와 동일하게 wipeCloudData 함께 호출.
-            // wipeCloudData 는 silent (실패 시 console.error 만) — 사용자 알림은 local 기준.
+            // 서버 삭제 대기 표시를 로컬 삭제보다 먼저 — 이미 돌던 pull 이 지운 걸 되살리지 않게.
+            // 서버 삭제는 화면 이동 뒤에 기다리고 결과를 본다. 실패하면 표시가 남아 다음 동기화 때
+            // 다시 지우고, 그때까지 pull/push 를 막는다 (처리방침 'reset 즉시 폐기').
+            await markCloudWipePending();
             await clearAllUserData();
-            void wipeCloudData();
             await refresh();
             // 전역 PersonaContext 도 갱신 — clearAllUserData 가 neq_personas 를
             // 비우지만 Provider state 는 stale 이라, refresh 없이는 Discover 헤더
@@ -286,6 +306,10 @@ export default function ProfileScreen() {
             // Discover 로 이동. expo-router 는 `/` 가 Discover 탭(index.tsx).
             // 2026-12-01 — navigate. 시스템 탭바(NativeTabs) 라우터는 replace 로 탭을 안 바꾼다(E2E onboarding-a 에서 프로필에 머묾).
             router.navigate('/');
+            const { success: cloudWiped } = await wipeCloudData();
+            if (!cloudWiped) {
+              Alert.alert('서버 기록은 다음에 다시 지울게요', '지금은 연결이 안 돼요. 다음에 앱을 열 때 이어서 지워요.');
+            }
           },
         },
       ],
@@ -541,7 +565,7 @@ export default function ProfileScreen() {
         {monthly.total > 0 && (
           <View style={[styles.section, styles.monthlySection]}>
             <Text style={styles.monthlyHeader}>
-              {new Date().getFullYear()} · 월간 시청
+              최근 12개월 · 월간 시청
             </Text>
             <View style={styles.monthlyBars}>
               {monthly.buckets.map((b, i) => {
@@ -572,7 +596,7 @@ export default function ProfileScreen() {
               })}
             </View>
             <Text style={styles.monthlyFooter}>
-              {new Date().getFullYear()}년 · 총{' '}
+              최근 12개월 · 총{' '}
               <Text style={styles.monthlyFooterAccent}>{monthly.total}편</Text>{' '}
               시청 기록
             </Text>
@@ -603,29 +627,55 @@ export default function ProfileScreen() {
         {/* 앱 정보 */}
         <View style={[styles.section, styles.lastSection]}>
           <Text style={styles.sectionTitle}>앱 정보</Text>
-          {/* 버전 5번 탭 = 유리 진단(숨은 화면, app/glass-diag.tsx) */}
+          {/* 버전 5번 탭 = 유리 진단(숨은 화면, app/glass-diag.tsx) — 내부 테스트 기기만 */}
           <Pressable
             style={styles.infoRow}
             accessible={false}
-            onPress={() => {
+            onPress={async () => {
               const now = Date.now();
               versionTaps.current = now - lastVersionTap.current < 600 ? versionTaps.current + 1 : 1;
               lastVersionTap.current = now;
               if (versionTaps.current >= 5) {
                 versionTaps.current = 0;
-                router.push('/glass-diag');
+                if (await isInternalDevice()) router.push('/glass-diag');
               }
             }}
           >
             <Text style={styles.infoLabel}>버전</Text>
             <Text style={styles.infoValue}>{appVersion}</Text>
           </Pressable>
+          {/* 처리방침 '삭제 요청 시 디바이스 ID 를 알려주세요' — 전체 값, 길게 눌러 복사 */}
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>디바이스 ID</Text>
-            <Text style={styles.infoValue} numberOfLines={1}>
-              {deviceId.slice(0, 8)}…
+            <Text style={styles.infoLabel}>문의용 ID</Text>
+            <Text style={styles.infoValue} selectable>
+              {deviceId}
             </Text>
           </View>
+          <Pressable style={styles.linkRow} accessibilityRole="link" onPress={() => openLink(PRIVACY_URL)}>
+            <Text style={styles.linkLabel}>개인정보처리방침</Text>
+            <IconChevronRight size={14} color={colors.textMeta} />
+          </Pressable>
+          <Pressable style={styles.linkRow} accessibilityRole="link" onPress={() => openLink(TERMS_URL)}>
+            <Text style={styles.linkLabel}>이용약관</Text>
+            <IconChevronRight size={14} color={colors.textMeta} />
+          </Pressable>
+          <Pressable style={styles.linkRow} accessibilityRole="link" onPress={() => openLink(LICENSES_URL)}>
+            <Text style={styles.linkLabel}>오픈소스 라이선스</Text>
+            <IconChevronRight size={14} color={colors.textMeta} />
+          </Pressable>
+          <Pressable
+            style={styles.linkRow}
+            accessibilityRole="link"
+            onPress={async () => {
+              const id = deviceId || (await getDeviceId()); // 첫 실행 직후 아직 안 읽혔을 때
+              Linking.openURL(contactMailto(appVersion, id)).catch(() =>
+                Alert.alert('메일 앱을 열 수 없어요', `${CONTACT_EMAIL} 로 보내 주세요.\n문의용 ID: ${id}`),
+              );
+            }}
+          >
+            <Text style={styles.linkLabel}>문의하기</Text>
+            <IconChevronRight size={14} color={colors.textMeta} />
+          </Pressable>
           {/* TMDB attribution — TMDB 라이선스 의무 (앱 내 표기 필수).
               web profile/page.tsx:198-201 문구 그대로. */}
           <Text style={styles.attribution}>
@@ -933,6 +983,19 @@ const styles = StyleSheet.create({
   infoValue: {
     color: colors.textSecondary,
     fontSize: 12,
+    flexShrink: 1,
+    marginLeft: spacing.md,
+    textAlign: 'right',
+  },
+  linkRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    minHeight: 44, // DESIGN.md 터치 영역 44pt
+  },
+  linkLabel: {
+    color: colors.textSecondary,
+    fontSize: 13,
   },
   // TMDB attribution — web profile/page.tsx:198 의 mt-4 pt-3 border-t 정합.
   attribution: {

@@ -15,6 +15,30 @@ import {
 import type { AccountPrefs, SavedItem, WatchReport } from './types';
 
 const LAST_SYNC_KEY = 'neq_last_sync';
+// '모든 데이터 초기화'의 서버 삭제가 아직 안 끝났다는 표시. 남아 있는 동안 pull/push 를 막고
+// 다음 동기화 때 삭제부터 다시 시도한다 (pull 이 지운 데이터를 되살리는 것 방지).
+const WIPE_PENDING_KEY = 'neq_cloud_wipe_pending';
+
+async function isWipePending(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(WIPE_PENDING_KEY)) === '1';
+  } catch {
+    return true; // 모르면 막는 쪽 — 지운 데이터가 되살아나는 것보다 동기화 한 번 거르는 게 낫다
+  }
+}
+
+/** 초기화 직전에 호출 — 이미 돌고 있는 pull 이 로컬을 비운 뒤에 서버 데이터를 다시 쓰지 않게. */
+export async function markCloudWipePending(): Promise<void> {
+  try {
+    await AsyncStorage.setItem(WIPE_PENDING_KEY, '1');
+  } catch {}
+}
+
+/** 대기 중인 서버 삭제가 없거나 방금 끝났으면 true. */
+async function wipeSettled(): Promise<boolean> {
+  if (!(await isWipePending())) return true;
+  return (await wipeCloudData()).success;
+}
 
 function isConfigured(): boolean {
   return !!env.SUPABASE_URL && !!env.SUPABASE_ANON_KEY;
@@ -65,6 +89,7 @@ async function getOrCreateProfile(): Promise<string | null> {
 
 export async function pushToServer(): Promise<{ success: boolean; pushed: number }> {
   if (!isConfigured()) return { success: false, pushed: 0 };
+  if (!(await wipeSettled())) return { success: false, pushed: 0 };
 
   const profileId = await getOrCreateProfile();
   if (!profileId) return { success: false, pushed: 0 };
@@ -139,7 +164,7 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
       if (!error) pushed += 1;
     }
 
-    console.log(`[sync] pushed ${pushed} items to server`);
+    if (__DEV__) console.log(`[sync] pushed ${pushed} items to server`);
     return { success: true, pushed };
   } catch (err) {
     console.error('[sync] push failed:', err);
@@ -149,6 +174,7 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
 
 export async function pullFromServer(): Promise<{ success: boolean; pulled: number }> {
   if (!isConfigured()) return { success: false, pulled: 0 };
+  if (!(await wipeSettled())) return { success: false, pulled: 0 };
 
   // W5 Task G — v1 sync limitation: 비-default persona 가 활성일 때 pull skip.
   // web `apps/web/src/lib/sync.ts:227-234` 와 동일.
@@ -158,7 +184,7 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
   //
   // 2026-05-28 — 시드 페르소나 제거 후 personas[0] = default bucket 으로 의미 재정의.
   if (!(await isDefaultPersonaBucket())) {
-    console.log('[sync] pull skipped — non-default persona active (v1 limitation)');
+    if (__DEV__) console.log('[sync] pull skipped — non-default persona active (v1 limitation)');
     return { success: true, pulled: 0 };
   }
 
@@ -172,6 +198,8 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
       .from('saved_items')
       .select('*')
       .eq('profile_id', profileId);
+    // 읽는 사이 초기화가 시작됐으면 로컬에 쓰지 않는다 (아래 두 곳도 같음).
+    if (await isWipePending()) return { success: false, pulled };
 
     if (serverSaved && serverSaved.length > 0) {
       const localSaved = await getSaved();
@@ -207,6 +235,7 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
       .from('watch_reports')
       .select('*')
       .eq('profile_id', profileId);
+    if (await isWipePending()) return { success: false, pulled };
 
     if (serverReports && serverReports.length > 0) {
       const localReports = await getWatchReports();
@@ -232,6 +261,7 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
         .select('account_prefs')
         .eq('id', profileId)
         .single();
+      if (await isWipePending()) return { success: false, pulled };
 
       const row = profileRow as { account_prefs?: AccountPrefs | null } | null;
       const serverPrefs = row?.account_prefs ?? null;
@@ -257,7 +287,7 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
       }
     }
 
-    console.log(`[sync] pulled ${pulled} items from server`);
+    if (__DEV__) console.log(`[sync] pulled ${pulled} items from server`);
     return { success: true, pulled };
   } catch (err) {
     console.error('[sync] pull failed:', err);
@@ -297,23 +327,27 @@ export async function syncAll(): Promise<{ success: boolean; pulled: number; pus
  * 별도 user_id 라 다른 디바이스에 격리됨. 향후 OAuth + linkIdentity 도입 시점에는
  * 사용자가 명시적으로 "모든 디바이스 데이터 초기화" 의도일 수 있으므로 그대로 유효.
  *
- * 실패 시 silent — sentry/posthog 미연동 native 환경에서는 console.error 만.
+ * 실패하면 WIPE_PENDING_KEY 가 남아 다음 pull/push 전에 다시 시도한다 (그동안 pull/push 막힘).
  */
 export async function wipeCloudData(): Promise<{ success: boolean }> {
-  if (!isConfigured()) return { success: false };
-
-  const profileId = await getOrCreateProfile();
-  if (!profileId) return { success: false };
-
+  if (!isConfigured()) return { success: true }; // 서버 미설정 = 지울 서버 데이터 없음
   try {
-    await Promise.all([
+    // 먼저 표시 — 도중에 앱이 꺼져도 다음 실행 때 다시 지운다.
+    await AsyncStorage.setItem(WIPE_PENDING_KEY, '1');
+    const profileId = await getOrCreateProfile();
+    if (!profileId) return { success: false };
+    // supabase-js 는 실패해도 throw 하지 않고 { error } 를 돌려준다 → 직접 확인.
+    const results = await Promise.all([
       supabase.from('saved_items').delete().eq('profile_id', profileId),
       supabase.from('watch_reports').delete().eq('profile_id', profileId),
     ]);
-    await supabase
+    const prefs = await supabase
       .from('profiles')
       .update({ onboarding_picks: null, account_prefs: null })
       .eq('id', profileId);
+    const failed = [...results, prefs].find((r) => r.error);
+    if (failed) throw failed.error;
+    await AsyncStorage.removeItem(WIPE_PENDING_KEY);
     return { success: true };
   } catch (err) {
     console.error('[sync] wipeCloudData failed:', err);
