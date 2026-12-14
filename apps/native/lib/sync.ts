@@ -5,7 +5,7 @@ import {
   getSaved,
   getWatchReports,
   addSaved,
-  addWatchReport,
+  setWatchReports,
   getDeviceId,
   getAccountPrefs,
   setAccountPrefs,
@@ -34,8 +34,8 @@ export async function markCloudWipePending(): Promise<void> {
   } catch {}
 }
 
-/** 대기 중인 서버 삭제가 없거나 방금 끝났으면 true. */
-async function wipeSettled(): Promise<boolean> {
+/** 대기 중인 서버 삭제가 없거나 방금 끝났으면 true. 사용자 전환(로그인·로그아웃) 전에도 부른다 — 남은 삭제가 다음 사용자 데이터를 지우지 않게. */
+export async function wipeSettled(): Promise<boolean> {
   if (!(await isWipePending())) return true;
   return (await wipeCloudData()).success;
 }
@@ -79,12 +79,37 @@ async function getOrCreateProfile(): Promise<string | null> {
     .select('id')
     .single();
 
+  if (error?.code === '23505') {
+    // ponytail: 로그아웃 뒤 새 익명 사용자는 같은 기기 ID 를 쓴다. device_id 가 UNIQUE 인 DB 면
+    // 앞 계정 프로필과 겹치므로 사용자별 접미사로 한 번 더 (device_id 는 옛 프로필 연결용일 뿐).
+    const retry = await supabase
+      .from('profiles')
+      .insert({ device_id: `${deviceId}:${uid}`, user_id: uid })
+      .select('id')
+      .single();
+    if (!retry.error) return retry.data.id;
+  }
+
   if (error) {
     console.error('[sync] profile creation failed:', error.message);
     return null;
   }
 
   return created.id;
+}
+
+/**
+ * 시청 기록 병합 규칙 (새 기기에서 기존 계정으로 로그인할 때 포함):
+ * 같은 작품이면 더 나중에 남긴 반응이 이긴다 (동시각이면 기기 쪽). 시각은 그대로 둔다.
+ * 저장 목록은 합집합 — 같은 작품이면 기기 쪽 사본을 쓴다 (pull 이 서버에만 있는 것만 더함).
+ */
+export function mergeWatchReports(local: WatchReport[], server: WatchReport[]): WatchReport[] {
+  const byId = new Map(local.map((r) => [r.tmdbId, r]));
+  for (const r of server) {
+    const mine = byId.get(r.tmdbId);
+    if (!mine || r.reportedAt > mine.reportedAt) byId.set(r.tmdbId, r);
+  }
+  return [...byId.values()].sort((a, b) => b.reportedAt - a.reportedAt);
 }
 
 export async function pushToServer(): Promise<{ success: boolean; pushed: number }> {
@@ -239,12 +264,19 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
 
     if (serverReports && serverReports.length > 0) {
       const localReports = await getWatchReports();
-      const localReportIds = new Set(localReports.map((r) => r.tmdbId));
-
-      for (const row of serverReports) {
-        if (localReportIds.has(row.tmdb_id)) continue;
-        await addWatchReport(row.tmdb_id, row.reaction);
-        pulled++;
+      const merged = mergeWatchReports(
+        localReports,
+        serverReports.map((row) => ({
+          tmdbId: row.tmdb_id,
+          reaction: row.reaction,
+          reportedAt: Date.parse(row.reported_at) || 0,
+        })),
+      );
+      const before = new Map(localReports.map((r) => [r.tmdbId, r]));
+      const changed = merged.filter((r) => before.get(r.tmdbId) !== r).length;
+      if (changed > 0) {
+        await setWatchReports(merged);
+        pulled += changed;
       }
     }
 

@@ -40,6 +40,11 @@ export function ensureAuth(): Promise<void> {
   return _authReady;
 }
 
+/** 로그아웃·계정 삭제 뒤 — 다음 ensureAuth 가 새 익명 세션을 만들게 캐시를 비운다. */
+export function resetAuth(): void {
+  _authReady = null;
+}
+
 export async function getAuthUid(): Promise<string | null> {
   await ensureAuth();
   const { data: { user } } = await supabase.auth.getUser();

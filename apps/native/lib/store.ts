@@ -715,7 +715,20 @@ export async function consumeFirstOpen(): Promise<'new' | 'existing' | null> {
   }
 }
 
+/** 서버에서 합친 결과로 통째 교체 — 시각(reportedAt)을 그대로 보존 (addWatchReport 는 지금 시각을 찍는다). */
+export async function setWatchReports(reports: WatchReport[]): Promise<void> {
+  await AsyncStorage.setItem(WATCH_REPORTS_KEY, JSON.stringify(reports));
+}
+
 // ---------- reset ----------
+
+/**
+ * 로그아웃 — 계정과 동기화되는 목록만 비운다 (계정 데이터는 서버에 남음).
+ * 페르소나·보관함·숨김·취향/OTT 는 기기 설정이라 그대로 둔다.
+ */
+export async function clearAccountSyncedData(): Promise<void> {
+  await AsyncStorage.multiRemove([SAVED_KEY, WATCH_REPORTS_KEY]);
+}
 
 export async function clearAllUserData(): Promise<void> {
   await AsyncStorage.multiRemove([

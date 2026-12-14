@@ -8,7 +8,9 @@ import {
   Modal,
   Linking,
   Platform,
+  useColorScheme,
 } from 'react-native';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { Text } from '../../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
@@ -32,6 +34,13 @@ import {
 } from '../../lib/store';
 import { OTT_OPTIONS } from '../../components/onboarding/data';
 import { markCloudWipePending, wipeCloudData } from '../../lib/sync';
+import {
+  AccountError,
+  deleteAccount,
+  isAppleLinked,
+  signInWithApple,
+  signOutAccount,
+} from '../../lib/account';
 import {
   calcMonthlyWatch,
   calcTypeDistribution,
@@ -164,15 +173,22 @@ export default function ProfileScreen() {
   // 2026-12-01 — 구독 OTT 가 비면 맨 위 안내 (읽기 전엔 숨김 — 깜빡임 방지). 새 이벤트 없음.
   const [ottLoaded, setOttLoaded] = useState(false);
   const [ottSheetOpen, setOttSheetOpen] = useState(false);
+  // 선택형 Apple 로그인 — 프로필에서만 (온보딩·첫 사용 흐름엔 넣지 않음, 1.2.0 결정).
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  const [appleLinked, setAppleLinked] = useState(false);
+  const [accountBusy, setAccountBusy] = useState(false);
+  const scheme = useColorScheme();
 
   const refresh = useCallback(async () => {
-    const [saved, reports, s, did, prefs] = await Promise.all([
+    const [saved, reports, s, did, prefs, linked] = await Promise.all([
       getSaved(),
       getWatchReports(),
       getWatchStats(),
       getDeviceId(),
       getAccountPrefs(),
+      isAppleLinked().catch(() => false),
     ]);
+    setAppleLinked(linked);
 
     setSavedCount(saved.length);
     setSavedRaw(saved);
@@ -278,6 +294,69 @@ export default function ProfileScreen() {
     },
     [subscribedOtt],
   );
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    AppleAuthentication.isAvailableAsync().then(setAppleAvailable).catch(() => {});
+  }, []);
+
+  async function runAccountAction(action: () => Promise<void>) {
+    if (accountBusy) return;
+    setAccountBusy(true);
+    try {
+      await action();
+    } catch (e) {
+      const reason = e instanceof AccountError ? e.reason : 'failed';
+      if (reason === 'offline') {
+        Alert.alert('지금은 할 수 없어요', '인터넷 연결을 확인하고 다시 시도해 주세요.');
+      } else if (reason !== 'canceled') {
+        Alert.alert('문제가 생겼어요', '잠시 뒤 다시 시도해 주세요.');
+      }
+    } finally {
+      setAccountBusy(false);
+      await refresh();
+      await persona.refresh();
+    }
+  }
+
+  function handleAppleSignIn() {
+    runAccountAction(async () => {
+      const result = await signInWithApple();
+      if (result === 'switched') {
+        Alert.alert('계정을 불러왔어요', '이 기기의 저장 목록과 계정에 있던 목록을 합쳤어요.');
+      }
+    });
+  }
+
+  function handleSignOut() {
+    Alert.alert(
+      '로그아웃할까요?',
+      '저장한 작품과 시청 기록은 계정에 남고, 이 기기에서는 비워져요. 다시 로그인하면 돌아와요.',
+      [
+        { text: '취소', style: 'cancel' },
+        { text: '로그아웃', style: 'destructive', onPress: () => runAccountAction(signOutAccount) },
+      ],
+    );
+  }
+
+  function handleDeleteAccount() {
+    Alert.alert(
+      '계정을 삭제할까요?',
+      '계정과 서버에 있는 저장 목록·시청 기록이 모두 삭제되고, 이 기기의 데이터도 지워져요. 되돌릴 수 없어요.',
+      [
+        { text: '취소', style: 'cancel' },
+        {
+          text: '계정 삭제',
+          style: 'destructive',
+          onPress: () =>
+            runAccountAction(async () => {
+              await deleteAccount();
+              router.navigate('/');
+            }),
+        },
+      ],
+    );
+  }
 
   function handleReset() {
     Alert.alert(
@@ -600,6 +679,57 @@ export default function ProfileScreen() {
               <Text style={styles.monthlyFooterAccent}>{monthly.total}편</Text>{' '}
               시청 기록
             </Text>
+          </View>
+        )}
+
+        {/* 계정 — 선택형 Apple 로그인. iOS 13+ 에서만 (Android·웹은 섹션 없음). */}
+        {(appleAvailable || appleLinked) && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>계정</Text>
+            {appleLinked ? (
+              <>
+                <View style={styles.infoRow}>
+                  <Text style={styles.infoLabel}>로그인</Text>
+                  <Text style={styles.infoValue}>Apple</Text>
+                </View>
+                <Pressable
+                  style={styles.linkRow}
+                  accessibilityRole="button"
+                  disabled={accountBusy}
+                  onPress={handleSignOut}
+                >
+                  <Text style={styles.linkLabel}>로그아웃</Text>
+                  <IconChevronRight size={14} color={colors.textMeta} />
+                </Pressable>
+                <Pressable
+                  style={styles.linkRow}
+                  accessibilityRole="button"
+                  accessibilityHint="계정과 서버 데이터가 모두 삭제돼요"
+                  disabled={accountBusy}
+                  onPress={handleDeleteAccount}
+                >
+                  <Text style={styles.accountDanger}>계정 삭제</Text>
+                  <IconChevronRight size={14} color={colors.textMeta} />
+                </Pressable>
+              </>
+            ) : (
+              <>
+                <Text style={styles.accountNote}>
+                  로그인하지 않아도 모든 기능을 쓸 수 있어요. 로그인하면 저장한 작품과 시청 기록을 다른 기기에서도 이어 볼 수 있어요.
+                </Text>
+                <AppleAuthentication.AppleAuthenticationButton
+                  buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+                  buttonStyle={
+                    scheme === 'dark'
+                      ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+                      : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
+                  }
+                  cornerRadius={radius.lg}
+                  style={styles.appleButton}
+                  onPress={handleAppleSignIn}
+                />
+              </>
+            )}
           </View>
         )}
 
@@ -992,6 +1122,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     minHeight: 44, // DESIGN.md 터치 영역 44pt
+  },
+  accountNote: {
+    color: colors.textMeta,
+    fontSize: 12,
+    lineHeight: 18,
+    marginBottom: spacing.md,
+  },
+  appleButton: { height: 44, width: '100%' },
+  accountDanger: {
+    color: colors.danger,
+    fontSize: 13,
   },
   linkLabel: {
     color: colors.textSecondary,
