@@ -72,7 +72,7 @@
   grid-area: mark;
   display: block;
   height: 24px;
-  aspect-ratio: 905 / 306;
+  aspect-ratio: 692 / 306;
   background: var(--wordmark);
   mask: url("/neq-logo.png") left center / contain no-repeat;
   -webkit-mask: url("/neq-logo.png") left center / contain no-repeat;

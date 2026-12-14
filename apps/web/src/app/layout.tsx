@@ -55,13 +55,13 @@ export const metadata: Metadata = {
     siteName: "neq,",
     images: [
       {
-        url: "/og-image.png?v=20261214",
+        url: "/og-image.png",
         width: 1200,
         height: 630,
         alt: "neq, — 당신의 취향을 발견하세요",
       },
       {
-        url: "/og-image-square.png?v=20261214",
+        url: "/og-image-square.png",
         width: 1200,
         height: 1200,
         alt: "neq, — 당신의 취향을 발견하세요",
@@ -72,7 +72,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "neq, — 당신의 취향을 발견하세요",
     description: "알고리즘 밖의 OTT 작품을 발견하세요.",
-    images: ["/og-image.png?v=20261214"],
+    images: ["/og-image.png"],
   },
 };
 
