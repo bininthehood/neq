@@ -198,6 +198,11 @@ export async function skipTutorialIfActive(): Promise<void> {
 
 export async function ensureOnboardedOrSkip(): Promise<boolean> {
   // 이미 Discover (또는 다른 onboarded 화면) 면 튜토리얼 잔재만 정리 후 no-op.
+  // 1.2.0 — 신규 설치 첫 실행은 '3편 고르기' 그리드. 건너뛰면 발견으로 간다.
+  if (await pageSourceContains('재밌게 본 작품을 눌러 주세요')) {
+    await tapByLabel('건너뛰기');
+    await browser.pause(1200);
+  }
   // 1.1.0 온보딩 A안 — 강제 온보딩이 없어 보통 여기서 끝난다. 신규(A안) 저장 뒤 제안만 닫는다.
   if (!(await pageSourceContains('시작하기'))) {
     await skipTutorialIfActive();

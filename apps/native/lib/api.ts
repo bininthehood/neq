@@ -48,6 +48,11 @@ import type { RecommendRequest } from '@neq/core';
 export async function fetchRecommendations(
   body: RecommendRequest = {},
   signal?: AbortSignal,
+  /**
+   * 1.2.0 — 첫 실행 그리드에서 작품을 고른 직후 첫 로드도 빈 응답이면 trending 으로 채운다
+   * (favorites 가 있어도). onTrendingFallback 은 그 카드에 '좋아하셔서' 이유를 붙이지 않게 알리는 용도.
+   */
+  opts?: { trendingFallback?: boolean; onTrendingFallback?: () => void },
 ): Promise<Recommendation[]> {
   const t0 = Date.now();
   const favoritesCount = body.favorites?.length ?? 0;
@@ -119,12 +124,13 @@ export async function fetchRecommendations(
 
   // #16 Cold start fallback — favorites=[] + 빈 응답일 때 trending으로 보강
   let coldStartFallbackUsed = false;
-  if (isColdStart && recs.length === 0) {
+  if ((isColdStart || opts?.trendingFallback) && recs.length === 0) {
     try {
       const trending = await fetchTrendingAsRecommendations(signal);
       if (trending.length > 0) {
         recs = trending;
         coldStartFallbackUsed = true;
+        opts?.onTrendingFallback?.();
       }
     } catch {
       // trending 실패는 silent — 빈 응답 그대로 반환 (사용자에게는 empty state 노출)

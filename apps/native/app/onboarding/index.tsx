@@ -1,157 +1,102 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, Stack } from 'expo-router';
-import { colors } from '../../lib/tokens';
+import { Image } from 'expo-image';
+import { Text } from '../../components/Text';
+import ApertureBreathLoader from '../../components/feedback/ApertureBreathLoader';
+import OnboardingStepFavorites, { type PickItem } from '../../components/onboarding/OnboardingStepFavorites';
+import { colors, spacing, radius, fontSizePx, fontsV2 } from '../../lib/tokens';
 import { track } from '../../lib/analytics';
-import { getAccountPrefs, setOnboarded } from '../../lib/store';
-import StepHeader from '../../components/onboarding/StepHeader';
-import OnboardingStepWelcome from '../../components/onboarding/OnboardingStepWelcome';
-import OnboardingStepHello from '../../components/onboarding/OnboardingStepHello';
-import OnboardingStepTaste from '../../components/onboarding/OnboardingStepTaste';
-import PersonaSurveyController from '../../components/onboarding/PersonaSurveyController';
-import OnboardingStepOTT from '../../components/onboarding/OnboardingStepOTT';
-import {
-  STEP_LABELS,
-  TOTAL_STEPS,
-  UNIFIED_TOTAL_STEPS,
-  computeUnifiedHeaderCurrent,
-  type StepKey,
-} from '../../components/onboarding/data';
+import { env } from '../../lib/env';
+import { markPickGridDone, seedPickedFavorites } from '../../lib/store';
+import { setPickSeeds } from '../../lib/onboarding';
+import type { Recommendation } from '../../lib/types';
 
 /**
- * 통합 onboarding progress — UNIFIED_TOTAL_STEPS / computeUnifiedHeaderCurrent 는
- * components/onboarding/data.ts 정의. STEP_LABELS 변경 시 자동 추종.
- * persona 안의 sub-step 5종 (context + LLM step1 + LLM step2/3 + favorites + summary)
- * 은 controller 의 onSubStepChange callback 으로 부모 (StepHeader) 가 4~8 표시.
+ * 1.2.0 첫 실행 온보딩 — '재밌게 본 작품 3편 고르기' 한 화면 → 짧은 전환 → 발견 첫 카드.
+ *
+ * 진입: 발견 화면이 `pickGridPending()`(신규 설치만, lib/store)이면 여기로 replace. 기존 사용자
+ * (neq_onboarded·저장 있음·1.1.x 에서 이미 첫 실행)는 안 본다.
+ * 끝: 고른 작품을 저장함에 숨김으로 시드(seedPickedFavorites — card_saved 안 쏨) + 첫 카드 이유 재료
+ * (setPickSeeds) → `markPickGridDone` → `/`.
+ *
+ * 옛 5단계(이름·장르·LLM 설문·OTT, 통합 10단계 진행)와 완료 화면(complete.tsx)은 지웠다 —
+ * 취향 설문은 프로필 '취향 다시 설정'(onboarding/taste-survey)에 그대로.
  */
 
-/**
- * Onboarding V2 (D4a, native) — 5단계 router.
- *
- * 단계: welcome → hello → genre → persona → ott → /onboarding/complete
- *  - 'genre' = 장르 칩 3개 선택 (구 OnboardingStepTaste 의미 유지)
- *  - 'persona' = Persona v2 동적 설문 (controller sub-step 5종 포함)
- *  - 각 단계 진입 시 `onboarding_step_viewed` 발사
- *  - 각 단계 완료 시 `onboarding_step_completed` (duration_ms)
- *  - 마지막 단계 완료 시 `onboarding_completed` (전체 duration + 카운트)
- *
- * account_prefs 저장은 각 단계 컴포넌트 내부에서 즉시 수행 (사용자 도중 종료해도 보존).
- *
- * 2026-06-16: notify 단계 제거. 알림 인프라 disabled 로 사용자에게 토글 약속만 노출되는
- * 문제 차단. 활성화 시점 결정되면 설정 화면 또는 onboarding 재도입.
- *
- * 진입 경로 (W5 Task A):
- *  - `finalize()` 에서 `setOnboarded()` 호출 → AsyncStorage 'neq_onboarded' = 'true'.
- *  - Discover (`app/index.tsx`) 의 mount effect 가 `hasOnboarded()` false 면
- *    `router.replace('/onboarding')` 로 진입. 완료 후 `complete.tsx` 가
- *    `router.replace('/')` 로 Discover 로 복귀하고 가드 통과.
- */
+const BRIDGE_MIN_MS = 1800;
+const HYDRATE_LIMIT_MS = 5000;
+
+async function hydrate(items: PickItem[]): Promise<Recommendation[]> {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), HYDRATE_LIMIT_MS);
+  const recs = await Promise.all(
+    items.map(async (w) => {
+      try {
+        const type = w.mediaType === 'tv' ? 'series' : 'movie';
+        const res = await fetch(`${env.API_BASE_URL}/api/tmdb/hydrate?id=${w.id}&type=${type}`, { signal: ac.signal });
+        return res.ok ? ((await res.json()) as Recommendation) : null;
+      } catch {
+        return null; // 일부 실패해도 첫 카드로 간다
+      }
+    }),
+  );
+  clearTimeout(timer);
+  return recs.filter((r): r is Recommendation => !!r?.tmdbId);
+}
 
 export default function OnboardingScreen() {
-  const [step, setStep] = useState(0);
-  // persona step (3) 내부의 sub-step (1~5). 외부 StepHeader 의 current 계산용.
-  const [personaSubStep, setPersonaSubStep] = useState(1);
+  const [picked, setPicked] = useState<PickItem[] | null>(null);
 
-  const startedAtRef = useRef<number>(Date.now());
-  const stepStartRef = useRef<number>(Date.now());
-  const startedTrackedRef = useRef(false);
-  const lastViewedStepRef = useRef<number>(-1);
+  async function finish() {
+    await markPickGridDone();
+    router.replace('/');
+  }
 
-  useEffect(() => {
-    if (startedTrackedRef.current) return;
-    startedTrackedRef.current = true;
-    track('onboarding_started');
-  }, []);
-
-  // persona step (index 3) 을 떠나면 personaSubStep 리셋 — 다시 들어왔을 때 헤더 stale 회귀 차단.
-  useEffect(() => {
-    if (lastViewedStepRef.current === step) return;
-    lastViewedStepRef.current = step;
-    stepStartRef.current = Date.now();
-    track('onboarding_step_viewed', { step: STEP_LABELS[step] as StepKey });
-    if (step !== 3) setPersonaSubStep(1);
-  }, [step]);
-
-  function goNext(props?: Record<string, string | number | boolean>) {
-    const stepKey = STEP_LABELS[step];
-    const duration = Date.now() - stepStartRef.current;
-    track('onboarding_step_completed', {
-      step: stepKey,
-      duration_ms: duration,
-      ...props,
-    });
-
-    if (step < TOTAL_STEPS - 1) {
-      setStep((s) => s + 1);
-      return;
+  async function handleDone(items: PickItem[], durationMs: number) {
+    track('onboarding_grid_completed', { picked: items.length, duration_ms: durationMs });
+    setPicked(items);
+    const t0 = Date.now();
+    try {
+      const recs = await hydrate(items);
+      await seedPickedFavorites(recs);
+      await setPickSeeds(recs.map((r) => ({ title: r.title, genres: r.genres ?? [] })));
+    } catch {
+      /* 시드 실패해도 trending 으로 시작 */
     }
-
-    void finalize();
+    const rest = BRIDGE_MIN_MS - (Date.now() - t0);
+    if (rest > 0) await new Promise((r) => setTimeout(r, rest));
+    await finish();
   }
 
-  function goBack() {
-    if (step === 0) return;
-    setStep((s) => s - 1);
+  function handleSkip(durationMs: number, selectedCount: number) {
+    track('onboarding_grid_skipped', { picked: 0, selected_before_skip: selectedCount, duration_ms: durationMs });
+    void finish();
   }
-
-  async function finalize() {
-    const prefs = await getAccountPrefs();
-    const totalDuration = Date.now() - startedAtRef.current;
-    track('onboarding_completed', {
-      duration_ms: totalDuration,
-      tasteGenres_count: prefs.tasteGenres.length,
-      subscribedOtt_count: prefs.subscribedOtt.length,
-    });
-
-    await setOnboarded();
-    router.replace('/onboarding/complete');
-  }
-
-  // PersonaSurveyController embedded prop 안정 reference — 매 parent render 마다
-  // 자식 useEffect 재발화 차단.
-  const embeddedProp = useMemo(
-    () => ({ onSubStepChange: setPersonaSubStep }),
-    [],
-  );
 
   return (
     <>
-      <Stack.Screen options={{ headerShown: false }} />
+      <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-        {/* 통합 9단계 progress (모든 step 에서 동일 StepHeader 사용):
-            - welcome(0)/hello(1)/genre(2) → 1·2·3
-            - persona(3) sub-step (1~5) → 4·5·6·7·8 (Controller 가 onSubStepChange
-              callback 으로 personaSubStep 갱신)
-            - ott(4) → 9
-            persona step 에서 뒤로가기 = subStep 1 (context_select) 일 때만 onboarding
-            goBack (Genre 복귀). 그 외엔 controller 내부 phase 뒤로 미지원 → hide.
-            건너뛰기 UI 는 제품 결정으로 제거 — 정적 풀 (트랙 B) 로 LLM 행 안전망 대체. */}
-        <StepHeader
-          current={computeUnifiedHeaderCurrent(step, personaSubStep)}
-          total={UNIFIED_TOTAL_STEPS}
-          onBack={
-            step > 0 && (step !== 3 || personaSubStep === 1) ? goBack : undefined
-          }
-        />
-
-        <View style={styles.body}>
-          {step === 0 && <OnboardingStepWelcome onNext={() => goNext()} />}
-          {step === 1 && (
-            <OnboardingStepHello
-              onNext={(name) => goNext({ has_nickname: name.length > 0 })}
-            />
-          )}
-          {step === 2 && <OnboardingStepTaste onNext={() => goNext()} />}
-          {step === 3 && (
-            <PersonaSurveyController
-              onComplete={() => goNext({ persona_created: true })}
-              onCancel={() => goNext({ persona_created: false })}
-              embedded={embeddedProp}
-            />
-          )}
-          {step === 4 && <OnboardingStepOTT onNext={() => goNext()} />}
-        </View>
+        {picked ? (
+          <View style={styles.bridge} accessibilityLabel={`고른 ${picked.length}편으로 첫 추천을 고르고 있어요`}>
+            <View style={styles.bridgePosters}>
+              {picked.map((w, i) => (
+                <Image
+                  key={`${w.mediaType}:${w.id}`}
+                  source={{ uri: w.posterUrl ?? undefined }}
+                  style={[styles.bridgePoster, { marginLeft: i === 0 ? 0 : -18, transform: [{ rotate: `${(i - (picked.length - 1) / 2) * 6}deg` }] }]}
+                  contentFit="cover"
+                />
+              ))}
+            </View>
+            <Text style={styles.bridgeTitle}>고른 {picked.length}편으로{'\n'}첫 추천을 고르고 있어요</Text>
+            <ApertureBreathLoader size={40} />
+          </View>
+        ) : (
+          <OnboardingStepFavorites onDone={handleDone} onSkip={handleSkip} />
+        )}
       </SafeAreaView>
     </>
   );
@@ -159,5 +104,8 @@ export default function OnboardingScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  body: { flex: 1 },
+  bridge: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.lg, paddingHorizontal: 20 },
+  bridgePosters: { flexDirection: 'row' },
+  bridgePoster: { width: 84, height: 126, borderRadius: radius.thumb, backgroundColor: colors.surface },
+  bridgeTitle: { color: colors.textPrimary, fontSize: 20, fontFamily: fontsV2.bodyHeavy, textAlign: 'center', lineHeight: 28 },
 });

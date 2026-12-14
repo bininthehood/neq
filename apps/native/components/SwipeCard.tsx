@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import type { Recommendation } from '../lib/types';
-import { getOTTIcon, getGenreLabels, friendMemo } from '@neq/core';
+import { getOTTIcon, getGenreLabels, friendMemo, koreanParticle } from '@neq/core';
 import { displayProviders } from '../lib/providers';
 import { fontsV2 } from '@neq/design';
 import { colors, palette, radius, shadowsNative, useThemeColors } from '../lib/tokens';
@@ -43,6 +43,8 @@ interface Props {
   frame: CardFrame | null;
   /** 필터 줄이 닫혀 카드 위 끝이 늘어난 양 (index 가 보간, feedH 에도 같은 양이 더해짐). 아래 끝은 그대로. */
   stretchSV?: SharedValue<number>;
+  /** 1.2.0 — 첫 실행 그리드에서 고른 작품 제목. 있으면 "○○를 좋아하셔서" 한 줄. */
+  pickReason?: string | null;
 }
 
 type CardCategory = 'movie' | 'series' | 'variety';
@@ -90,6 +92,7 @@ export default function SwipeCard({
   sinkP,
   frame,
   stretchSV,
+  pickReason,
 }: Props) {
   const t = useThemeColors(); // Animated.View 색은 hex 만 (lib/tokens.ts Reanimated 규칙)
 
@@ -158,7 +161,7 @@ export default function SwipeCard({
       // refresh-race-2026-06-06 spec 의 카드 시그니처 정확 매칭용
       testID={`swipe-card-${rec.tmdbId}`}
     >
-      <CardInner rec={rec} immersive={immersive} memoStyle={memoStyle} />
+      <CardInner rec={rec} immersive={immersive} memoStyle={memoStyle} pickReason={pickReason} />
       <Animated.View pointerEvents="none" style={[styles.peekDim, peekDimStyle]} />
       {isTop ? <SinkDim tmdbId={rec.tmdbId} sinkCardIdSV={sinkCardIdSV} sinkP={sinkP} /> : null}
     </Animated.View>
@@ -218,9 +221,11 @@ export const CardInner = memo(function CardInner({
   rec,
   immersive,
   memoStyle,
+  pickReason,
 }: {
   rec: Recommendation;
   immersive: boolean;
+  pickReason?: string | null;
   /** 친구 메모 칩 투명도 (엿보는 카드에서 숨김) */
   memoStyle?: ReturnType<typeof useAnimatedStyle>;
 }) {
@@ -306,6 +311,12 @@ export const CardInner = memo(function CardInner({
               <Text style={styles.metaRating}>★ {rec.rating.toFixed(1)}</Text>
               {[CAT_LABEL[type], ...getGenreLabels(rec.genres).slice(0, 2)].map((m) => `  ·  ${m}`).join('')}
             </Text>
+            {pickReason ? (
+              <Text style={styles.pickReason} numberOfLines={1}>
+                {pickReason}
+                {koreanParticle(pickReason, '을/를')} 좋아하셔서
+              </Text>
+            ) : null}
             <Text style={styles.reason} numberOfLines={3}>
               {rec.reason}
             </Text>
@@ -397,6 +408,14 @@ const styles = StyleSheet.create({
     lineHeight: 39,
     letterSpacing: -1.2,
     color: ON_INK.textPrimary,
+  },
+  pickReason: {
+    fontFamily: fontsV2.bodySemi,
+    fontSize: 13,
+    lineHeight: 18,
+    color: ON_INK.aquaText,
+    marginBottom: 4,
+    maxWidth: '88%',
   },
   reason: {
     fontFamily: fontsV2.body,

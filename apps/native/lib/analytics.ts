@@ -124,6 +124,10 @@ export type NekoEvent =
   // 온보딩
   | 'onboarding_started'
   | 'onboarding_favorite_added'
+  // 1.2.0 첫 실행 '3편 고르기' 그리드 (네이티브 선행). props: picked, duration_ms (+skipped: selected_before_skip)
+  | 'onboarding_grid_shown'
+  | 'onboarding_grid_completed'
+  | 'onboarding_grid_skipped'
   | 'onboarding_completed'
   // Onboarding V2 (D4a, 5단계 라우팅): 단계 진입/완료 추적
   | 'onboarding_step_viewed'

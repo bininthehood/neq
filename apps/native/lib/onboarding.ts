@@ -139,3 +139,78 @@ export function countTap(): void {
 export function sinceOpen(): { ms_since_open: number; taps_since_open: number } {
   return { ms_since_open: Date.now() - openedAt, taps_since_open: taps };
 }
+
+// ── 1.2.0 '3편 고르기' → 첫 카드 이유 ─────────────────────
+
+/** 그리드에서 고른 작품 — 첫 카드의 "○○를 좋아하셔서" 재료. */
+export interface PickSeed {
+  title: string;
+  genres: number[];
+}
+const PICK_SEEDS_KEY = 'neq_pick_seeds';
+/** 고른 뒤 첫 추천 덱의 앞 몇 장에만 이유를 붙인다. */
+export const PICK_REASON_CARDS = 5;
+
+export async function setPickSeeds(seeds: PickSeed[]): Promise<void> {
+  try {
+    if (seeds.length > 0) await AsyncStorage.setItem(PICK_SEEDS_KEY, JSON.stringify(seeds));
+  } catch {}
+}
+
+/** 1회용 — 읽고 지운다 (다음 실행부터는 이유 없음). */
+export async function consumePickSeeds(): Promise<PickSeed[]> {
+  try {
+    const raw = await AsyncStorage.getItem(PICK_SEEDS_KEY);
+    if (!raw) return [];
+    await AsyncStorage.removeItem(PICK_SEEDS_KEY);
+    return JSON.parse(raw) as PickSeed[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 카드에 붙일 '좋아한 작품' — 장르가 가장 많이 겹치는 것, 동점·정보 없음이면 카드 순서대로 돌아가며.
+ * ponytail: 서버가 카드별 시드를 돌려주지 않아 장르 겹침으로 고른다. 서버가 시드를 주면 그걸로 교체.
+ */
+export function pickReasonTitle(genres: readonly number[] | undefined, seeds: readonly PickSeed[], index: number): string | null {
+  if (seeds.length === 0) return null;
+  let best = seeds[index % seeds.length];
+  let bestScore = 0;
+  for (const s of seeds) {
+    const score = s.genres.filter((g) => genres?.includes(g)).length;
+    if (score > bestScore) {
+      best = s;
+      bestScore = score;
+    }
+  }
+  return best.title;
+}
+
+/** 그리드 한 칸 — genre-top·search 응답 공통 모양. tmdb id 는 movie/tv 공간이 따로라 mediaType 과 같이 쓴다. */
+export interface PickItem {
+  id: number;
+  title: string;
+  posterUrl: string | null;
+  year: string;
+  mediaType: 'movie' | 'tv';
+}
+export const GRID_SIZE = 30;
+
+/** 장르별 목록을 한 편씩 번갈아 섞고 중복·포스터 없는 것 제거 — 한 장르가 앞을 다 차지하지 않게. */
+export function interleaveGrid(lists: PickItem[][], size = GRID_SIZE): PickItem[] {
+  const seen = new Set<string>();
+  const out: PickItem[] = [];
+  const longest = Math.max(0, ...lists.map((l) => l.length));
+  for (let i = 0; i < longest && out.length < size; i++) {
+    for (const l of lists) {
+      const w = l[i];
+      const key = w ? `${w.mediaType}:${w.id}` : '';
+      if (!w || !w.posterUrl || seen.has(key)) continue;
+      seen.add(key);
+      out.push(w);
+      if (out.length >= size) break;
+    }
+  }
+  return out;
+}
