@@ -12,7 +12,8 @@ import { WORDMARK_COMMA, WORDMARK_COMMA_TRANSFORM, WORDMARK_LETTERS, WORDMARK_VI
 export function Wordmark({ height, style }: { height: number; style?: StyleProp<ViewStyle> }) {
   const width = height * WORDMARK_ASPECT_RATIO;
   return (
-    <View style={[{ width, height }, style]} accessible accessibilityRole="image" accessibilityLabel="neq,">
+    // 예전 <Image accessibilityLabel> 와 같은 접근성 동작(라벨만, VoiceOver 정지점 추가 안 함)
+    <View style={[{ width, height }, style]} accessibilityLabel="neq,">
       <Svg width={width} height={height} viewBox={WORDMARK_VIEWBOX}>
         <Path fill={colors.wordmark} fillRule="evenodd" d={WORDMARK_LETTERS} />
         <Path fill={colors.wordmark} transform={WORDMARK_COMMA_TRANSFORM} d={WORDMARK_COMMA} />

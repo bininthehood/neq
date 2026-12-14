@@ -77,6 +77,8 @@ export default function NeqAbsorptionIntro({ onComplete, width, height, startDel
     return (
       <View
         style={[styles.container, styles.fallback, { width, height }]}
+        accessibilityLabel="neq,"
+        accessibilityRole="image"
       >
         {/* reduced motion 폴백 — 정적 벡터 워드마크(contain) */}
         <Wordmark height={Math.min(height, width / WORDMARK_ASPECT_RATIO)} />

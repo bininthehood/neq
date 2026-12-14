@@ -12,10 +12,11 @@ const DARK = '#58DCCB', LIGHT = '#007B72', AMBER = '#C4A35A';
 const svg = readFileSync(at('../assets/neq-wordmark-final.svg'), 'utf8');
 const [vx, vy, vw, vh] = svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number);
 const paths = [...svg.matchAll(/<path [^>]*?(?:transform="([^"]+)" )?d="([^"]+)"/g)].map((m) => ({ t: m[1], d: m[2] }));
-if (paths.length !== 2 || !paths[1].t) throw new Error(`글자 path + 콤마 path(transform) 2개여야 함, ${paths.length}개`);
+if (paths.length !== 2 || paths[0].t || !paths[1].t) throw new Error(`글자 path(transform 없음) + 콤마 path(transform) 2개여야 함, ${paths.length}개`);
 const [letters, comma] = paths;
 
 // 1) 라이트 SVG — 색만 다르다
+if (svg.split(DARK).length - 1 !== 2) throw new Error(`원본 SVG 에 fill ${DARK} 가 2번(글자·콤마) 있어야 함`);
 writeFileSync(at('../assets/neq-wordmark-final-light.svg'), svg.replaceAll(DARK, LIGHT));
 
 // 2) 네이티브 <Wordmark> 경로 데이터
@@ -40,7 +41,7 @@ for (const [f, needle] of [['../components/onboarding/data.ts', `${vw} / ${vh}`]
 console.log(`neq-logo.png ${W}×${H}`);
 
 // 4) Lottie — n/e/q 레이어(692×306, 원본 상자 좌표 그대로)를 새 글자로. e·q 는 이어진 한 덩어리라
-//    x=198(정수 픽셀 396) 세로선에서 자른다 — 착지 후 두 레이어가 겹쳐 이음매 없이 원본과 같다.
+//    x=198 세로선에서 자르되 e 쪽을 1 단위 더 남겨 겹친다 — 축소 리샘플 때 맞닿은 경계에 실선이 비치지 않게.
 const subs = letters.d.split(/(?=M)/);
 const startX = (s) => Number(s.match(/^M(-?[\d.]+)/)[1]);
 if (subs.length !== 5) throw new Error(`글자 하위 경로 5개여야 함, ${subs.length}개`);
@@ -50,7 +51,7 @@ const CUT = 198;
 const clip = (x, w) => `<clipPath id="c"><rect x="${x}" y="${vy}" width="${w}" height="${vh}"/></clipPath>`;
 const glyph = {
   ln: (f) => el({ d: nD }, f),
-  le: (f) => clip(vx, CUT - vx) + el({ d: eqD }, f, ' clip-path="url(#c)"'),
+  le: (f) => clip(vx, CUT + 1 - vx) + el({ d: eqD }, f, ' clip-path="url(#c)"'),
   lq: (f) => clip(CUT, vx + vw - CUT) + el({ d: eqD }, f, ' clip-path="url(#c)"'),
 };
 
@@ -89,7 +90,7 @@ for (const [mode, fill] of [['dark', DARK], ['light', LIGHT]]) {
   const anc = cl.ks.a.k;
   const land = [+((cx0 + cx1) / 2 - (ink.x + ink.w / 2 - anc[0]) * s / 100).toFixed(2), +((cy0 + cy1) / 2 - (ink.y + ink.h / 2 - anc[1]) * s / 100).toFixed(2), 0];
   for (const kf of cl.ks.p.k) if (kf.t >= 48) kf.s = land;
-  for (const kf of cl.ks.s.k) if (kf.t >= 48) { const v = +(OVERSHOOT[kf.t] * s).toFixed(4); kf.s = [v, v, 100]; }
+  for (const kf of cl.ks.s.k) if (kf.t >= 48) { if (!OVERSHOOT[kf.t]) throw new Error(`콤마 scale 키프레임 t=${kf.t} — OVERSHOOT 에 없음`); const v = +(OVERSHOOT[kf.t] * s).toFixed(4); kf.s = [v, v, 100]; }
   writeFileSync(file, JSON.stringify(lot));
   console.log(`${mode}: comma land ${land} scale ${s.toFixed(3)}`);
 }
