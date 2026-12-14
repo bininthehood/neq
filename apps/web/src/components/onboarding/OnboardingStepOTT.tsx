@@ -39,10 +39,11 @@ interface Props {
 export default function OnboardingStepOTT({ onNext, initialProviders = [] }: Props) {
   // 2026-06-11 — comingSoon OTT 는 initial state 에서 자동 제외 (재진입 시 안전).
   const [selected, setSelected] = useState<Set<number>>(() => {
-    const comingSoonIds = new Set(
-      OTT_OPTIONS.filter((o) => o.comingSoon).map((o) => o.providerId),
+    // 지원 중인 OTT 만 — 목록에서 빠진 Coupang Play(356) 예전 선택값도 정리.
+    const supportedIds = new Set(
+      OTT_OPTIONS.filter((o) => !o.comingSoon).map((o) => o.providerId),
     );
-    return new Set(initialProviders.filter((id) => !comingSoonIds.has(id)));
+    return new Set(initialProviders.filter((id) => supportedIds.has(id)));
   });
 
   const toggle = (providerId: number) => {

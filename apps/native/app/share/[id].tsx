@@ -26,7 +26,8 @@ import ApertureBreathLoader from '../../components/feedback/ApertureBreathLoader
 export default function ShareScreen() {
   const params = useLocalSearchParams<{ id: string; type?: string }>();
 
-  const tmdbId = Number(params.id);
+  // 양의 정수만 (1.5·-3·1e400 같은 값은 서버가 400 → 다시 시도해도 소용없음)
+  const tmdbId = /^\d{1,9}$/.test(params.id ?? '') ? Number(params.id) : NaN;
   // displayType: UI 노출용 3종 ('variety' 보존). tmdbType: TMDB API 호출용 2종
   // (variety 는 TMDB 에서 TV 로 취급). web `apps/web/src/app/share/[id]/page.tsx` 정합.
   const displayType: 'movie' | 'series' | 'variety' =
@@ -56,7 +57,7 @@ export default function ShareScreen() {
         if (!res.ok) {
           if (!cancelled) {
             setError(
-              res.status === 404
+              res.status === 404 || res.status === 400
                 ? { title: '작품을 찾지 못했어요', hint: '더 이상 볼 수 없는 작품일 수 있어요', retry: false }
                 : { title: '문제가 생겼어요', hint: loadErrorMessage(`(${res.status})`), retry: true },
             );
