@@ -312,10 +312,13 @@ export const CardInner = memo(function CardInner({
               {[CAT_LABEL[type], ...getGenreLabels(rec.genres).slice(0, 2)].map((m) => `  ·  ${m}`).join('')}
             </Text>
             {pickReason ? (
-              <Text style={styles.pickReason} numberOfLines={1}>
-                {pickReason}
-                {koreanParticle(pickReason, '을/를')} 좋아하셔서
-              </Text>
+              // 긴 제목만 말줄임 — '를 좋아하셔서'는 항상 보이게
+              <View style={styles.pickReasonRow}>
+                <Text style={[styles.pickReason, styles.pickReasonTitle]} numberOfLines={1}>
+                  {pickReason}
+                </Text>
+                <Text style={styles.pickReason}>{koreanParticle(pickReason, '을/를')} 좋아하셔서</Text>
+              </View>
             ) : null}
             <Text style={styles.reason} numberOfLines={3}>
               {rec.reason}
@@ -409,14 +412,14 @@ const styles = StyleSheet.create({
     letterSpacing: -1.2,
     color: ON_INK.textPrimary,
   },
+  pickReasonRow: { flexDirection: 'row', marginBottom: 4, maxWidth: '88%' },
   pickReason: {
     fontFamily: fontsV2.bodySemi,
     fontSize: 13,
     lineHeight: 18,
     color: ON_INK.aquaText,
-    marginBottom: 4,
-    maxWidth: '88%',
   },
+  pickReasonTitle: { flexShrink: 1 },
   reason: {
     fontFamily: fontsV2.body,
     fontSize: 14,

@@ -25,6 +25,7 @@ const MAX_PICKS = 3;
 // 드라마·코미디·범죄·애니메이션·로맨스·액션 — 영화/TV 장르 id 가 같은 것 위주 (genre-top 은 둘 다 찾는다)
 const GRID_GENRES = [18, 35, 80, 16, 10749, 28];
 const PER_GENRE = 8;
+const GRID_FETCH_LIMIT_MS = 5000;
 const COL_GAP = 8;
 const SIDE = 16;
 
@@ -55,11 +56,14 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
     shownAtRef.current = Date.now();
     track('onboarding_grid_shown');
     let cancelled = false;
+    // 한 장르가 매달려도 나머지로 그린다 — 첫 화면 무한 로딩 방지
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), GRID_FETCH_LIMIT_MS);
     (async () => {
       const lists = await Promise.all(
         GRID_GENRES.map(async (g) => {
           try {
-            const res = await fetch(`${env.API_BASE_URL}/api/tmdb/genre-top?genre=${g}&limit=${PER_GENRE}`);
+            const res = await fetch(`${env.API_BASE_URL}/api/tmdb/genre-top?genre=${g}&limit=${PER_GENRE}`, { signal: ac.signal });
             if (!res.ok) return [];
             const data = await res.json();
             return Array.isArray(data) ? (data as PickItem[]) : [];
@@ -68,6 +72,7 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
           }
         }),
       );
+      clearTimeout(timer);
       if (cancelled) return;
       const items = interleaveGrid(lists);
       prefetchPosters(items.map((it) => it.posterUrl), GRID_SIZE);
@@ -76,6 +81,8 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
     })();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
+      ac.abort();
     };
   }, []);
 

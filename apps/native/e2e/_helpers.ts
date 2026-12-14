@@ -199,7 +199,8 @@ export async function skipTutorialIfActive(): Promise<void> {
 export async function ensureOnboardedOrSkip(): Promise<boolean> {
   // 이미 Discover (또는 다른 onboarded 화면) 면 튜토리얼 잔재만 정리 후 no-op.
   // 1.2.0 — 신규 설치 첫 실행은 '3편 고르기' 그리드. 건너뛰면 발견으로 간다.
-  if (await pageSourceContains('재밌게 본 작품을 눌러 주세요')) {
+  // 발견 화면이 첫 실행 판정 뒤 그리드로 replace 하므로 잠깐 기다린다
+  if (await waitForLabel('건너뛰기', 2500)) {
     await tapByLabel('건너뛰기');
     await browser.pause(1200);
   }

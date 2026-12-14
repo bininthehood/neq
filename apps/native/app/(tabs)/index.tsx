@@ -424,11 +424,12 @@ export default function DiscoverScreen() {
       const controller = new AbortController();
       loadAbortRef.current = controller;
       // 그리드 직후 첫 덱 1회만 — 고른 작품 이유 + 빈 응답 trending 폴백.
+      // 덱이 실제로 서야 비운다 — 첫 로드가 실패·교체돼도 '다시 시도'에 재료가 남게.
       const pickSeeds = opts?.silent ? null : pickSeedsRef.current;
-      if (pickSeeds) pickSeedsRef.current = null;
       if (!opts?.silent) setPickReasons((prev) => (prev.size ? new Map() : prev));
       const labelPicks = (deck: Recommendation[]) => {
         if (!pickSeeds) return;
+        pickSeedsRef.current = null;
         setPickReasons(
           new Map(
             deck.slice(0, PICK_REASON_CARDS).map((r, i) => [r.tmdbId, pickReasonTitle(r.genres, pickSeeds, i) ?? '']),
@@ -637,6 +638,7 @@ export default function DiscoverScreen() {
           );
           if (controller.signal.aborted) return;
           if (!fromTrending) labelPicks(data);
+          else if (pickSeeds) pickSeedsRef.current = null;
           if (opts?.silent) {
             // 2026-06-18 (P2 swipe loading fix 옵션 D — silent 폴백 분기).
             // 기존 stack 보존 + 중복 tmdbId 제외 append. topIdx 유지.

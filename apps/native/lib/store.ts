@@ -679,8 +679,11 @@ export async function clearOnboarded(): Promise<void> {
 const PICK_GRID_KEY = 'neq_pick_grid';
 
 /** 첫 실행 판정이 끝난 뒤, 그리드를 띄워야 하면 true. */
+let pickGridDoneThisRun = false; // 쓰기가 실패해도 이번 실행에선 그리드로 되돌리지 않는다
+
 export async function pickGridPending(): Promise<boolean> {
   await consumeFirstOpen();
+  if (pickGridDoneThisRun) return false;
   try {
     return (await AsyncStorage.getItem(PICK_GRID_KEY)) === 'pending';
   } catch {
@@ -688,7 +691,13 @@ export async function pickGridPending(): Promise<boolean> {
   }
 }
 
+/** 테스트 전용 — 실행(프로세스) 단위 표시 초기화. */
+export function __resetPickGridRun(): void {
+  pickGridDoneThisRun = false;
+}
+
 export async function markPickGridDone(): Promise<void> {
+  pickGridDoneThisRun = true;
   try {
     await AsyncStorage.setItem(PICK_GRID_KEY, 'done');
   } catch {}
@@ -750,7 +759,6 @@ async function consumeFirstOpenOnce(): Promise<'new' | 'existing' | null> {
   try {
     if (await AsyncStorage.getItem(FIRST_OPEN_KEY)) return null;
     const existing = (await hasOnboarded()) || (await getSaved()).length > 0;
-    await AsyncStorage.setItem(FIRST_OPEN_KEY, '1');
     // 1.1.0 온보딩 A안 — 신규 설치만 'A'. 기존 사용자(neq_onboarded·저장 있음)는 표시 없음 = 기존 흐름.
     // 설치 단위 키라 '모든 데이터 초기화'에도 남는다 (FIRST_OPEN_KEY 와 같음).
     // 1.2.0 — 신규 설치만 '3편 고르기' 그리드 대기(PICK_GRID_KEY). 기존 사용자는 절대 안 본다.
@@ -758,6 +766,8 @@ async function consumeFirstOpenOnce(): Promise<'new' | 'existing' | null> {
       await AsyncStorage.setItem('neq_onboarding_variant', 'A');
       await AsyncStorage.setItem(PICK_GRID_KEY, 'pending');
     }
+    // 처리 표시는 마지막에 — 중간에 꺼지면 다음 실행에 다시 판정 (신규인데 그리드가 영영 안 뜨는 것 방지)
+    await AsyncStorage.setItem(FIRST_OPEN_KEY, '1');
     return existing ? 'existing' : 'new';
   } catch {
     return null;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, Stack } from 'expo-router';
@@ -26,7 +26,7 @@ import type { Recommendation } from '../../lib/types';
  */
 
 const BRIDGE_MIN_MS = 1800;
-const HYDRATE_LIMIT_MS = 5000;
+const HYDRATE_LIMIT_MS = 8000; // hydrate 는 실시간 TMDB 순차 호출 — cold start 여유
 
 async function hydrate(items: PickItem[]): Promise<Recommendation[]> {
   const ac = new AbortController();
@@ -48,6 +48,8 @@ async function hydrate(items: PickItem[]): Promise<Recommendation[]> {
 
 export default function OnboardingScreen() {
   const [picked, setPicked] = useState<PickItem[] | null>(null);
+  // 연타·완료 뒤 건너뛰기 — 시드가 두 번 돌면 AsyncStorage 읽고-쓰기가 겹친다
+  const doneRef = useRef(false);
 
   async function finish() {
     await markPickGridDone();
@@ -55,22 +57,29 @@ export default function OnboardingScreen() {
   }
 
   async function handleDone(items: PickItem[], durationMs: number) {
-    track('onboarding_grid_completed', { picked: items.length, duration_ms: durationMs });
+    if (doneRef.current) return;
+    doneRef.current = true;
     setPicked(items);
     const t0 = Date.now();
+    let seeded = 0;
     try {
       const recs = await hydrate(items);
       await seedPickedFavorites(recs);
       await setPickSeeds(recs.map((r) => ({ title: r.title, genres: r.genres ?? [] })));
+      seeded = recs.length;
     } catch {
       /* 시드 실패해도 trending 으로 시작 */
     }
+    // seeded < picked = hydrate 실패분 (고른 작품이 첫 추천에 반영 안 됨) — 성공으로 부풀리지 않게 같이 남긴다
+    track('onboarding_grid_completed', { picked: items.length, seeded, duration_ms: durationMs });
     const rest = BRIDGE_MIN_MS - (Date.now() - t0);
     if (rest > 0) await new Promise((r) => setTimeout(r, rest));
     await finish();
   }
 
   function handleSkip(durationMs: number, selectedCount: number) {
+    if (doneRef.current) return;
+    doneRef.current = true;
     track('onboarding_grid_skipped', { picked: 0, selected_before_skip: selectedCount, duration_ms: durationMs });
     void finish();
   }

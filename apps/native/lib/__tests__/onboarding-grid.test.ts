@@ -14,6 +14,7 @@ import {
   getSaved,
   getArchivedIds,
   clearAllUserData,
+  __resetPickGridRun,
 } from '../store';
 import { interleaveGrid, pickReasonTitle, setPickSeeds, consumePickSeeds, type PickItem } from '../onboarding';
 
@@ -29,6 +30,7 @@ const w = (id: number, mediaType: 'movie' | 'tv' = 'movie', posterUrl: string | 
 
 beforeEach(() => {
   __resetStorage();
+  __resetPickGridRun();
   tracked.length = 0;
 });
 
@@ -57,17 +59,17 @@ describe('첫 실행 그리드 — 누가 보나', () => {
     expect(await pickGridPending()).toBe(true);
     await markPickGridDone();
     await clearAllUserData();
+    __resetPickGridRun(); // 다음 실행
     expect(await pickGridPending()).toBe(false);
   });
 });
 
 describe('고른 작품 시드 — 주지표(card_saved) 보호', () => {
-  it('저장함에 넣고 숨김, card_saved·first_save 는 안 쏜다', async () => {
+  it('저장함에 넣고 숨김, card_saved 는 안 쏜다', async () => {
     await seedPickedFavorites([rec(1), rec(2), rec(3)]);
     expect((await getSaved()).map((s) => s.recommendation.tmdbId).sort()).toEqual([1, 2, 3]);
     expect((await getArchivedIds()).sort()).toEqual([1, 2, 3]);
     expect(tracked).not.toContain('card_saved');
-    expect(tracked).not.toContain('first_save');
   });
 });
 
