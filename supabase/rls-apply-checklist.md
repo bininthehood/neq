@@ -22,7 +22,7 @@ where relnamespace = 'public'::regnamespace
   and relname in ('profiles','saved_items','watch_reports','seen_titles','archived_items');
 
 -- 0-3. 정책이 기대는 컬럼 (예상: profiles.user_id uuid, 나머지 4개 profile_id uuid)
-select table_name, column_name, data_type from information_schema.columns
+select table_name, column_name, data_type, character_maximum_length from information_schema.columns
 where table_schema = 'public'
   and ((table_name = 'profiles' and column_name in ('id','user_id','device_id'))
     or (table_name in ('saved_items','watch_reports','seen_titles','archived_items') and column_name = 'profile_id'))
@@ -51,6 +51,8 @@ where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecu
 
 멈춤 조건:
 - 0-3 에서 `profiles.user_id` 가 없다 → 적용하지 말 것 (앱이 user_id 로 조회 중이라 있어야 정상).
+- 0-3 에서 `profiles.device_id` 가 `text` 가 아니다 (uuid 이거나 길이 제한 varchar) → 적용하지 말고 알려 주세요.
+  마이그레이션이 옛 행 device_id 앞에 `legacy:` 를 붙이는데, 그러면 실패해 트랜잭션 전체가 취소된다 (반쯤 적용되진 않음).
 - 0-4 가 0 이 아니다 → 그 행들은 적용 후 앱에서 다시 붙을 길이 없다(데이터는 남음, service role 로만 접근).
   2026-04-15~16 웹 초기 하루치라 포기가 기본안. 살려야 하면 적용 전에 말해 주세요.
 
@@ -73,6 +75,23 @@ rollback;
 begin;
 set local role anon;
 select (select count(*) from profiles) as profiles, (select count(*) from saved_items) as saved;  -- 예상: 0, 0
+rollback;
+```
+
+```sql
+-- 2-3. 읽기 경로 (RLS 의 USING 이 행을 걸러도 오류가 안 나므로 직접 확인). 실제 사용자 1명으로 흉내 — ROLLBACK 이라 변화 없음.
+--      postgres 로 센 개수와 그 사용자로 센 개수가 같아야 정상.
+begin;
+create temp table _probe on commit drop as
+  select p.id, p.user_id, (select count(*) from saved_items s where s.profile_id = p.id) as saved
+  from profiles p where p.user_id is not null
+  order by (select count(*) from saved_items s where s.profile_id = p.id) desc limit 1;
+grant select on _probe to authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', user_id, 'role', 'authenticated')::text, true) from _probe;
+set local role authenticated;
+select (select saved from _probe) as expected,
+       (select count(*) from saved_items) as seen_as_user,      -- = expected
+       (select count(*) from profiles) as profiles_as_user;     -- = 1
 rollback;
 ```
 
