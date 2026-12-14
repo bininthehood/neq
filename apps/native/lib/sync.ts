@@ -164,7 +164,7 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
       if (!error) pushed += 1;
     }
 
-    console.log(`[sync] pushed ${pushed} items to server`);
+    if (__DEV__) console.log(`[sync] pushed ${pushed} items to server`);
     return { success: true, pushed };
   } catch (err) {
     console.error('[sync] push failed:', err);
@@ -184,7 +184,7 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
   //
   // 2026-05-28 — 시드 페르소나 제거 후 personas[0] = default bucket 으로 의미 재정의.
   if (!(await isDefaultPersonaBucket())) {
-    console.log('[sync] pull skipped — non-default persona active (v1 limitation)');
+    if (__DEV__) console.log('[sync] pull skipped — non-default persona active (v1 limitation)');
     return { success: true, pulled: 0 };
   }
 
@@ -287,7 +287,7 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
       }
     }
 
-    console.log(`[sync] pulled ${pulled} items from server`);
+    if (__DEV__) console.log(`[sync] pulled ${pulled} items from server`);
     return { success: true, pulled };
   } catch (err) {
     console.error('[sync] pull failed:', err);

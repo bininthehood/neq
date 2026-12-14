@@ -38,13 +38,13 @@ export default function OnboardingStepOTT({
   initialProviders = [],
   submitLabel = '시작하기',
 }: Props) {
-  // 2026-06-11 — comingSoon OTT 는 initial state 에서 자동 제외 (재진입 시 안전).
-  // 기존 사용자가 Coupang Play 선택 상태로 onboarding 재진입해도 자동 deselect.
+  // 지원 중인 OTT 만 initial state 에 (재진입 시 안전). 목록에서 빠진 Coupang Play(356) 같은
+  // 예전 선택값도 여기서 자동 deselect.
   const [selected, setSelected] = useState<Set<number>>(() => {
-    const comingSoonIds = new Set(
-      OTT_OPTIONS.filter((o) => o.comingSoon).map((o) => o.providerId),
+    const supportedIds = new Set(
+      OTT_OPTIONS.filter((o) => !o.comingSoon).map((o) => o.providerId),
     );
-    return new Set(initialProviders.filter((id) => !comingSoonIds.has(id)));
+    return new Set(initialProviders.filter((id) => supportedIds.has(id)));
   });
 
   const toggle = (providerId: number) => {

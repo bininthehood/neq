@@ -90,10 +90,10 @@ const OTT_ICON_LOOKUP: Record<string, string> = {
   coupang: 'Coupang Play',
 };
 
-// Profile OTT 변경 섹션 — comingSoon (Coupang Play) 자동 제외.
-// onboarding step 9 의 정합 로직 (`OnboardingStepOTT.tsx:39-44`) 과 동일.
-const COMING_SOON_PROVIDER_IDS = new Set(
-  OTT_OPTIONS.filter((o) => o.comingSoon).map((o) => o.providerId),
+// Profile OTT 변경 섹션 — 목록에 있고 지원 중인 OTT 만 남김. 1.2.0 에서 목록에서 뺀 Coupang Play(356)를
+// 예전에 저장한 사용자도 여기서 정리된다 (안 하면 'OTT 없음' 안내가 숨고 내 OTT 필터가 빈 결과).
+const SUPPORTED_PROVIDER_IDS = new Set(
+  OTT_OPTIONS.filter((o) => !o.comingSoon).map((o) => o.providerId),
 );
 
 function MonthlyBar({
@@ -126,6 +126,7 @@ function MonthlyBar({
 // 웹 처리방침·약관과 같은 주소. 문의 메일 = 처리방침에 적힌 연락처 그대로.
 const PRIVACY_URL = 'https://neq.me/privacy';
 const TERMS_URL = 'https://neq.me/terms';
+const LICENSES_URL = 'https://neq.me/licenses';
 const CONTACT_EMAIL = 'dusgod30@gmail.com';
 
 function openLink(url: string) {
@@ -178,10 +179,10 @@ export default function ProfileScreen() {
     setStats(s);
     setReportsRaw(reports);
     setDeviceId(did);
-    // comingSoon 자동 제외 (재진입 시 안전 — `OnboardingStepOTT.tsx:39-44` 정합).
+    // 지원 OTT 만 (재진입 시 안전 — `OnboardingStepOTT.tsx` 정합).
     setSubscribedOttState(
       new Set(
-        prefs.subscribedOtt.filter((id) => !COMING_SOON_PROVIDER_IDS.has(id)),
+        prefs.subscribedOtt.filter((id) => SUPPORTED_PROVIDER_IDS.has(id)),
       ),
     );
     setOttLoaded(true);
@@ -564,7 +565,7 @@ export default function ProfileScreen() {
         {monthly.total > 0 && (
           <View style={[styles.section, styles.monthlySection]}>
             <Text style={styles.monthlyHeader}>
-              {new Date().getFullYear()} · 월간 시청
+              최근 12개월 · 월간 시청
             </Text>
             <View style={styles.monthlyBars}>
               {monthly.buckets.map((b, i) => {
@@ -595,7 +596,7 @@ export default function ProfileScreen() {
               })}
             </View>
             <Text style={styles.monthlyFooter}>
-              {new Date().getFullYear()}년 · 총{' '}
+              최근 12개월 · 총{' '}
               <Text style={styles.monthlyFooterAccent}>{monthly.total}편</Text>{' '}
               시청 기록
             </Text>
@@ -656,6 +657,10 @@ export default function ProfileScreen() {
           </Pressable>
           <Pressable style={styles.linkRow} accessibilityRole="link" onPress={() => openLink(TERMS_URL)}>
             <Text style={styles.linkLabel}>이용약관</Text>
+            <IconChevronRight size={14} color={colors.textMeta} />
+          </Pressable>
+          <Pressable style={styles.linkRow} accessibilityRole="link" onPress={() => openLink(LICENSES_URL)}>
+            <Text style={styles.linkLabel}>오픈소스 라이선스</Text>
             <IconChevronRight size={14} color={colors.textMeta} />
           </Pressable>
           <Pressable

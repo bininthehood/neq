@@ -12,6 +12,7 @@ import { colors, palette, fontSizePx, spacing, fontsV2, radius } from '../../lib
 import { env } from '../../lib/env';
 import { getTrendingCached } from '../../lib/data-prefetch';
 import { FALLBACK_FAVORITES } from '@neq/core';
+import { IconClose } from '../Icons';
 
 /**
  * Persona v2 - 작품 픽 step (native).
@@ -181,7 +182,7 @@ export default function TasteSurveyFavoritesPicker({ onNext, onSkip }: Props) {
                 </View>
               )}
               <View style={styles.removeBadge}>
-                <Text style={styles.removeBadgeText}>✕</Text>
+                <IconClose size={11} color={colors.textPrimary} />
               </View>
             </Pressable>
           ))}
@@ -408,11 +409,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.danger,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  removeBadgeText: {
-    color: colors.textPrimary,
-    fontSize: 11,
-    lineHeight: 13,
   },
   posterPlaceholder: {
     alignItems: 'center',

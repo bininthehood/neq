@@ -45,8 +45,8 @@ describe("GENRE_CHIPS", () => {
 });
 
 describe("OTT_OPTIONS", () => {
-  it("주요 OTT 7종 (Netflix/Tving/Wavve/Watcha/Disney+/Apple TV+/Coupang Play)", () => {
-    expect(OTT_OPTIONS).toHaveLength(7);
+  it("주요 OTT 6종 (Netflix/Tving/Wavve/Watcha/Disney+/Apple TV+) — Coupang Play 는 TMDB 데이터 없어 제외", () => {
+    expect(OTT_OPTIONS).toHaveLength(6);
     const ids = OTT_OPTIONS.map((o) => o.id);
     expect(ids).toEqual([
       "netflix",
@@ -55,7 +55,6 @@ describe("OTT_OPTIONS", () => {
       "watcha",
       "disney",
       "apple",
-      "coupang",
     ]);
   });
 
