@@ -27,7 +27,7 @@ vi.mock('../env', () => ({ env: { SUPABASE_URL: 'x', SUPABASE_ANON_KEY: 'y' } })
 vi.mock('expo-apple-authentication', () => ({}));
 
 const { signOutAccount } = await import('../account');
-const { addSaved, getSaved } = await import('../store');
+const { addSaved, getSaved, archiveItem, getArchivedIds } = await import('../store');
 
 const rec = { tmdbId: 1, title: 'a', titleEn: '', type: 'movie', reason: '', posterUrl: null, rating: 0, date: '', overview: '', providers: [], watchLink: null } as never;
 
@@ -55,10 +55,13 @@ describe('로그아웃', () => {
     expect(await getSaved()).toHaveLength(1);
   });
 
-  it('업로드되면 저장 목록을 비우고 새 익명 세션으로', async () => {
+  it('업로드되면 저장 목록·보관함을 비우고 새 익명 세션으로', async () => {
     await addSaved(rec);
+    await archiveItem(1);
     await signOutAccount();
     expect(await getSaved()).toHaveLength(0);
+    // 남으면 로그아웃 뒤 같은 작품을 다시 저장하는 순간 보관함으로 숨겨진다
+    expect(await getArchivedIds()).toEqual([]);
     expect(server.signedOut).toBe(1);
   });
 });
