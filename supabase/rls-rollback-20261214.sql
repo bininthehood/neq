@@ -1,17 +1,16 @@
--- Supabase RLS 정책 (방향 A+: anon/authenticated 양쪽 허용)
+-- 되돌리기 — 20261214_user_tables_rls.sql 적용 전 상태(전면 허용)로 복귀.
 --
--- 배경:
---   병렬 세션에서 방향 B(supabase.auth.signInAnonymously) 구현이 시작됨.
---   sync 호출 시점에 유저가 anon → authenticated 역할로 전환됨.
---   따라서 RLS 정책이 양쪽 역할 모두 커버해야 insert가 성공함.
---
--- 현재 보안 모델 (MVP 단계):
---   - anon key + 익명 auth로 누구나 읽기/쓰기 가능 (관리 오버헤드 최소화)
---   - device_id·user_id 기반 필터링은 클라이언트 코드 책임
---   - 본격 계정 시스템 도입 시 user_id = auth.uid() 기반 정책으로 전환
---
--- 사용법:
---   Supabase Dashboard → SQL Editor에 전체 붙여넣고 Run
+-- ⚠ 이 파일은 보안 구멍을 다시 여는 SQL 이다. 새 정책 때문에 앱 동기화가 깨졌을 때만, 원인 수정 전 임시로.
+--   (예전 supabase/policies.sql 과 같은 정책. 2026-12-14 이전엔 이 파일이 '정본' 이었다.)
+-- 실행: Supabase Dashboard → SQL Editor 에 전체 붙여넣고 Run. 절차: supabase/rls-apply-checklist.md 4.
+
+BEGIN;
+
+DROP POLICY IF EXISTS "own profile"        ON profiles;
+DROP POLICY IF EXISTS "own saved_items"    ON saved_items;
+DROP POLICY IF EXISTS "own watch_reports"  ON watch_reports;
+DROP POLICY IF EXISTS "own seen_titles"    ON seen_titles;
+DROP POLICY IF EXISTS "own archived_items" ON archived_items;
 
 -- ---------- profiles ----------
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
@@ -57,3 +56,5 @@ DROP POLICY IF EXISTS "full access on archived_items" ON archived_items;
 CREATE POLICY "full access on archived_items" ON archived_items
   FOR ALL TO anon, authenticated
   USING (true) WITH CHECK (true);
+
+COMMIT;
