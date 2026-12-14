@@ -31,7 +31,7 @@ import {
   setSubscribedOtt,
 } from '../../lib/store';
 import { OTT_OPTIONS } from '../../components/onboarding/data';
-import { wipeCloudData } from '../../lib/sync';
+import { markCloudWipePending, wipeCloudData } from '../../lib/sync';
 import {
   calcMonthlyWatch,
   calcTypeDistribution,
@@ -127,6 +127,10 @@ function MonthlyBar({
 const PRIVACY_URL = 'https://neq.me/privacy';
 const TERMS_URL = 'https://neq.me/terms';
 const CONTACT_EMAIL = 'dusgod30@gmail.com';
+
+function openLink(url: string) {
+  Linking.openURL(url).catch(() => Alert.alert('링크를 열 수 없어요', url));
+}
 
 function contactMailto(appVersion: string, deviceId: string): string {
   const body = `\n\n\n---\n앱 버전: ${appVersion}\n기기: ${Platform.OS} ${Platform.Version}\n문의용 ID: ${deviceId}`;
@@ -287,13 +291,11 @@ export default function ProfileScreen() {
             // W5 Task E — local + cloud 동시 정리.
             // local 만 비우면 다음 sync 의 pull 단계에서 서버 데이터가 부활하므로
             // web `apps/web/src/app/profile/page.tsx:89-93` 와 동일하게 wipeCloudData 함께 호출.
-            // 서버 삭제는 기다리고 결과를 본다. 실패하면 sync.ts 가 대기 표시를 남겨
-            // 다음 동기화 때 다시 지우고, 그때까지 pull/push 를 막는다 (처리방침 'reset 즉시 폐기').
+            // 서버 삭제 대기 표시를 로컬 삭제보다 먼저 — 이미 돌던 pull 이 지운 걸 되살리지 않게.
+            // 서버 삭제는 화면 이동 뒤에 기다리고 결과를 본다. 실패하면 표시가 남아 다음 동기화 때
+            // 다시 지우고, 그때까지 pull/push 를 막는다 (처리방침 'reset 즉시 폐기').
+            await markCloudWipePending();
             await clearAllUserData();
-            const { success: cloudWiped } = await wipeCloudData();
-            if (!cloudWiped) {
-              Alert.alert('서버 기록은 다음에 다시 지울게요', '지금은 연결이 안 돼요. 다음에 앱을 열 때 이어서 지워요.');
-            }
             await refresh();
             // 전역 PersonaContext 도 갱신 — clearAllUserData 가 neq_personas 를
             // 비우지만 Provider state 는 stale 이라, refresh 없이는 Discover 헤더
@@ -303,6 +305,10 @@ export default function ProfileScreen() {
             // Discover 로 이동. expo-router 는 `/` 가 Discover 탭(index.tsx).
             // 2026-12-01 — navigate. 시스템 탭바(NativeTabs) 라우터는 replace 로 탭을 안 바꾼다(E2E onboarding-a 에서 프로필에 머묾).
             router.navigate('/');
+            const { success: cloudWiped } = await wipeCloudData();
+            if (!cloudWiped) {
+              Alert.alert('서버 기록은 다음에 다시 지울게요', '지금은 연결이 안 돼요. 다음에 앱을 열 때 이어서 지워요.');
+            }
           },
         },
       ],
@@ -644,22 +650,23 @@ export default function ProfileScreen() {
               {deviceId}
             </Text>
           </View>
-          <Pressable style={styles.linkRow} accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)}>
+          <Pressable style={styles.linkRow} accessibilityRole="link" onPress={() => openLink(PRIVACY_URL)}>
             <Text style={styles.linkLabel}>개인정보처리방침</Text>
             <IconChevronRight size={14} color={colors.textMeta} />
           </Pressable>
-          <Pressable style={styles.linkRow} accessibilityRole="link" onPress={() => Linking.openURL(TERMS_URL)}>
+          <Pressable style={styles.linkRow} accessibilityRole="link" onPress={() => openLink(TERMS_URL)}>
             <Text style={styles.linkLabel}>이용약관</Text>
             <IconChevronRight size={14} color={colors.textMeta} />
           </Pressable>
           <Pressable
             style={styles.linkRow}
             accessibilityRole="link"
-            onPress={() =>
-              Linking.openURL(contactMailto(appVersion, deviceId)).catch(() =>
-                Alert.alert('메일 앱을 열 수 없어요', `${CONTACT_EMAIL} 로 보내 주세요.\n문의용 ID: ${deviceId}`),
-              )
-            }
+            onPress={async () => {
+              const id = deviceId || (await getDeviceId()); // 첫 실행 직후 아직 안 읽혔을 때
+              Linking.openURL(contactMailto(appVersion, id)).catch(() =>
+                Alert.alert('메일 앱을 열 수 없어요', `${CONTACT_EMAIL} 로 보내 주세요.\n문의용 ID: ${id}`),
+              );
+            }}
           >
             <Text style={styles.linkLabel}>문의하기</Text>
             <IconChevronRight size={14} color={colors.textMeta} />
@@ -979,7 +986,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: spacing.sm,
+    minHeight: 44, // DESIGN.md 터치 영역 44pt
   },
   linkLabel: {
     color: colors.textSecondary,
