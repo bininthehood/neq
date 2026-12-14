@@ -39,8 +39,8 @@
 ## Brand Identity
 
 ### 워드마크 (Wordmark)
-- **형태 (2026-12-14):** "neq" = **Unbounded Bold 아웃라인**(자간 −24/1000em) + **서명 콤마**(앱 아이콘 콤마 패스 그대로, 높이 ≈ x높이 0.85, 기준선에 앉힘). 글자는 영문 제목(Unbounded)과 한 가족, 콤마만 붓 획으로 남겨 서명 역할. 세리프 워드마크는 폐기 — 화면 안 세리프는 이제 없다. 원본 벡터 `apps/native/assets/neq-wordmark-final.svg`(다크 `#58DCCB`)·`neq-wordmark-final-light.svg`(라이트 `#007B72`) → `apps/native/scripts/gen-wordmark.mjs` 로 앱·웹 `neq-logo.png`(905×306, 잉크에 딱 맞춘 상자)와 온보딩 Lottie 글자 레이어를 만든다. 텍스트(폰트)로 렌더하지 않는다 — 아웃라인 자산만.
-- **색:** 다크 `#58DCCB`(아쿠아), 라이트 `#007B72`. 자산이 단색 알파 PNG라 재색칠이 쉽다 — 네이티브는 `Image tintColor`, 웹은 CSS `mask-image` + 배경색. 색별 PNG를 새로 굽지 않는다.
+- **형태 (2026-12-14):** "neq" = **Unbounded Bold 아웃라인**(자간 −24/1000em) + **서명 콤마**(앱 아이콘 콤마 패스 그대로, 높이 ≈ x높이 0.85, 머리는 기준선 위·꼬리는 q 디센더 아래까지). 글자는 영문 제목(Unbounded)과 한 가족, 콤마만 붓 획으로 남겨 서명 역할. 세리프 워드마크는 폐기 — 화면 안 세리프는 이제 없다. 원본 벡터 `apps/native/assets/neq-wordmark-final.svg`(다크 `#58DCCB`)·`neq-wordmark-final-light.svg`(라이트 `#007B72`) → `apps/native/scripts/gen-wordmark.mjs` 로 앱·웹 `neq-logo.png`(905×306, 잉크에 딱 맞춘 상자)와 온보딩 Lottie 글자 레이어를 만든다. 텍스트(폰트)로 렌더하지 않는다 — 아웃라인 자산만.
+- **색:** 다크 `#58DCCB`(아쿠아), 라이트 `#007B72`. 자산이 단색 알파 PNG라 재색칠이 쉽다 — 네이티브는 `Image tintColor`, 웹은 CSS `mask-image` + 배경색. 색별 PNG를 새로 굽지 않는다. 예외: 웹 PWA `<img src="/neq-logo.png">` 는 PNG 색(앰버 `#C4A35A`)이 그대로 보인다 — 웹 코드 토큰이 아직 Quiet Ink 라 그 색으로 굽는다. 웹 토큰을 옮길 때 `<img>` 를 mask 방식(`/en` 처럼)으로 바꾼다.
 - **사이즈·여백·금지:** 기본 높이 20px, 최소 16px, 온보딩 hero 24~40px. 주위에 자체 높이의 50% 여백. 텍스트 모방, 그라디언트·글로우·그림자, 회전·왜곡, 글자 분리 재배치 금지.
 - **Alt:** `"neq,"` (쉼표 포함). 렌더되지 않는 메타 텍스트(title, OG, manifest)도 `"neq,"`.
 - **앱 아이콘 (1.1.1, 2026-12-08):** 워드마크의 콤마 글리프 그대로 + 청록 바탕·아쿠아 — 아래 Material '앱 아이콘'.
