@@ -87,10 +87,11 @@ export function computeUnifiedHeaderCurrent(step: number, personaSubStep: number
 }
 
 /**
- * "neq," 워드마크 이미지 정본 — Unbounded Bold 아웃라인 + 서명 콤마 (2026-12-14).
- * web `apps/web/public/neq-logo.png` 와 동일 자산. 원본 `assets/neq-wordmark-final.svg`
- * → `scripts/gen-wordmark.mjs`. 단색 알파 PNG 라 색은 tintColor(colors.wordmark)로 입힌다.
- * 잉크에 딱 맞춘 상자(여백 없음) — height 만 지정하고 width = height × 비율.
+ * "neq," 워드마크 이미지 정본 (Phase 5 amber 리컬러링).
+ * web `apps/web/public/neq-logo.png` 와 동일 자산.
+ *
+ * 폰트 텍스트 대신 이미지 사용 이유: amber 색상 + 컴마 disc + 폰트 미탑재 환경 보장.
+ * 비율 346:153 ≈ 2.26:1 — height 만 지정하고 width = height × 2.26 으로 설정.
  */
 export const WORDMARK_ASSET = require('../../assets/neq-logo.png');
-export const WORDMARK_ASPECT_RATIO = 905 / 306; // ≈ 2.96
+export const WORDMARK_ASPECT_RATIO = 346 / 153; // ≈ 2.26

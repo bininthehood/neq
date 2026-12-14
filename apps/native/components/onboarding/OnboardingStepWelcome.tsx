@@ -3,6 +3,7 @@ import { View, StyleSheet, useWindowDimensions, Animated, Easing } from 'react-n
 import { Text } from '../Text';
 import { Button } from '../Button';
 import { colors, spacing, fontsV2 } from '../../lib/tokens';
+import { WORDMARK_ASPECT_RATIO } from './data';
 import NeqAbsorptionIntro from './NeqAbsorptionIntro';
 
 interface Props {
@@ -19,8 +20,7 @@ export default function OnboardingStepWelcome({ onNext }: Props) {
   // useWindowDimensions — 회전/멀티태스킹 대응. 모듈 레벨 Dimensions.get 대신 hook 사용.
   const { width: SCREEN_W } = useWindowDimensions();
   const LOGO_WIDTH = SCREEN_W * 0.6;
-  // Lottie 컴포지션 비율(300×133) — 워드마크(≈2.96:1)는 그 안에 세로 가운데. 첫 프레임 콤마가 더 커서 높이를 넉넉히 둔다.
-  const LOGO_HEIGHT = (LOGO_WIDTH * 133) / 300;
+  const LOGO_HEIGHT = LOGO_WIDTH / WORDMARK_ASPECT_RATIO;
 
   // RN Animated (not Reanimated) — 1회성 fade-in. native driver 안전 경로.
   // 메모리 feedback_reanimated_fabric_crash 영역 회피.
