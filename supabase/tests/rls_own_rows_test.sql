@@ -55,10 +55,10 @@ CREATE POLICY "users can claim unclaimed profile" ON public.profiles FOR UPDATE 
   USING (user_id IS NULL) WITH CHECK (user_id = auth.uid());
 CREATE POLICY "full access on saved_items" ON public.saved_items FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
-\ir ../migrations/20261214_user_tables_rls.sql
-
--- 옛 device_id 전용 프로필 (user_id NULL) — service 쪽에서 미리 넣어 둠
+-- 옛 device_id 전용 프로필 (user_id NULL, 익명 auth 이전 웹)
 INSERT INTO public.profiles (device_id) VALUES ('legacy-device');
+
+\ir ../migrations/20261214_user_tables_rls.sql
 
 -- 빈 이미지의 auth.uid() 는 옛 설정 키(request.jwt.claim.sub)를, GoTrue 이후 버전은 request.jwt.claims 를 읽는다 — 둘 다 세팅.
 CREATE FUNCTION pg_temp.act_as(uid text) RETURNS void LANGUAGE sql AS $$
@@ -88,7 +88,7 @@ DO $$
 DECLARE a uuid := current_setting('t.a_id')::uuid; n int;
 BEGIN
   SELECT count(*) INTO n FROM public.profiles;            IF n <> 1 THEN RAISE EXCEPTION 'B sees % profiles', n; END IF;
-  SELECT count(*) INTO n FROM public.profiles WHERE device_id IN ('dev-a', 'legacy-device');
+  SELECT count(*) INTO n FROM public.profiles WHERE device_id = 'dev-a' OR device_id LIKE '%legacy-device';
                                                            IF n <> 0 THEN RAISE EXCEPTION 'B sees A/legacy profile by device_id'; END IF;
   SELECT count(*) INTO n FROM public.saved_items;         IF n <> 1 THEN RAISE EXCEPTION 'B sees % saved_items', n; END IF;
   IF (SELECT title FROM public.saved_items) <> 'B2-updated' THEN RAISE EXCEPTION 'B upsert failed'; END IF;
@@ -100,12 +100,28 @@ BEGIN
   IF n <> 0 THEN RAISE EXCEPTION 'B updated A saved_items'; END IF;
   DELETE FROM public.watch_reports WHERE profile_id = a;                GET DIAGNOSTICS n = ROW_COUNT;
   IF n <> 0 THEN RAISE EXCEPTION 'B deleted A watch_reports'; END IF;
-  UPDATE public.profiles SET user_id = auth.uid() WHERE device_id = 'legacy-device'; GET DIAGNOSTICS n = ROW_COUNT;
+  UPDATE public.profiles SET user_id = auth.uid() WHERE device_id LIKE '%legacy-device'; GET DIAGNOSTICS n = ROW_COUNT;
   IF n <> 0 THEN RAISE EXCEPTION 'B claimed legacy profile'; END IF;
+  UPDATE public.profiles SET account_prefs = '{}' WHERE id = a;        GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'B updated A profile'; END IF;
+  DELETE FROM public.profiles WHERE id = a;                             GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'B deleted A profile'; END IF;
+  DELETE FROM public.seen_titles WHERE profile_id = a;                  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'B deleted A seen_titles'; END IF;
+  DELETE FROM public.archived_items WHERE profile_id = a;               GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'B deleted A archived_items'; END IF;
 
   BEGIN
     INSERT INTO public.saved_items (profile_id, tmdb_id) VALUES (a, 99);
     RAISE EXCEPTION 'B inserted into A profile';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    INSERT INTO public.seen_titles (profile_id, title) VALUES (a, 'x');
+    RAISE EXCEPTION 'B inserted A seen_titles';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    INSERT INTO public.archived_items (profile_id, tmdb_id) VALUES (a, 99) ON CONFLICT (profile_id, tmdb_id) DO NOTHING;
+    RAISE EXCEPTION 'B upserted A archived_items';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN
     INSERT INTO public.profiles (device_id, user_id) VALUES ('dev-x', 'aaaaaaaa-0000-0000-0000-000000000001');
@@ -127,6 +143,10 @@ DO $$ BEGIN
   INSERT INTO public.profiles (device_id, user_id) VALUES ('dev-a', auth.uid());
   RAISE EXCEPTION 'expected unique violation';
 EXCEPTION WHEN unique_violation THEN NULL; END $$;
+
+-- 옛 브라우저가 돌아와 새 익명 사용자로 같은 device_id 프로필을 만든다 — 마이그레이션이 자리를 비워 둬서 성공해야 함
+SELECT pg_temp.act_as('dddddddd-0000-0000-0000-000000000004');
+INSERT INTO public.profiles (device_id, user_id) VALUES ('legacy-device', auth.uid());
 
 -- A 시점: 본인 데이터는 그대로, 초기화(delete) 동작
 SELECT pg_temp.act_as('aaaaaaaa-0000-0000-0000-000000000001');

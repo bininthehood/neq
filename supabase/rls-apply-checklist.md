@@ -28,7 +28,8 @@ where table_schema = 'public'
     or (table_name in ('saved_items','watch_reports','seen_titles','archived_items') and column_name = 'profile_id'))
 order by table_name, column_name;
 
--- 0-4. user_id 없는 옛 프로필 (웹 2026-04-15~16, 익명 auth 이전) — 적용 후 아무도 연결 못 함
+-- 0-4. user_id 없는 옛 프로필 (웹 2026-04-15~16, 익명 auth 이전) — 적용 후 아무도 연결 못 함.
+--      마이그레이션이 이 행들의 device_id 앞에 'legacy:' 를 붙인다 (그 브라우저가 새 프로필을 만들 수 있게)
 select
   (select count(*) from profiles where user_id is null) as legacy_profiles,
   (select count(*) from saved_items    s join profiles p on p.id = s.profile_id where p.user_id is null) as saved,
@@ -36,9 +37,12 @@ select
   (select count(*) from seen_titles    t join profiles p on p.id = t.profile_id where p.user_id is null) as seen,
   (select count(*) from archived_items a join profiles p on p.id = a.profile_id where p.user_id is null) as archived;
 
--- 0-5. profiles.user_id 인덱스 (없으면 마이그레이션이 만든다)
-select indexname, indexdef from pg_indexes
-where schemaname = 'public' and tablename = 'profiles';
+-- 0-5. 인덱스·유니크 (profiles.user_id 인덱스는 없으면 마이그레이션이 만든다.
+--      나머지 4개 테이블에 profile_id 로 시작하는 인덱스가 없으면 정책 검사가 풀스캔 — 결과 알려 주세요)
+select tablename, indexname, indexdef from pg_indexes
+where schemaname = 'public'
+  and tablename in ('profiles','saved_items','watch_reports','seen_titles','archived_items')
+order by tablename, indexname;
 
 -- 0-6. (참고) 같은 프로젝트에서 RLS 가 꺼진 public 테이블 — 이번 범위 밖, 있으면 따로 판단
 select relname from pg_class
@@ -75,17 +79,22 @@ rollback;
 앱 확인 (5분 안):
 - iOS 운영 앱(1.1.x)에서 작품 하나 저장 → 앱을 백그라운드로 → Table Editor 의 `saved_items` 최신 행에 들어왔는지.
 - 웹 `/discover` 에서 저장 → 브라우저 콘솔에 `[sync]` 오류·`42501`(row-level security) 없는지.
-- Sentry 에 `profile creation failed` / `row-level security` 메시지가 새로 뜨지 않는지 (다음 24시간).
+- Dashboard → Logs → **Postgres** 에서 `row-level security` 검색 — 적용 시각 이후 0건이어야 정상 (다음 24시간).
+  네이티브는 Sentry 가 없고 동기화 오류를 console 에만 남기며, 웹도 일부 쓰기 오류를 Sentry 로 보내지 않는다.
+  RLS 거부를 보는 곳은 Postgres 로그뿐이다.
 
 ## 3. 이상 신호
 
-- 앱 저장이 서버에 안 쌓임, Sentry 에 `new row violates row-level security policy` → 4번으로 되돌린 뒤 알려 주세요.
+- 앱 저장이 서버에 안 쌓이거나, Postgres 로그에 `new row violates row-level security policy` 가 계속 찍힘 → 4번으로 되돌린 뒤 알려 주세요.
+- `duplicate key ... profiles_device_id` (23505) 는 RLS 와 별개인 기존 문제다 (익명 세션을 잃은 1.1.x 기기가 같은 device_id 로 새 프로필을 만들려 함 — PR #84 가 접미사 재시도로 고침). 되돌릴 이유 아님.
 - 크론 알림(주간 추천 등)은 service role 이라 영향 없어야 정상. 실패하면 RLS 가 아니라 다른 원인.
 
 ## 4. 되돌리기
 
 1. `supabase/rls-rollback-20261214.sql` 전체를 SQL Editor 에서 Run.
 2. 0-1 재실행 → `full access on ...` 5개로 돌아왔는지 (0-1 캡처와 비교).
+   0-1 캡처에 그 5개 말고 다른 정책이 있었다면 되돌리기 SQL 은 그것까지 살리지 않는다 — 필요하면 캡처의 qual/with_check 로 다시 만든다.
+   옛 프로필 device_id 의 `legacy:` 접두사는 되돌리지 않는다 (되돌리면 그 브라우저가 다시 연결되는데, 그게 막으려던 탈취 경로).
 3. 앱 저장 재확인.
 
 되돌리면 보안 구멍(anon key 로 남의 데이터 읽기·수정)이 다시 열린다 — 원인 고친 뒤 1번부터 다시.

@@ -8,6 +8,8 @@
 --
 -- 의도적으로 막는 것: user_id 가 NULL 인 옛 프로필(웹 2026-04-15~16, 익명 auth 이전)을 device_id 로 찾아
 --   user_id 를 붙이는 '연결' 경로. 열어 두면 device_id 를 아는(또는 추측한) 누구나 그 프로필을 가져갈 수 있다.
+--   그 브라우저가 돌아오면 옛 행이 안 보여 같은 device_id 로 새 프로필을 만들려 하므로, device_id 가 UNIQUE 면
+--   매번 23505 로 동기화가 영영 막힌다 → 옛 행의 device_id 에 'legacy:' 를 붙여 자리를 비운다 (데이터는 그대로).
 --   적용 전 개수 확인: supabase/rls-apply-checklist.md 0-4.
 --
 -- 적용: supabase/rls-apply-checklist.md 순서대로. 되돌리기: supabase/rls-rollback-20261214.sql
@@ -35,7 +37,12 @@ ALTER TABLE public.watch_reports  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.seen_titles    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.archived_items ENABLE ROW LEVEL SECURITY;
 
--- 2. 정책. (select auth.uid()) = 문장당 1회 평가 (Supabase 권장 형태).
+-- 2. 옛 device_id 전용 프로필의 device_id 자리 비우기 (위 '의도적으로 막는 것' 참고). 재실행해도 한 번만 붙는다.
+UPDATE public.profiles
+SET device_id = 'legacy:' || device_id
+WHERE user_id IS NULL AND device_id IS NOT NULL AND device_id NOT LIKE 'legacy:%';
+
+-- 3. 정책. (select auth.uid()) = 문장당 1회 평가 (Supabase 권장 형태).
 CREATE POLICY "own profile" ON public.profiles
   FOR ALL TO authenticated
   USING (user_id = (select auth.uid()))
@@ -61,7 +68,7 @@ CREATE POLICY "own archived_items" ON public.archived_items
   USING (profile_id IN (SELECT id FROM public.profiles WHERE user_id = (select auth.uid())))
   WITH CHECK (profile_id IN (SELECT id FROM public.profiles WHERE user_id = (select auth.uid())));
 
--- 3. 정책 서브쿼리용 (002_anonymous_auth.sql 에도 있음 — 없을 때만 생성)
+-- 4. 정책 서브쿼리용 (002_anonymous_auth.sql 에도 있음 — 없을 때만 생성)
 CREATE INDEX IF NOT EXISTS idx_profiles_user_id ON public.profiles(user_id);
 
 COMMIT;
