@@ -15,7 +15,7 @@ export function useSync() {
       if (result.success) {
         await setLastSyncTime();
         if (result.pulled > 0 || result.pushed > 0) {
-          console.log(`[useSync] synced: pulled ${result.pulled}, pushed ${result.pushed}`);
+          if (__DEV__) console.log(`[useSync] synced: pulled ${result.pulled}, pushed ${result.pushed}`);
         }
       }
     } catch (err) {

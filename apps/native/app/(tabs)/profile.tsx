@@ -126,6 +126,7 @@ function MonthlyBar({
 // 웹 처리방침·약관과 같은 주소. 문의 메일 = 처리방침에 적힌 연락처 그대로.
 const PRIVACY_URL = 'https://neq.me/privacy';
 const TERMS_URL = 'https://neq.me/terms';
+const LICENSES_URL = 'https://neq.me/licenses';
 const CONTACT_EMAIL = 'dusgod30@gmail.com';
 
 function openLink(url: string) {
@@ -564,7 +565,7 @@ export default function ProfileScreen() {
         {monthly.total > 0 && (
           <View style={[styles.section, styles.monthlySection]}>
             <Text style={styles.monthlyHeader}>
-              {new Date().getFullYear()} · 월간 시청
+              최근 12개월 · 월간 시청
             </Text>
             <View style={styles.monthlyBars}>
               {monthly.buckets.map((b, i) => {
@@ -595,7 +596,7 @@ export default function ProfileScreen() {
               })}
             </View>
             <Text style={styles.monthlyFooter}>
-              {new Date().getFullYear()}년 · 총{' '}
+              최근 12개월 · 총{' '}
               <Text style={styles.monthlyFooterAccent}>{monthly.total}편</Text>{' '}
               시청 기록
             </Text>
@@ -656,6 +657,10 @@ export default function ProfileScreen() {
           </Pressable>
           <Pressable style={styles.linkRow} accessibilityRole="link" onPress={() => openLink(TERMS_URL)}>
             <Text style={styles.linkLabel}>이용약관</Text>
+            <IconChevronRight size={14} color={colors.textMeta} />
+          </Pressable>
+          <Pressable style={styles.linkRow} accessibilityRole="link" onPress={() => Linking.openURL(LICENSES_URL)}>
+            <Text style={styles.linkLabel}>오픈소스 라이선스</Text>
             <IconChevronRight size={14} color={colors.textMeta} />
           </Pressable>
           <Pressable
