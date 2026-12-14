@@ -4,7 +4,7 @@ import { env } from './env';
 import {
   getSaved,
   getWatchReports,
-  addSaved,
+  setSaved,
   setWatchReports,
   getDeviceId,
   getAccountPrefs,
@@ -128,6 +128,8 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
   // 생성한 UUID id 라도 personas[0] 이므로 default bucket 으로 간주 → sync 정상.
   const isDefaultPersona = await isDefaultPersonaBucket();
   let pushed = 0;
+  // supabase-js 는 실패를 throw 하지 않고 { error } 로 돌려준다 — 하나라도 실패하면 success:false (로그아웃이 이걸 믿고 기기 데이터를 비운다).
+  let failed = false;
 
   try {
     const saved = await getSaved();
@@ -158,7 +160,8 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
         .from('saved_items')
         .upsert(rows, { onConflict: 'profile_id,tmdb_id' });
 
-      if (!error) pushed += rows.length;
+      if (error) failed = true;
+      else pushed += rows.length;
     }
 
     // watch_reports — default persona only (web v1 sync limitation 정합).
@@ -175,7 +178,8 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
         .from('watch_reports')
         .upsert(rows, { onConflict: 'profile_id,tmdb_id' });
 
-      if (!error) pushed += rows.length;
+      if (error) failed = true;
+      else pushed += rows.length;
     }
 
     // account_prefs (Onboarding V2) — default persona only.
@@ -186,11 +190,12 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
         .update({ account_prefs: accountPrefs })
         .eq('id', profileId);
 
-      if (!error) pushed += 1;
+      if (error) failed = true;
+      else pushed += 1;
     }
 
     if (__DEV__) console.log(`[sync] pushed ${pushed} items to server`);
-    return { success: true, pushed };
+    return { success: !failed, pushed };
   } catch (err) {
     console.error('[sync] push failed:', err);
     return { success: false, pushed };
@@ -229,30 +234,35 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
     if (serverSaved && serverSaved.length > 0) {
       const localSaved = await getSaved();
       const localIds = new Set(localSaved.map((s) => s.recommendation.tmdbId));
-
-      for (const row of serverSaved) {
-        if (localIds.has(row.tmdb_id)) continue;
-
-        await addSaved({
-          title: row.title,
-          titleEn: row.title_en ?? '',
-          type: row.type,
-          reason: row.reason ?? '',
-          tmdbId: row.tmdb_id,
-          posterUrl: row.poster_url,
-          rating: row.rating ?? 0,
-          date: '',
-          overview: row.metadata?.overview ?? '',
-          providers: row.providers ?? [],
-          watchLink: null,
-          director: row.metadata?.director ?? null,
-          cast: row.metadata?.cast ?? [],
-          runtime: row.metadata?.runtime ?? null,
-          seasons: row.metadata?.seasons ?? null,
-          country: row.metadata?.country ?? [],
-          backdrop: row.metadata?.backdrop ?? null,
-        });
-        pulled++;
+      // 서버에만 있는 것만 더한다 (같은 작품은 기기 사본 유지). 저장 시각은 서버 값을 보존 —
+      // 로그인·로그아웃으로 목록을 되살릴 때마다 '저장한 날'이 지금으로 바뀌지 않게.
+      const added: SavedItem[] = serverSaved
+        .filter((row) => !localIds.has(row.tmdb_id))
+        .map((row) => ({
+          savedAt: Date.parse(row.saved_at) || Date.now(),
+          recommendation: {
+            title: row.title,
+            titleEn: row.title_en ?? '',
+            type: row.type,
+            reason: row.reason ?? '',
+            tmdbId: row.tmdb_id,
+            posterUrl: row.poster_url,
+            rating: row.rating ?? 0,
+            date: '',
+            overview: row.metadata?.overview ?? '',
+            providers: row.providers ?? [],
+            watchLink: null,
+            director: row.metadata?.director ?? null,
+            cast: row.metadata?.cast ?? [],
+            runtime: row.metadata?.runtime ?? null,
+            seasons: row.metadata?.seasons ?? null,
+            country: row.metadata?.country ?? [],
+            backdrop: row.metadata?.backdrop ?? null,
+          },
+        }));
+      if (added.length > 0) {
+        await setSaved([...localSaved, ...added].sort((a, b) => b.savedAt - a.savedAt));
+        pulled += added.length;
       }
     }
 
@@ -366,25 +376,41 @@ export async function wipeCloudData(): Promise<{ success: boolean }> {
   try {
     // 먼저 표시 — 도중에 앱이 꺼져도 다음 실행 때 다시 지운다.
     await AsyncStorage.setItem(WIPE_PENDING_KEY, '1');
-    const profileId = await getOrCreateProfile();
-    if (!profileId) return { success: false };
-    // supabase-js 는 실패해도 throw 하지 않고 { error } 를 돌려준다 → 직접 확인.
-    const results = await Promise.all([
-      supabase.from('saved_items').delete().eq('profile_id', profileId),
-      supabase.from('watch_reports').delete().eq('profile_id', profileId),
-    ]);
-    const prefs = await supabase
-      .from('profiles')
-      .update({ onboarding_picks: null, account_prefs: null })
-      .eq('id', profileId);
-    const failed = [...results, prefs].find((r) => r.error);
-    if (failed) throw failed.error;
+    await deleteOwnCloudRows();
     await AsyncStorage.removeItem(WIPE_PENDING_KEY);
     return { success: true };
   } catch (err) {
     console.error('[sync] wipeCloudData failed:', err);
     return { success: false };
   }
+}
+
+/** 지금 로그인한 사용자의 서버 데이터 삭제 (재시도 표시 없음). 실패하면 throw. */
+export async function deleteOwnCloudRows(): Promise<void> {
+  const profileId = await getOrCreateProfile();
+  if (!profileId) throw new Error('no profile');
+  // supabase-js 는 실패해도 throw 하지 않고 { error } 를 돌려준다 → 직접 확인.
+  const results = await Promise.all([
+    supabase.from('saved_items').delete().eq('profile_id', profileId),
+    supabase.from('watch_reports').delete().eq('profile_id', profileId),
+  ]);
+  const prefs = await supabase
+    .from('profiles')
+    .update({ onboarding_picks: null, account_prefs: null })
+    .eq('id', profileId);
+  const failed = [...results, prefs].find((r) => r.error);
+  if (failed) throw failed.error;
+}
+
+/**
+ * 동기화·계정 전환을 한 줄로 — useSync 의 syncing 플래그는 그 훅 안에서만 보여서,
+ * 로그아웃이 기기를 비운 뒤에 앞 계정 pull 이 끝나 데이터를 되살리는 경합을 막지 못한다.
+ */
+let syncLock: Promise<unknown> = Promise.resolve();
+export function withSyncLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = syncLock.then(fn, fn);
+  syncLock = run.catch(() => {});
+  return run;
 }
 
 export async function getLastSyncTime(): Promise<number> {

@@ -75,6 +75,11 @@ export async function addSaved(rec: Recommendation): Promise<void> {
   await AsyncStorage.setItem(SAVED_KEY, JSON.stringify(next));
 }
 
+/** 서버와 합친 결과로 통째 교체 — savedAt 보존 (addSaved 는 지금 시각을 찍는다). */
+export async function setSaved(items: SavedItem[]): Promise<void> {
+  await AsyncStorage.setItem(SAVED_KEY, JSON.stringify(items));
+}
+
 export async function removeSaved(tmdbId: number): Promise<void> {
   const saved = await getSaved();
   const next = saved.filter((s) => s.recommendation.tmdbId !== tmdbId);

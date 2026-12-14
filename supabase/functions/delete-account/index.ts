@@ -3,7 +3,9 @@
 //
 // 요청: POST, Authorization: Bearer <사용자 access token>, body { authorizationCode: string | null }
 //   authorizationCode = 앱이 삭제 직전 Apple 재인증으로 받은 코드 (5분 유효). Apple 연결 사용자만 필요.
-// 응답: 200 { ok: true, appleRevoked: boolean } — 철회 실패해도 삭제는 진행한다 (사용자 의도 우선, 로그 남김).
+// 순서: Apple 코드 교환·sub 확인(실패하면 아무것도 지우지 않음) → 데이터·사용자 삭제 → 토큰 철회.
+//   철회 호출만 실패하면 삭제는 이미 끝난 상태로 200 (사용자 의도 우선, 로그 남김).
+// 응답: 200 { ok: true, appleRevoked: boolean }
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { SignJWT, decodeJwt, importPKCS8 } from 'npm:jose@5';
 
@@ -40,29 +42,47 @@ async function applePost(path: string, form: Record<string, string>): Promise<Re
   });
 }
 
-/** 'ok' | 'failed' | 'mismatch' (코드가 다른 Apple 계정 것 — 남의 토큰을 철회하지 않는다). */
-async function revokeApple(code: string, expectedSub: string): Promise<'ok' | 'failed' | 'mismatch'> {
+/** 코드 → 토큰 교환 + 연결된 Apple 계정(sub) 확인. 성공하면 철회할 토큰, 아니면 사유. */
+async function exchangeAppleCode(
+  code: string,
+  expectedSub: string,
+): Promise<{ token: string; hint: string } | 'failed' | 'mismatch'> {
   try {
     const client_id = Deno.env.get('APPLE_CLIENT_ID')!;
-    const client_secret = await appleClientSecret();
-    const tokenRes = await applePost('token', { client_id, client_secret, code, grant_type: 'authorization_code' });
-    if (!tokenRes.ok) {
-      console.error('[delete-account] apple token exchange', tokenRes.status, await tokenRes.text());
+    const res = await applePost('token', {
+      client_id,
+      client_secret: await appleClientSecret(),
+      code,
+      grant_type: 'authorization_code',
+    });
+    if (!res.ok) {
+      console.error('[delete-account] apple token exchange', res.status, await res.text());
       return 'failed';
     }
-    const tokens = await tokenRes.json();
+    const tokens = await res.json();
     if (decodeJwt(tokens.id_token).sub !== expectedSub) return 'mismatch';
-    const revokeRes = await applePost('revoke', {
-      client_id,
-      client_secret,
-      token: tokens.refresh_token ?? tokens.access_token,
-      token_type_hint: tokens.refresh_token ? 'refresh_token' : 'access_token',
+    return tokens.refresh_token
+      ? { token: tokens.refresh_token, hint: 'refresh_token' }
+      : { token: tokens.access_token, hint: 'access_token' };
+  } catch (e) {
+    console.error('[delete-account] apple token exchange error', e);
+    return 'failed';
+  }
+}
+
+async function revokeApple(t: { token: string; hint: string }): Promise<boolean> {
+  try {
+    const res = await applePost('revoke', {
+      client_id: Deno.env.get('APPLE_CLIENT_ID')!,
+      client_secret: await appleClientSecret(),
+      token: t.token,
+      token_type_hint: t.hint,
     });
-    if (!revokeRes.ok) console.error('[delete-account] apple revoke', revokeRes.status, await revokeRes.text());
-    return revokeRes.ok ? 'ok' : 'failed';
+    if (!res.ok) console.error('[delete-account] apple revoke', res.status, await res.text());
+    return res.ok;
   } catch (e) {
     console.error('[delete-account] apple revoke error', e);
-    return 'failed';
+    return false;
   }
 }
 
@@ -81,14 +101,16 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const code: unknown = body?.authorizationCode;
 
-  let appleRevoked = false;
+  // Apple 연결 계정은 방금 받은 재인증 코드가 교환되고 같은 Apple 계정이어야만 지운다.
+  let appleToken: { token: string; hint: string } | null = null;
   const apple = user.identities?.find((i) => i.provider === 'apple');
   if (apple) {
     if (typeof code !== 'string' || !code) return json(400, { error: 'authorization_code_required' });
     const sub = (apple.identity_data?.sub as string | undefined) ?? apple.id;
-    const result = await revokeApple(code, sub);
+    const result = await exchangeAppleCode(code, sub);
     if (result === 'mismatch') return json(403, { error: 'apple_account_mismatch' });
-    appleRevoked = result === 'ok';
+    if (result === 'failed') return json(400, { error: 'apple_reauth_failed' });
+    appleToken = result;
   }
 
   const { data: profiles, error: profErr } = await admin.from('profiles').select('id').eq('user_id', user.id);
@@ -111,5 +133,6 @@ Deno.serve(async (req) => {
   const { error: userErr } = await admin.auth.admin.deleteUser(user.id);
   if (userErr) return json(500, { error: 'delete_user_failed' });
 
+  const appleRevoked = appleToken ? await revokeApple(appleToken) : false;
   return json(200, { ok: true, appleRevoked });
 });

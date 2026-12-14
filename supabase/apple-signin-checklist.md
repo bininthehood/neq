@@ -17,6 +17,12 @@
 - [ ] Authentication → Sign In / Providers → **Allow manual linking** 켜기
       (익명 사용자에 Apple 신원을 붙이는 `linkIdentity` 가 이게 꺼져 있으면 `manual_linking_disabled` 로 실패)
 - [ ] Anonymous sign-ins 는 그대로 켜 둠.
+- [ ] **RLS 확인 (로그인 켜기 전 필수)** — SQL Editor 에서
+  `select tablename, policyname, roles, qual from pg_policies where tablename in ('profiles','saved_items','watch_reports');`
+  저장소에 서로 다른 정책 파일이 두 개 있어요: `supabase/002_anonymous_auth.sql` (auth.uid() 기준) 과
+  `supabase/policies.sql` (`USING (true)` 전면 허용, 나중 커밋). 정책은 OR 로 합쳐지므로 `full access on …` 정책이
+  살아 있으면 anon 키만으로 모든 사용자 행을 읽고 쓸 수 있어요. 로그인하면 이 데이터가 Apple 계정에 묶이니,
+  `full access` 정책이 보이면 `drop policy` 하고 002 정책만 남겨요 (처리방침 '사용자 단위 격리' 문구의 전제).
 
 ## 3. Edge Function `delete-account`
 - [ ] 시크릿 등록 (값은 터미널에서 직접, 저장소·채팅에 붙이지 않기):

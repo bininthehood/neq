@@ -45,6 +45,11 @@ export function resetAuth(): void {
   _authReady = null;
 }
 
+// 세션이 서버에서 끝났을 때(다른 기기에서 계정 삭제 → 갱신 실패 등) 다음 ensureAuth 가 새 익명 세션을 만들게.
+supabase.auth.onAuthStateChange((event) => {
+  if (event === 'SIGNED_OUT') resetAuth();
+});
+
 export async function getAuthUid(): Promise<string | null> {
   await ensureAuth();
   const { data: { user } } = await supabase.auth.getUser();

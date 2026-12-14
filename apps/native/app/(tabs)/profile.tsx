@@ -300,19 +300,24 @@ export default function ProfileScreen() {
     AppleAuthentication.isAvailableAsync().then(setAppleAvailable).catch(() => {});
   }, []);
 
+  const accountBusyRef = useRef(false); // 같은 렌더 안 연속 탭 — state 는 아직 false
   async function runAccountAction(action: () => Promise<void>) {
-    if (accountBusy) return;
+    if (accountBusyRef.current) return;
+    accountBusyRef.current = true;
     setAccountBusy(true);
     try {
       await action();
     } catch (e) {
       const reason = e instanceof AccountError ? e.reason : 'failed';
-      if (reason === 'offline') {
+      if (reason === 'persona') {
+        Alert.alert('첫 번째 취향으로 바꿔 주세요', '로그인·로그아웃은 첫 번째 취향에서 할 수 있어요. 다른 취향의 기록이 섞이지 않게 하려는 거예요.');
+      } else if (reason === 'offline') {
         Alert.alert('지금은 할 수 없어요', '인터넷 연결을 확인하고 다시 시도해 주세요.');
       } else if (reason !== 'canceled') {
         Alert.alert('문제가 생겼어요', '잠시 뒤 다시 시도해 주세요.');
       }
     } finally {
+      accountBusyRef.current = false;
       setAccountBusy(false);
       await refresh();
       await persona.refresh();
@@ -361,7 +366,9 @@ export default function ProfileScreen() {
   function handleReset() {
     Alert.alert(
       '정말 초기화할까요?',
-      `저장한 작품 ${savedCount}편, 시청 기록 ${stats.total}편이 모두 사라져요. 이 동작은 되돌릴 수 없어요.`,
+      appleLinked
+        ? `저장한 작품 ${savedCount}편, 시청 기록 ${stats.total}편이 이 기기와 Apple 계정에서 모두 사라져요. 이 동작은 되돌릴 수 없어요.`
+        : `저장한 작품 ${savedCount}편, 시청 기록 ${stats.total}편이 모두 사라져요. 이 동작은 되돌릴 수 없어요.`,
       [
         { text: '취소', style: 'cancel' },
         {
@@ -1125,8 +1132,8 @@ const styles = StyleSheet.create({
   },
   accountNote: {
     color: colors.textMeta,
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 13,
+    lineHeight: 20,
     marginBottom: spacing.md,
   },
   appleButton: { height: 44, width: '100%' },
