@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Image,
   Pressable,
   StyleSheet,
   View,
 } from 'react-native';
 import { Text } from '../Text';
-import { WORDMARK_ASSET, WORDMARK_ASPECT_RATIO } from './data';
+import { Wordmark } from '../Wordmark';
 import {
   buildFallbackSummary,
   getStaticSurveyStep,
@@ -441,12 +440,8 @@ function SurveyHeader({
           <IconClose size={16} color={colors.textSecondary} />
         </Pressable>
 
-        <Image
-          source={WORDMARK_ASSET}
-          accessibilityLabel="neq,"
-          style={styles.brandLogo}
-          resizeMode="contain"
-        />
+        {/* StepHeader 워드마크(20px) 와 같은 크기 — 온보딩 내내 시각 동일성 유지 */}
+        <Wordmark height={20} />
 
         <Text
           style={styles.headerProgress}
@@ -506,12 +501,6 @@ const styles = StyleSheet.create({
   closeBtnPlaceholder: {
     width: 32,
     height: 32,
-  },
-  brandLogo: {
-    tintColor: colors.wordmark, // 워드마크 = 아쿠아 (DESIGN.md Brand — 단색 알파 PNG 재색칠)
-    // StepHeader logo (20px) 와 정합 — onboarding 시 워드마크 시각 동일성 유지.
-    height: 20,
-    width: 20 * WORDMARK_ASPECT_RATIO,
   },
   headerProgress: {
     color: colors.textMeta,

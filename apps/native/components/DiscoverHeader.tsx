@@ -1,7 +1,6 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import {
   Dimensions,
-  Image,
   Modal,
   Pressable,
   StyleSheet,
@@ -13,7 +12,7 @@ import type { Persona } from '../lib/types';
 import { colors, fontsV2, radius, spacing } from '../lib/tokens';
 import { GlassSurface } from './GlassSurface';
 import { IconFilter, IconPlus, IconSearch } from './Icons';
-import { WORDMARK_ASSET, WORDMARK_ASPECT_RATIO } from './onboarding/data';
+import { Wordmark } from './Wordmark';
 
 /**
  * DiscoverHeader — Discover 탭 상단 헤더.
@@ -150,12 +149,7 @@ export default function DiscoverHeader({
 
   return (
     <View style={styles.header}>
-      <Image
-        source={WORDMARK_ASSET}
-        accessibilityLabel="neq,"
-        style={styles.logo}
-        resizeMode="contain"
-      />
+      <Wordmark height={WORDMARK_HEIGHT} />
 
       {showChip && (
         <Pressable
@@ -317,11 +311,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.xs,
-  },
-  logo: {
-    tintColor: colors.wordmark, // 워드마크 = 아쿠아 (DESIGN.md Brand — 단색 알파 PNG 재색칠)
-    height: WORDMARK_HEIGHT,
-    width: WORDMARK_HEIGHT * WORDMARK_ASPECT_RATIO,
   },
   // 페르소나 chip — web `DiscoverHeader` chip 정합 (h-9 / px-3 / rounded-full).
   chip: {

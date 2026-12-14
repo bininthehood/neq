@@ -1,4 +1,4 @@
-import { View, Pressable, Image, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
 import { Text } from '../Text';
 import Animated, {
   useAnimatedStyle,
@@ -7,7 +7,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { colors, spacing, durations, easings, useThemeColors, fontsV2 } from '../../lib/tokens';
-import { WORDMARK_ASSET, WORDMARK_ASPECT_RATIO } from './data';
+import { Wordmark } from '../Wordmark';
 import { IconClose } from '../Icons';
 
 /**
@@ -54,12 +54,7 @@ export default function StepHeader({ current, total, onBack, onSkip, skipLabel =
           <View style={styles.backPlaceholder} />
         )}
 
-        <Image
-          source={WORDMARK_ASSET}
-          accessibilityLabel="neq,"
-          style={styles.logo}
-          resizeMode="contain"
-        />
+        <Wordmark height={20} />
 
         <View style={styles.rightGroup}>
           <Text style={styles.counter}>
@@ -141,12 +136,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 18,
     lineHeight: 18,
-  },
-  // web 정본 StepHeader `<img className="h-5">` (20px) 매핑.
-  logo: {
-    tintColor: colors.wordmark, // 워드마크 = 아쿠아 (DESIGN.md Brand — 단색 알파 PNG 재색칠)
-    height: 20,
-    width: 20 * WORDMARK_ASPECT_RATIO,
   },
   counter: {
     color: colors.textMeta,

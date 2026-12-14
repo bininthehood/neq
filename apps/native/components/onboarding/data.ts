@@ -87,11 +87,7 @@ export function computeUnifiedHeaderCurrent(step: number, personaSubStep: number
 }
 
 /**
- * "neq," 워드마크 이미지 정본 (Phase 5 amber 리컬러링).
- * web `apps/web/public/neq-logo.png` 와 동일 자산.
- *
- * 폰트 텍스트 대신 이미지 사용 이유: amber 색상 + 컴마 disc + 폰트 미탑재 환경 보장.
- * 비율 346:153 ≈ 2.26:1 — height 만 지정하고 width = height × 2.26 으로 설정.
+ * "neq," 워드마크 상자 비율 — 정본 `assets/neq-wordmark-final.svg` viewBox 346×153 (여백 포함).
+ * 네이티브는 `<Wordmark>`(벡터), 웹은 `neq-logo.png`(692×306, 같은 상자 2배). 2026-12-14 시안 A 재드로잉도 같은 상자.
  */
-export const WORDMARK_ASSET = require('../../assets/neq-logo.png');
 export const WORDMARK_ASPECT_RATIO = 346 / 153; // ≈ 2.26
