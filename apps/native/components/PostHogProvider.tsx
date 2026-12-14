@@ -20,6 +20,7 @@ import { env } from '../lib/env';
 import { GESTURE_SCHEME, getOnboardingVariant } from '../lib/onboarding';
 import { attachPostHogInstance, detachPostHogInstance } from '../lib/analytics';
 import { installErrorCapture, scrubExceptionEvent } from '../lib/error-capture';
+import { isInternalDevice } from '../lib/internal-device';
 
 // ponytail: Intl 기본값 = Hermes 가 읽은 기기 설정. 실패하면 null (속성 비움).
 function deviceIntl(): { locale: string | null; timeZone: string | null } {
@@ -102,6 +103,10 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
     // onboarding_variant 는 1.1.0 신규 설치만 'A' — 없으면 기존 흐름. 첫 실행은 _layout 이 first_open 직전에 등록.
     void getOnboardingVariant().then((v) => {
       if (v) client.register({ onboarding_variant: v });
+    });
+    // 2026-12-14 — 내부 테스트 기기 표시 (neko://internal 딥링크로 저장). 스토어·TestFlight 빌드용.
+    void isInternalDevice().then((on) => {
+      if (on) client.register({ is_internal_device: true });
     });
     // 2026-11-27 — 실기기에서 유리가 실제로 켜졌는지 (1.1.0(49) "평평해 보임" 피드백).
     // glass_available = isLiquidGlassAvailable() 원값(iOS 26 + Xcode 26 빌드), 투명도 줄이기면 대체 면이 그려진다.
