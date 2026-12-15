@@ -66,6 +66,7 @@ import {
   buildFeedbackInputs,
   clearRecHistory,
   getSaved,
+  pickGridPending,
   toggleSaved,
   saveCard,
   getHiddenKeys,
@@ -95,7 +96,11 @@ import {
   getOnboardingVariant,
   consumeOnce,
   sinceOpen,
+  consumePickSeeds,
+  pickReasonTitle,
+  PICK_REASON_CARDS,
   type HintStep,
+  type PickSeed,
 } from '../../lib/onboarding';
 import { computeV2Inputs } from '../../lib/v2-input-utils';
 import { track } from '../../lib/analytics';
@@ -256,6 +261,9 @@ export default function DiscoverScreen() {
   // onCard 가 새 stack 에 끼어드는 race 차단. PWA `useRecommendations.ts:221, 461-462`
   // 정합. 자세한 메커니즘: `_workspace/02_p0_stack_overlap.md` §2.
   const loadAbortRef = useRef<AbortController | null>(null);
+  // 1.2.0 '3편 고르기' — 그리드에서 막 돌아온 첫 로드용 재료(1회) / 첫 덱 카드별 "○○를 좋아하셔서"
+  const pickSeedsRef = useRef<PickSeed[] | null>(null);
+  const [pickReasons, setPickReasons] = useState<Map<number, string>>(() => new Map());
 
   // 2026-06-06 (P0 incident Fix B-1) — exhausted lock. PWA `useRecommendations.ts:140`
   // 정합. 사용자가 카드 다 swipe 했을 때가 아니라 *진짜 candidate pool 고갈*
@@ -415,6 +423,19 @@ export default function DiscoverScreen() {
       loadAbortRef.current?.abort();
       const controller = new AbortController();
       loadAbortRef.current = controller;
+      // 그리드 직후 첫 덱 1회만 — 고른 작품 이유 + 빈 응답 trending 폴백.
+      // 덱이 실제로 서야 비운다 — 첫 로드가 실패·교체돼도 '다시 시도'에 재료가 남게.
+      const pickSeeds = opts?.silent ? null : pickSeedsRef.current;
+      if (!opts?.silent) setPickReasons((prev) => (prev.size ? new Map() : prev));
+      const labelPicks = (deck: Recommendation[]) => {
+        if (!pickSeeds) return;
+        pickSeedsRef.current = null;
+        setPickReasons(
+          new Map(
+            deck.slice(0, PICK_REASON_CARDS).map((r, i) => [r.tmdbId, pickReasonTitle(r.genres, pickSeeds, i) ?? '']),
+          ),
+        );
+      };
 
       if (!opts?.silent) {
         setRecs([]);
@@ -539,6 +560,7 @@ export default function DiscoverScreen() {
                     return [...prev, ...collected.filter((r) => !ids.has(r.tmdbId))];
                   });
                 } else {
+                  labelPicks(collected);
                   setRecs([...collected]);
                   setTopIdx(0);
                   setState('ready');
@@ -551,6 +573,7 @@ export default function DiscoverScreen() {
                     return [...prev, ...collected.filter((r) => !ids.has(r.tmdbId))];
                   });
                 } else {
+                  if (collected.length <= PICK_REASON_CARDS) labelPicks(collected);
                   setRecs([...collected]);
                 }
               }
@@ -600,6 +623,7 @@ export default function DiscoverScreen() {
           }
           // 폴백 fetch 는 원 controller.signal 에 묶어 실행 — streamController(abort됨) 와 분리돼 정상 진행.
           // 2026-11-30 QA — 제한 FALLBACK_TIMEOUT_MS. 서버가 매달리면 DeadlineError → 오류 화면(다시 시도).
+          let fromTrending = false;
           const data = await withDeadline(FALLBACK_TIMEOUT_MS, controller.signal, (signal) =>
             fetchRecommendations({
               filter,
@@ -610,9 +634,11 @@ export default function DiscoverScreen() {
               savedTmdbIds,
               feedback,
               ...v2.body,
-            }, signal),
+            }, signal, { trendingFallback: !!pickSeeds, onTrendingFallback: () => { fromTrending = true; } }),
           );
           if (controller.signal.aborted) return;
+          if (!fromTrending) labelPicks(data);
+          else if (pickSeeds) pickSeedsRef.current = null;
           if (opts?.silent) {
             // 2026-06-18 (P2 swipe loading fix 옵션 D — silent 폴백 분기).
             // 기존 stack 보존 + 중복 tmdbId 제외 append. topIdx 유지.
@@ -797,8 +823,23 @@ export default function DiscoverScreen() {
     [recs, load],
   );
 
+  // 1.2.0 — 첫 실행이면 '3편 고르기' 그리드로 (추천 로드 전 — first_card_viewed 가 그리드보다 먼저 나가지 않게).
+  // 그리드에서 막 돌아왔으면 고른 작품을 첫 덱의 이유 재료로 들고 로드.
   useEffect(() => {
-    load();
+    let cancelled = false;
+    void (async () => {
+      if (await pickGridPending()) {
+        if (!cancelled) router.replace('/onboarding');
+        return;
+      }
+      const seeds = await consumePickSeeds();
+      if (cancelled) return;
+      pickSeedsRef.current = seeds.length > 0 ? seeds : null;
+      load();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
 
   // 2026-06-11 (build 24 hotfix) — persona switch / create 후 자동 reload.
@@ -2031,6 +2072,7 @@ export default function DiscoverScreen() {
                     sinkP={sinkP}
                     frame={frame}
                     stretchSV={stretchSV}
+                    pickReason={inMix ? null : pickReasons.get(rec.tmdbId) || null}
                   />
                 );
               })}
