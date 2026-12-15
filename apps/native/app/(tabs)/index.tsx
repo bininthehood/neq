@@ -26,7 +26,6 @@ import { router, useFocusEffect, usePathname } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { subscribedOttToFilterOTTs } from '@neq/core';
 import SwipeCard, { SaveSticker, cardFrame, CARD_GAP, CARD_INFO_BOTTOM, collapsedStretch } from '../../components/SwipeCard';
-import { hintPlacement } from '../../lib/card-frame';
 import SkeletonCard from '../../components/SkeletonCard';
 import FilterChips, { OTT_OPTIONS } from '../../components/FilterChips';
 import DiscoverHeader from '../../components/DiscoverHeader';
@@ -44,7 +43,7 @@ import ApertureBreathLoader from '../../components/feedback/ApertureBreathLoader
 import { buildSeededMixItems, mergeGenreQueueItems, mixLabelOf } from '../../lib/mix-utils';
 import { prefetchRelated } from '../../lib/data-prefetch';
 import { prefetchPosters } from '../../lib/image-prefetch';
-import { blurPosterUrl } from '../../lib/card-frame';
+import { blurPosterUrl, hintPlacement } from '../../lib/card-frame';
 import {
   consumePendingMixSeed,
   type MixStartSource,
