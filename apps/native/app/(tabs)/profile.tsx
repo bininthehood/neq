@@ -41,6 +41,7 @@ import {
 } from '../../lib/profile-stats';
 import type { WatchReport, SavedItem, Recommendation } from '../../lib/types';
 import {
+  activeSaved,
   savedLinkFor,
   setPendingSavedLink,
   isDetailBlank,
@@ -200,7 +201,7 @@ export default function ProfileScreen() {
       getArchivedIds(),
     ]);
 
-    setSavedCount(saved.length);
+    setSavedCount(activeSaved(saved, new Set(archived)).length); // 저장 탭 '전체'와 같은 수
     setSavedRaw(saved);
     setArchivedIds(archived);
     setStats(s);
@@ -356,7 +357,7 @@ export default function ProfileScreen() {
   function handleReset() {
     Alert.alert(
       '정말 초기화할까요?',
-      `저장한 작품 ${savedCount}편, 시청 기록 ${stats.total}편이 모두 사라져요. 이 동작은 되돌릴 수 없어요.`,
+      `저장한 작품 ${savedRaw.length}편, 시청 기록 ${stats.total}편이 모두 사라져요. 이 동작은 되돌릴 수 없어요.`,
       [
         { text: '취소', style: 'cancel' },
         {

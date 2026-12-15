@@ -12,9 +12,14 @@ export interface SavedLink {
   ott: string | null;
 }
 
+/** 저장 탭 '전체'에 보이는 작품 (아카이브 제외). 저장 탭 개수와 프로필 '저장한 작품' 숫자가 같이 쓴다. */
+export function activeSaved(saved: SavedItem[], archivedIds: ReadonlySet<number>): SavedItem[] {
+  return saved.filter((s) => !archivedIds.has(s.recommendation.tmdbId));
+}
+
 /**
- * 저장 탭에서 열 필터. 해당 작품이 전부 아카이브에 있으면 아카이브 탭으로 —
- * 온보딩 '3편 고르기'는 바로 숨겨 저장돼서, '전체'로 보내면 "3편"을 눌렀는데 빈 화면이 나온다.
+ * 저장 탭에서 열 필터. '저장한 작품'은 늘 '전체' — 숫자가 아카이브를 빼고 세므로 목록도 같아야 한다.
+ * 시청 리포트·OTT 는 해당 작품이 전부 아카이브에 있으면 아카이브 탭으로 (빈 화면 방지).
  */
 export function savedLinkFor(
   target: 'saved' | 'watched' | { ott: string },
@@ -22,11 +27,12 @@ export function savedLinkFor(
   archivedIds: readonly number[],
   reportedIds: readonly number[],
 ): SavedLink {
+  if (target === 'saved') return { view: 'all', ott: null };
   const ott = typeof target === 'object' ? target.ott : null;
   const hits = saved.filter(({ recommendation: r }) =>
     ott
       ? r.providers.some((p) => p.name === ott)
-      : target !== 'watched' || reportedIds.includes(r.tmdbId),
+      : reportedIds.includes(r.tmdbId),
   );
   const allArchived = hits.length > 0 && hits.every((s) => archivedIds.includes(s.recommendation.tmdbId));
   return { view: allArchived ? 'archived' : target === 'watched' ? 'watched' : 'all', ott };

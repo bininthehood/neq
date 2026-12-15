@@ -35,7 +35,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { track } from '../../lib/analytics';
 import { displayProviders } from '../../lib/providers';
 import { setPendingMixSeed } from '../../lib/mix-bridge';
-import { consumePendingSavedLink } from '../../lib/profile-links';
+import { activeSaved, consumePendingSavedLink } from '../../lib/profile-links';
 import DetailSheet from '../../components/DetailSheet';
 import SearchSheet from '../../components/SearchSheet';
 import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
@@ -433,7 +433,7 @@ export default function SavedScreen() {
     if (viewFilter === 'archived') {
       return items.filter((s) => archivedIds.has(s.recommendation.tmdbId));
     }
-    let result = items.filter((s) => !archivedIds.has(s.recommendation.tmdbId));
+    let result = activeSaved(items, archivedIds);
     if (viewFilter === 'unwatched') {
       result = result.filter((s) => !reports[s.recommendation.tmdbId]);
     } else if (viewFilter === 'watched') {
@@ -521,7 +521,7 @@ export default function SavedScreen() {
 
   // ViewFilter 탭 정의. 카운트는 archived 제외한 활성 작품 기준 (web 정본 동일).
   const viewFilters = useMemo(() => {
-    const activeItems = items.filter((s) => !archivedIds.has(s.recommendation.tmdbId));
+    const activeItems = activeSaved(items, archivedIds);
     const unwatchedCount = activeItems.filter(
       (s) => !reports[s.recommendation.tmdbId],
     ).length;
