@@ -23,6 +23,7 @@ import Constants from 'expo-constants';
 import { getOTTIcon } from '@neq/core';
 import {
   getSaved,
+  getArchivedIds,
   getWatchReports,
   getWatchStats,
   getDeviceId,
@@ -38,12 +39,25 @@ import {
   calcOTTDistribution,
   type MonthlyWatchResult,
 } from '../../lib/profile-stats';
-import type { WatchReport, SavedItem } from '../../lib/types';
+import type { WatchReport, SavedItem, Recommendation } from '../../lib/types';
+import {
+  activeSaved,
+  savedLinkFor,
+  setPendingSavedLink,
+  isDetailBlank,
+} from '../../lib/profile-links';
+import { setPendingMixSeed } from '../../lib/mix-bridge';
+import { withDeadline } from '../../lib/deadline';
+import { env } from '../../lib/env';
+import { useToast } from '../../contexts/ToastContext';
+import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
 import { colors, radius, spacing, fontsV2, shadowsNative, useThemeColors } from '../../lib/tokens';
 import { TAB_BAR_SPACE } from '../../lib/tab-bar';
 import { usePersona } from '../../contexts/PersonaContext';
 import PersonaSection from '../../components/PersonaSection';
 import SearchSheet from '../../components/SearchSheet';
+import DetailSheet from '../../components/DetailSheet';
+import { Chip } from '../../components/Chip';
 import DistributionChart from '../../components/DistributionChart';
 import { IconClose, IconCheck, IconSearch, IconChevronRight } from '../../components/Icons';
 import { track } from '../../lib/analytics';
@@ -138,9 +152,14 @@ function contactMailto(appVersion: string, deviceId: string): string {
   return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('[neq] 문의')}&body=${encodeURIComponent(body)}`;
 }
 
+const linkRowStyle = ({ pressed }: { pressed: boolean }) => [styles.linkRow, pressed && styles.pressed];
+
 export default function ProfileScreen() {
   const persona = usePersona();
-  const [tasteItems, setTasteItems] = useState<string[]>([]);
+  const toast = useToast();
+  const [likedRecs, setLikedRecs] = useState<Recommendation[]>([]);
+  const tasteItems = useMemo(() => likedRecs.map((r) => r.title), [likedRecs]);
+  const [archivedIds, setArchivedIds] = useState<number[]>([]);
   const [savedCount, setSavedCount] = useState(0);
   const [stats, setStats] = useState<Stats>({
     total: 0,
@@ -156,6 +175,13 @@ export default function ProfileScreen() {
   // SearchSheet 자체 마운트 (web `profile/page.tsx` 정합).
   // 진입점 = 헤더 검색 버튼. 마운트를 한 곳으로 합치면 아래 fetch race 회귀 — 610행 주석 참조.
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchInitialQuery, setSearchInitialQuery] = useState('');
+  // 좋아한 작품 → 상세 시트. 저장 탭과 같은 구성 (검색 ↔ 상세 전환·복귀 포함).
+  const [detailRec, setDetailRec] = useState<Recommendation | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [returnToSearchAfterDetail, setReturnToSearchAfterDetail] = useState(false);
+  const afterSheet = useAfterSheetDismiss();
+  const hydrateRef = useRef<AbortController | null>(null);
   // 구독 OTT — onboarding step 9 에서 수집된 provider ids. Profile 에서 변경 가능.
   // 다음 추천 호출 시 자동 반영 (즉시 refetch 안 함).
   const [subscribedOtt, setSubscribedOttState] = useState<Set<number>>(
@@ -166,16 +192,18 @@ export default function ProfileScreen() {
   const [ottSheetOpen, setOttSheetOpen] = useState(false);
 
   const refresh = useCallback(async () => {
-    const [saved, reports, s, did, prefs] = await Promise.all([
+    const [saved, reports, s, did, prefs, archived] = await Promise.all([
       getSaved(),
       getWatchReports(),
       getWatchStats(),
       getDeviceId(),
       getAccountPrefs(),
+      getArchivedIds(),
     ]);
 
-    setSavedCount(saved.length);
+    setSavedCount(activeSaved(saved, new Set(archived)).length); // 저장 탭 '전체'와 같은 수
     setSavedRaw(saved);
+    setArchivedIds(archived);
     setStats(s);
     setReportsRaw(reports);
     setDeviceId(did);
@@ -194,10 +222,11 @@ export default function ProfileScreen() {
         .sort((a, b) => b.reportedAt - a.reportedAt)
         .map((r) => r.tmdbId),
     );
-    const titles = saved
-      .filter((s) => lovedGoodIds.has(s.recommendation.tmdbId))
-      .map((s) => s.recommendation.title);
-    setTasteItems(titles);
+    setLikedRecs(
+      saved
+        .filter((s) => lovedGoodIds.has(s.recommendation.tmdbId))
+        .map((s) => s.recommendation),
+    );
   }, []);
 
   // W5 Task F — 월별 시청 분포 (web `apps/web/src/app/profile/page.tsx:72` 정합).
@@ -256,8 +285,54 @@ export default function ProfileScreen() {
       // 로 복귀할 때 PersonaContext 의 stale state 가 PersonaSection 에 표시되는
       // 회귀 (iOS QA). 명시 refresh 로 AsyncStorage 재read.
       void personaRefresh();
+      // 탭을 떠나면 열기 대기(불러오기) 취소 — 다른 탭 위에 시트가 뜨지 않게.
+      return () => hydrateRef.current?.abort();
     }, [refresh, personaRefresh]),
   );
+
+  function openDetail(
+    rec: Recommendation,
+    source: 'profile_liked' | 'profile_search',
+    openAfter: (fn: () => void) => void = (fn) => fn(),
+  ) {
+    track('detail_opened', {
+      tmdb_id: rec.tmdbId,
+      title: rec.title,
+      providers_count: rec.providers.length,
+      source,
+    });
+    setDetailRec(rec);
+    openAfter(() => setDetailOpen(true));
+  }
+
+  async function handleLikedPress(rec: Recommendation) {
+    if (detailOpen) return; // 연타 — detail_opened 중복 방지
+    hydrateRef.current?.abort();
+    if (!isDetailBlank(rec)) {
+      openDetail(rec, 'profile_liked');
+      return;
+    }
+    const ac = new AbortController();
+    hydrateRef.current = ac;
+    try {
+      const full = await withDeadline(8000, ac.signal, async (signal) => {
+        const type = rec.type === 'movie' ? 'movie' : 'series';
+        const res = await fetch(`${env.API_BASE_URL}/api/tmdb/hydrate?id=${rec.tmdbId}&type=${type}`, { signal });
+        if (!res.ok) throw new Error(`hydrate ${res.status}`);
+        return (await res.json()) as Recommendation;
+      });
+      if (ac.signal.aborted) return;
+      if (isDetailBlank(full)) throw new Error('hydrate blank');
+      openDetail(full, 'profile_liked');
+    } catch {
+      if (!ac.signal.aborted) toast.show('error', { ctx: { message: '작품 정보를 불러오지 못했어요' } });
+    }
+  }
+
+  function goSaved(target: Parameters<typeof savedLinkFor>[0]) {
+    setPendingSavedLink(savedLinkFor(target, savedRaw, archivedIds, reportsRaw.map((r) => r.tmdbId)));
+    router.navigate('/saved');
+  }
 
   // OTT 토글 → 즉시 저장 (디바운스 X, AsyncStorage 단일 키 갱신은 빠름).
   // 추천에 미치는 영향은 다음 `/api/recommend` 호출 시 자연스럽게 반영.
@@ -282,7 +357,7 @@ export default function ProfileScreen() {
   function handleReset() {
     Alert.alert(
       '정말 초기화할까요?',
-      `저장한 작품 ${savedCount}편, 시청 기록 ${stats.total}편이 모두 사라져요. 이 동작은 되돌릴 수 없어요.`,
+      `저장한 작품 ${savedRaw.length}편, 시청 기록 ${stats.total}편이 모두 사라져요. 이 동작은 되돌릴 수 없어요.`,
       [
         { text: '취소', style: 'cancel' },
         {
@@ -321,15 +396,21 @@ export default function ProfileScreen() {
   const lastVersionTap = useRef(0);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    // 불러오는 사이 다른 곳을 만지면 열기 취소 — 검색·OTT 시트 위에 상세 Modal 이 겹치면 iOS 가 터치를 먹는다.
+    <SafeAreaView
+      style={styles.container}
+      edges={['top']}
+      onTouchStart={() => hydrateRef.current?.abort()}
+    >
       {/* 헤더 — 좌:title / 우:search. web profile/page.tsx 헤더 정합 (3탭 공통 search). */}
       <View style={styles.header}>
         <Text style={styles.title}>Profile</Text>
         {/* 2026-11-27 — 프로필이 다시 탭이 되어 닫기 대신 검색 (제임스 요청, f2f60b7 의 반대). */}
         <Pressable
-          style={styles.searchBtn}
+          style={({ pressed }) => [styles.searchBtn, pressed && styles.pressed]}
           onPress={() => {
             track('search_opened');
+            setSearchInitialQuery('');
             setSearchOpen(true);
           }}
           accessibilityRole="button"
@@ -391,15 +472,20 @@ export default function ProfileScreen() {
           <Text style={styles.sectionTitle}>좋아한 작품</Text>
           {tasteItems.length > 0 ? (
             <View style={styles.chipRow}>
-              {tasteItems.slice(0, 10).map((title) => (
-                <View key={title} style={styles.chip}>
-                  <Text style={styles.chipText}>{title}</Text>
-                </View>
+              {likedRecs.slice(0, 10).map((rec) => (
+                <Chip
+                  key={`${rec.type}-${rec.tmdbId}`}
+                  label={rec.title}
+                  onPress={() => void handleLikedPress(rec)}
+                  accessibilityLabel={`${rec.title} 상세 보기`}
+                />
               ))}
-              {tasteItems.length > 10 && (
-                <View style={styles.chipPlus}>
-                  <Text style={styles.chipPlusText}>+{tasteItems.length - 10}편</Text>
-                </View>
+              {likedRecs.length > 10 && (
+                <Chip
+                  label={`+${likedRecs.length - 10}편`}
+                  onPress={() => goSaved('watched')}
+                  accessibilityLabel={`좋아한 작품 ${likedRecs.length - 10}편 더, 저장 탭에서 보기`}
+                />
               )}
             </View>
           ) : (
@@ -413,14 +499,30 @@ export default function ProfileScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>시청 기록</Text>
           <View style={styles.statsRow}>
-            <View style={styles.statCard}>
+            <Pressable
+              style={({ pressed }) => [styles.statCard, pressed && styles.statCardPressed]}
+              onPress={() => goSaved('saved')}
+              accessibilityRole="button"
+              accessibilityLabel={`저장한 작품 ${savedCount}편, 저장 탭에서 보기`}
+            >
               <Text style={[styles.statValue, styles.statValueAccent]}>{savedCount}</Text>
-              <Text style={styles.statLabel}>저장한 작품</Text>
-            </View>
-            <View style={styles.statCard}>
+              <View style={styles.statLabelRow}>
+                <Text style={styles.statLabel}>저장한 작품</Text>
+                <IconChevronRight size={14} color={colors.textMeta} />
+              </View>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.statCard, pressed && styles.statCardPressed]}
+              onPress={() => goSaved('watched')}
+              accessibilityRole="button"
+              accessibilityLabel={`시청 리포트 ${stats.total}편, 저장 탭에서 보기`}
+            >
               <Text style={styles.statValue}>{stats.total}</Text>
-              <Text style={styles.statLabel}>시청 리포트</Text>
-            </View>
+              <View style={styles.statLabelRow}>
+                <Text style={styles.statLabel}>시청 리포트</Text>
+                <IconChevronRight size={14} color={colors.textMeta} />
+              </View>
+            </Pressable>
           </View>
           {stats.total > 0 && (
             <View style={styles.reactionRow}>
@@ -469,6 +571,7 @@ export default function ProfileScreen() {
             rows={ottDist}
             valueMode="count"
             labelWidth={72}
+            onRowPress={(ott) => goSaved({ ott })}
           />
         )}
 
@@ -511,7 +614,7 @@ export default function ProfileScreen() {
                         : '탭하면 구독 추가'
                   }
                   // 2026-12-02 유리 2차 — clear 유리 행, 켜짐 = 채움. 유리 조상 opacity 금지라 '곧 지원' 흐림은 내용에만
-                  style={styles.ottRow}
+                  style={({ pressed }) => [styles.ottRow, pressed && !isComingSoon && styles.ottRowPressed]}
                 >
                   <GlassSurface radius={10} />
                   {iconUrl ? (
@@ -607,7 +710,7 @@ export default function ProfileScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>설정</Text>
           <Pressable
-            style={styles.resetBtn}
+            style={({ pressed }) => [styles.resetBtn, pressed && styles.pressed]}
             onPress={handleReset}
             accessible
             accessibilityRole="button"
@@ -651,20 +754,20 @@ export default function ProfileScreen() {
               {deviceId}
             </Text>
           </View>
-          <Pressable style={styles.linkRow} accessibilityRole="link" onPress={() => openLink(PRIVACY_URL)}>
+          <Pressable style={linkRowStyle} accessibilityRole="link" onPress={() => openLink(PRIVACY_URL)}>
             <Text style={styles.linkLabel}>개인정보처리방침</Text>
             <IconChevronRight size={14} color={colors.textMeta} />
           </Pressable>
-          <Pressable style={styles.linkRow} accessibilityRole="link" onPress={() => openLink(TERMS_URL)}>
+          <Pressable style={linkRowStyle} accessibilityRole="link" onPress={() => openLink(TERMS_URL)}>
             <Text style={styles.linkLabel}>이용약관</Text>
             <IconChevronRight size={14} color={colors.textMeta} />
           </Pressable>
-          <Pressable style={styles.linkRow} accessibilityRole="link" onPress={() => openLink(LICENSES_URL)}>
+          <Pressable style={linkRowStyle} accessibilityRole="link" onPress={() => openLink(LICENSES_URL)}>
             <Text style={styles.linkLabel}>오픈소스 라이선스</Text>
             <IconChevronRight size={14} color={colors.textMeta} />
           </Pressable>
           <Pressable
-            style={styles.linkRow}
+            style={linkRowStyle}
             accessibilityRole="link"
             onPress={async () => {
               const id = deviceId || (await getDeviceId()); // 첫 실행 직후 아직 안 읽혔을 때
@@ -708,12 +811,48 @@ export default function ProfileScreen() {
       </Modal>
 
       {/* SearchSheet — Profile 페이지 자체 마운트. 헤더 search 버튼으로 진입.
-          2026-05-29 — Profile 은 DetailSheet 자체 마운트하지 않음 (build 10 정합).
-          새 마운트 추가 시 SearchSheet 의 fetch 와 race 회귀 (사용자 보고: Profile
-          검색 결과 0건). 검색 컨텍스트 유지 fix 는 Discover / Saved 에만 적용. */}
+          상세 ↔ 검색 전환은 저장 탭과 같은 방식 (앞 시트 닫힘 뒤 다음 시트).
+          과거 '상세 마운트 시 검색 0건' 회귀의 원인은 persona 의존성이었고 해소됨 (위 personaRefresh 주석). */}
       <SearchSheet
         visible={searchOpen}
         onClose={() => setSearchOpen(false)}
+        onDismiss={afterSheet.onDismiss}
+        initialQuery={searchInitialQuery}
+        preserveStateOnClose={returnToSearchAfterDetail}
+        onWorkSelected={(rec) => {
+          setSearchOpen(false);
+          openDetail(rec, 'profile_search', afterSheet.then);
+          setReturnToSearchAfterDetail(true);
+        }}
+      />
+
+      <DetailSheet
+        rec={detailRec}
+        visible={detailOpen}
+        onClose={() => {
+          setDetailOpen(false);
+          void refresh(); // 시트 안에서 저장을 풀 수 있다
+          if (returnToSearchAfterDetail) {
+            afterSheet.then(() => {
+              setReturnToSearchAfterDetail(false);
+              setSearchOpen(true);
+            });
+          }
+        }}
+        onDismiss={afterSheet.onDismiss}
+        onSearchPerson={(name) => {
+          track('detail_to_search_person', { name, from: 'profile' });
+          setDetailOpen(false);
+          setReturnToSearchAfterDetail(false); // 남으면 다음 상세를 닫을 때 검색이 열린다
+          setSearchInitialQuery(name);
+          afterSheet.then(() => setSearchOpen(true));
+        }}
+        onStartMix={(mixRec) => {
+          setDetailOpen(false);
+          setReturnToSearchAfterDetail(false);
+          setPendingMixSeed(mixRec, 'native_detail_sheet');
+          router.navigate('/');
+        }}
       />
     </SafeAreaView>
   );
@@ -746,6 +885,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pressed: { opacity: 0.6 },
   scroll: { flex: 1 },
   ottEmpty: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   ottEmptyText: { flex: 1, color: colors.textPrimary, fontSize: 14, fontFamily: fontsV2.bodySemi, lineHeight: 20 },
@@ -766,25 +906,8 @@ const styles = StyleSheet.create({
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: spacing.sm + 4,
-    paddingVertical: 6,
-    backgroundColor: colors.surface,
-    borderRadius: radius.full,
-  },
-  chipText: {
-    color: colors.textSecondary,
-    fontSize: 12,
-  },
-  chipPlus: {
-    paddingHorizontal: spacing.sm + 4,
-    paddingVertical: 6,
-  },
-  chipPlusText: {
-    color: colors.textMeta,
-    fontSize: 12,
+    columnGap: spacing.sm,
+    rowGap: 12, // 칩 32 + hitSlop 6×2 = 터치 44 가 위아래로 안 겹치게
   },
   empty: {
     color: colors.textMeta,
@@ -800,10 +923,11 @@ const styles = StyleSheet.create({
   statCard: {
     flex: 1,
     padding: spacing.md,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceRaised, // 누를 수 있는 면 = raised (DESIGN.md 깊이 표현)
     borderRadius: radius.toast,
     ...shadowsNative.sm,
   },
+  statCardPressed: { opacity: 0.7 },
   // 2026-06-15 (build 27 Phase 8 fix) — UX 리뷰 amber #13 정합 (Saved L464 패턴).
   // 정적 amber 카운트 4 한계 회복: 저장한 작품(브랜드 닻)만 amber 유지, 시청 리포트 primary 박탈.
   statValue: {
@@ -818,6 +942,11 @@ const styles = StyleSheet.create({
   statLabel: {
     color: colors.textMeta,
     fontSize: 12,
+  },
+  statLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginTop: 4,
   },
   reactionRow: {
@@ -907,6 +1036,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 10,
   },
+  ottRowPressed: { transform: [{ scale: 0.98 }] }, // 유리 조상 opacity 금지 → 눌림은 scale
   ottDim: { opacity: 0.5 },
   ottLogo: {
     width: 36,

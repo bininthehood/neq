@@ -1,5 +1,6 @@
-import { View, StyleSheet } from 'react-native';
+import { Pressable, View, StyleSheet } from 'react-native';
 import { Text } from './Text';
+import { IconChevronRight } from './Icons';
 import type { DistributionRow } from '../lib/profile-stats';
 import { colors, spacing, fontsV2 } from '../lib/tokens';
 
@@ -30,6 +31,8 @@ interface DistributionChartProps {
   valueMode: 'percent' | 'count';
   /** 라벨 컬럼 너비 — type 은 짧고(48) OTT 는 길다(72) */
   labelWidth: number;
+  /** 지정하면 행이 버튼이 된다 (꺾쇠 + 눌림 + 44pt). 미지정 = 읽기 전용. */
+  onRowPress?: (label: string) => void;
 }
 
 export default function DistributionChart({
@@ -37,36 +40,55 @@ export default function DistributionChart({
   rows,
   valueMode,
   labelWidth,
+  onRowPress,
 }: DistributionChartProps) {
   return (
     <View style={[styles.section, styles.distSection]}>
       <Text style={styles.distHeader}>{title}</Text>
-      <View style={styles.rows}>
-        {rows.map((row) => (
-          <View key={row.label} style={styles.row}>
-            <Text
-              style={[styles.label, { width: labelWidth }]}
-              numberOfLines={1}
+      <View style={!onRowPress && styles.rows}>
+        {rows.map((row) => {
+          const body = (
+            <>
+              <Text
+                style={[styles.label, { width: labelWidth }]}
+                numberOfLines={1}
+              >
+                {row.label}
+              </Text>
+              <View style={styles.track}>
+                <View
+                  style={[
+                    styles.fill,
+                    {
+                      // value 0-100 → 트랙 너비 비율. 최소 2% 로 0편이어도 흔적은 남김.
+                      width: `${Math.max(row.value, 2)}%`,
+                      backgroundColor: row.color,
+                    },
+                  ]}
+                />
+              </View>
+              <Text style={styles.value}>
+                {valueMode === 'percent' ? `${row.value}%` : row.count}
+              </Text>
+            </>
+          );
+          return onRowPress ? (
+            <Pressable
+              key={row.label}
+              style={({ pressed }) => [styles.row, styles.rowPressable, pressed && styles.rowPressed]}
+              onPress={() => onRowPress(row.label)}
+              accessibilityRole="button"
+              accessibilityLabel={`${row.label} ${row.count}편, 저장 탭에서 보기`}
             >
-              {row.label}
-            </Text>
-            <View style={styles.track}>
-              <View
-                style={[
-                  styles.fill,
-                  {
-                    // value 0-100 → 트랙 너비 비율. 최소 2% 로 0편이어도 흔적은 남김.
-                    width: `${Math.max(row.value, 2)}%`,
-                    backgroundColor: row.color,
-                  },
-                ]}
-              />
+              {body}
+              <IconChevronRight size={14} color={colors.textMeta} />
+            </Pressable>
+          ) : (
+            <View key={row.label} style={styles.row}>
+              {body}
             </View>
-            <Text style={styles.value}>
-              {valueMode === 'percent' ? `${row.value}%` : row.count}
-            </Text>
-          </View>
-        ))}
+          );
+        })}
       </View>
     </View>
   );
@@ -99,6 +121,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm + 2,
     paddingVertical: 4,
   },
+  rowPressable: { minHeight: 44 }, // DESIGN.md 터치 영역 44pt
+  rowPressed: { opacity: 0.6 },
   label: {
     color: colors.textPrimary,
     fontSize: 12,
