@@ -39,3 +39,17 @@ export function posterCropRatio(width: number, height: number): number {
 export function blurPosterUrl(url: string): string {
   return url.replace(/(image\.tmdb\.org\/t\/p\/)(w\d+|original)\//, '$1w92/');
 }
+
+/**
+ * 조작 힌트(GestureHint) 자리. 기본은 피드 영역의 44%, 작은 화면·긴 제목이라 제목 블록과 닿으면
+ * 제목 블록 바로 위로 올린다. `infoTop` = 피드 영역 기준 제목 블록 위 끝(모르면 null).
+ */
+const HINT_GAP = 12;
+const HINT_MAX_H = 60; // 두 줄(좁은 화면의 긴 문구)까지
+export function hintPlacement(areaH: number, infoTop: number | null): { top: number } | { bottom: number } {
+  const top = Math.round(areaH * 0.44);
+  if (infoTop === null || top + HINT_MAX_H + HINT_GAP <= infoTop) return { top };
+  // 제목 블록이 카드를 다 덮는 초대형 글자에서도 힌트(닫기 버튼)가 화면 위로 나가지 않게
+  const limit = Math.max(infoTop - HINT_GAP, HINT_MAX_H + 8);
+  return { bottom: Math.round(areaH - limit) };
+}

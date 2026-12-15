@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeCardFrame, collapsedStretch, posterCropRatio, blurPosterUrl, CARD_GAP, CARD_TOP_COLLAPSED, PEEK_ABOVE_TAB } from '../card-frame';
+import { computeCardFrame, collapsedStretch, posterCropRatio, blurPosterUrl, hintPlacement, CARD_GAP, CARD_TOP_COLLAPSED, PEEK_ABOVE_TAB } from '../card-frame';
 
 const TAB = 88; // 홈 인디케이터 기기 TAB_BAR_SPACE (34 − 10 + 64)
 
@@ -62,5 +62,18 @@ describe('blurPosterUrl', () => {
   });
   it('TMDB 가 아니면 그대로', () => {
     expect(blurPosterUrl('https://example.com/w300/a.jpg')).toBe('https://example.com/w300/a.jpg');
+  });
+});
+
+describe('hintPlacement', () => {
+  it('자리가 넉넉하거나 제목 위치를 모르면 피드 영역 44%', () => {
+    expect(hintPlacement(800, 500)).toEqual({ top: 352 });
+    expect(hintPlacement(800, null)).toEqual({ top: 352 });
+  });
+  it('제목 블록과 닿으면 힌트 아래 끝을 제목 12 위로', () => {
+    expect(hintPlacement(600, 240)).toEqual({ bottom: 600 - 228 });
+  });
+  it('제목 블록이 카드를 다 덮어도 힌트는 화면 안', () => {
+    expect(hintPlacement(600, -300)).toEqual({ bottom: 600 - 68 });
   });
 });

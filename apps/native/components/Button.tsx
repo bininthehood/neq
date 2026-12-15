@@ -24,6 +24,8 @@ type Props = {
   style?: StyleProp<ViewStyle>;
   containerStyle?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
+  /** 글자 확대 상한 — 주변 글자에 상한(MAX_FONT_SCALE)을 건 화면에서만 */
+  maxFontSizeMultiplier?: number;
   testID?: string;
 };
 
@@ -38,6 +40,7 @@ export function Button({
   style,
   containerStyle,
   accessibilityLabel,
+  maxFontSizeMultiplier,
   testID,
 }: Props) {
   const fg = variant === 'primary' ? colors.textInverse : colors.textPrimary;
@@ -55,7 +58,7 @@ export function Button({
       style={[styles.base, styles[size], styles[variant], disabled && styles.disabled, style]}
     >
       {loading ? <ActivityIndicator size="small" color={fg} /> : leading}
-      <Text style={[styles.label, size === 'sm' && styles.labelSm, { color: fg }]} numberOfLines={1}>
+      <Text style={[styles.label, size === 'sm' && styles.labelSm, { color: fg }]} numberOfLines={1} maxFontSizeMultiplier={maxFontSizeMultiplier}>
         {label}
       </Text>
     </JellyPressable>

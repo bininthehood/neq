@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { Text } from '../../components/Text';
 import ApertureBreathLoader from '../../components/feedback/ApertureBreathLoader';
 import OnboardingStepFavorites, { type PickItem } from '../../components/onboarding/OnboardingStepFavorites';
-import { colors, spacing, radius, fontSizePx, fontsV2 } from '../../lib/tokens';
+import { colors, spacing, radius, fontSizePx, fontsV2, MAX_FONT_SCALE } from '../../lib/tokens';
 import { track } from '../../lib/analytics';
 import { env } from '../../lib/env';
 import { markPickGridDone, seedPickedFavorites } from '../../lib/store';
@@ -100,7 +100,7 @@ export default function OnboardingScreen() {
                 />
               ))}
             </View>
-            <Text style={styles.bridgeTitle}>고른 {picked.length}편으로{'\n'}첫 추천을 고르고 있어요</Text>
+            <Text style={styles.bridgeTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>고른 {picked.length}편으로{'\n'}첫 추천을 고르고 있어요</Text>
             <ApertureBreathLoader size={40} />
           </View>
         ) : (
