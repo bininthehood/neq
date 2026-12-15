@@ -201,7 +201,7 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
             <IconRefresh size={48} color={colors.danger} />
             <Text style={styles.errorTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>목록을 못 불러왔어요</Text>
             <Text style={styles.errorHint} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>작품을 검색하거나 건너뛰어도 돼요</Text>
-            <Button label="다시 시도" onPress={retry} containerStyle={styles.errorCta} />
+            <Button label="다시 시도" onPress={retry} maxFontSizeMultiplier={MAX_FONT_SCALE.body} containerStyle={styles.errorCta} />
           </View>
         ) : (
           // Saved 와 같은 3열 비대칭(가운데 열 14 내림) — 균일 그리드 금지 (DESIGN.md anti-slop #3)
