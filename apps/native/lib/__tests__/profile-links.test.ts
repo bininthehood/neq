@@ -1,0 +1,55 @@
+import { describe, it, expect } from 'vitest';
+import type { Recommendation, SavedItem } from '@neq/core';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getSaved } from '../store';
+import {
+  savedLinkFor,
+  setPendingSavedLink,
+  consumePendingSavedLink,
+  isDetailBlank,
+} from '../profile-links';
+
+const item = (tmdbId: number, otts: string[] = []): SavedItem =>
+  ({ recommendation: { tmdbId, providers: otts.map((name) => ({ name, logoUrl: null })) }, savedAt: 0 }) as unknown as SavedItem;
+
+describe('savedLinkFor — 프로필 항목 → 저장 탭 필터', () => {
+  const saved = [item(1, ['Netflix']), item(2, ['TVING']), item(3, ['Netflix'])];
+
+  it('저장한 작품 = 전체, 시청 리포트 = 시청 완료, OTT = 그 OTT 필터', () => {
+    expect(savedLinkFor('saved', saved, [], [])).toEqual({ view: 'all', ott: null });
+    expect(savedLinkFor('watched', saved, [], [1])).toEqual({ view: 'watched', ott: null });
+    expect(savedLinkFor({ ott: 'Netflix' }, saved, [1], [])).toEqual({ view: 'all', ott: 'Netflix' });
+  });
+
+  it('해당 작품이 전부 아카이브면 아카이브 탭 (온보딩 3편만 있는 신규)', () => {
+    expect(savedLinkFor('saved', saved, [1, 2, 3], []).view).toBe('archived');
+    expect(savedLinkFor('watched', saved, [1], [1]).view).toBe('archived');
+    expect(savedLinkFor({ ott: 'TVING' }, saved, [2], [])).toEqual({ view: 'archived', ott: 'TVING' });
+  });
+
+  it('해당 작품이 없으면 원래 탭의 빈 상태로', () => {
+    expect(savedLinkFor('saved', [], [], []).view).toBe('all');
+    expect(savedLinkFor('watched', saved, [1], []).view).toBe('watched');
+  });
+
+  it('우편함은 1회만 소비', () => {
+    setPendingSavedLink({ view: 'watched', ott: null });
+    expect(consumePendingSavedLink()).toEqual({ view: 'watched', ott: null });
+    expect(consumePendingSavedLink()).toBeNull();
+  });
+});
+
+describe('상세 시트용 작품 정리', () => {
+  const old = { tmdbId: 1396, title: '브레이킹 배드', type: 'series' } as unknown as Recommendation;
+
+  it('getSaved 가 옛 저장분의 없는 필드를 채운다', async () => {
+    await AsyncStorage.setItem('neq_saved', JSON.stringify([{ recommendation: old, savedAt: 1 }]));
+    expect((await getSaved())[0].recommendation).toMatchObject({ rating: 0, providers: [], cast: [], country: [], title: '브레이킹 배드' });
+  });
+
+  it('그림·줄거리가 하나도 없을 때만 빈 작품', () => {
+    expect(isDetailBlank(old)).toBe(true);
+    expect(isDetailBlank({ ...old, posterUrl: 'x' })).toBe(false);
+    expect(isDetailBlank({ ...old, overview: 'x' })).toBe(false);
+  });
+});

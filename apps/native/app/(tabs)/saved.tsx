@@ -35,6 +35,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { track } from '../../lib/analytics';
 import { displayProviders } from '../../lib/providers';
 import { setPendingMixSeed } from '../../lib/mix-bridge';
+import { consumePendingSavedLink } from '../../lib/profile-links';
 import DetailSheet from '../../components/DetailSheet';
 import SearchSheet from '../../components/SearchSheet';
 import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
@@ -246,6 +247,14 @@ export default function SavedScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      // 프로필에서 온 이동 — 목적 필터만 걸고 나머지(장르·연월)는 풀어 결과가 좁아지지 않게.
+      const link = consumePendingSavedLink();
+      if (link) {
+        setViewFilter(link.view);
+        setOttFilter(link.ott);
+        setGenreFilter(null);
+        setMonthMode(false);
+      }
       void refreshAll();
       // 저장 목록 열기 — 웹 saved/page.tsx 와 같은 이름·속성. 탭이 미리 마운트돼도 포커스(=여는 순간)마다 1회.
       void getSaved().then((list) =>

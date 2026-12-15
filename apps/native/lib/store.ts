@@ -60,7 +60,21 @@ async function safeGet<T>(key: string, fallback: T): Promise<T> {
 // ---------- saved ----------
 
 export async function getSaved(): Promise<SavedItem[]> {
-  return safeGet<SavedItem[]>(SAVED_KEY, []);
+  const saved = await safeGet<SavedItem[]>(SAVED_KEY, []);
+  // 오래된 저장분에 없을 수 있는 필드 — 화면들이 그냥 읽어서(providers.filter 등) 없으면 앱이 꺼진다.
+  return saved.map((s) => {
+    const r = s.recommendation;
+    return {
+      ...s,
+      recommendation: {
+        ...r,
+        rating: Number(r.rating) || 0,
+        providers: r.providers ?? [],
+        cast: r.cast ?? [],
+        country: r.country ?? [],
+      },
+    };
+  });
 }
 
 export async function isSaved(tmdbId: number): Promise<boolean> {

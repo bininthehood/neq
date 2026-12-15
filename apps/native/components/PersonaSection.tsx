@@ -150,6 +150,8 @@ export default function PersonaSection({
               setShowCreate(true);
             }
           }}
+          accessibilityRole="button"
+          accessibilityLabel="새 취향 추가"
           style={({ pressed }) => [
             styles.createBtn,
             pressed && styles.createBtnPressed,
@@ -298,6 +300,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   createBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: spacing.sm + 4,
     paddingHorizontal: spacing.md,
     backgroundColor: colors.surface,
