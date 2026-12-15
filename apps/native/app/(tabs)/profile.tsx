@@ -305,6 +305,7 @@ export default function ProfileScreen() {
   }
 
   async function handleLikedPress(rec: Recommendation) {
+    if (detailOpen) return; // 연타 — detail_opened 중복 방지
     hydrateRef.current?.abort();
     if (!isDetailBlank(rec)) {
       openDetail(rec, 'profile_liked');
@@ -394,7 +395,12 @@ export default function ProfileScreen() {
   const lastVersionTap = useRef(0);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    // 불러오는 사이 다른 곳을 만지면 열기 취소 — 검색·OTT 시트 위에 상세 Modal 이 겹치면 iOS 가 터치를 먹는다.
+    <SafeAreaView
+      style={styles.container}
+      edges={['top']}
+      onTouchStart={() => hydrateRef.current?.abort()}
+    >
       {/* 헤더 — 좌:title / 우:search. web profile/page.tsx 헤더 정합 (3탭 공통 search). */}
       <View style={styles.header}>
         <Text style={styles.title}>Profile</Text>
@@ -836,6 +842,7 @@ export default function ProfileScreen() {
         onSearchPerson={(name) => {
           track('detail_to_search_person', { name, from: 'profile' });
           setDetailOpen(false);
+          setReturnToSearchAfterDetail(false); // 남으면 다음 상세를 닫을 때 검색이 열린다
           setSearchInitialQuery(name);
           afterSheet.then(() => setSearchOpen(true));
         }}
