@@ -1,5 +1,6 @@
 import type { WatchReport, SavedItem } from './types';
 import { colors } from './tokens';
+import { ottNames } from './providers';
 
 /**
  * Profile 화면 — 실제 데이터 기반 분포 계산 (mock 금지).
@@ -64,7 +65,8 @@ export function calcTypeDistribution(saved: SavedItem[]): DistributionRow[] {
 }
 
 /**
- * OTT(provider) 분포 — 상위 5개. web `calcOTTDistribution` 정합.
+ * OTT(provider) 분포 — 상위 5개. 행을 누르면 저장 탭 OTT 필터로 가므로 그 결과 수와 같게 센다:
+ * 작품마다 볼 수 있는 OTT 전부 (web 은 첫 provider 만). 아카이브 제외는 호출부의 activeSaved.
  * web palette = ["var(--accent)", "#9B8AE0", "#E08A6C", "#7BA08A", "#5B9BC4"]
  * → native 는 첫 색만 tokens.accent, 나머지는 web 하드코딩 hex 그대로.
  */
@@ -72,11 +74,9 @@ export function calcOTTDistribution(saved: SavedItem[]): DistributionRow[] {
   if (saved.length === 0) return [];
   const counts = new Map<string, number>();
   for (const s of saved) {
-    const providers = s.recommendation.providers ?? [];
-    if (providers.length === 0) continue;
-    // 첫 provider 만 카운트 (web 정본과 일치)
-    const name = providers[0].name;
-    counts.set(name, (counts.get(name) ?? 0) + 1);
+    for (const name of ottNames(s.recommendation)) {
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
   }
   if (counts.size === 0) return [];
   const max = Math.max(...counts.values());

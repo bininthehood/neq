@@ -238,7 +238,10 @@ export default function ProfileScreen() {
 
   // 타입/OTT 분포 — web `profile/page.tsx:70-71` 정합. saved 기반, 빈 배열이면 섹션 숨김.
   const typeDist = useMemo(() => calcTypeDistribution(savedRaw), [savedRaw]);
-  const ottDist = useMemo(() => calcOTTDistribution(savedRaw), [savedRaw]);
+  const ottDist = useMemo(
+    () => calcOTTDistribution(activeSaved(savedRaw, new Set(archivedIds))), // 저장 탭 OTT 필터 결과와 같은 수
+    [savedRaw, archivedIds],
+  );
 
   // 2026-05-20 — default persona 의 favorites 자동 표시 fix.
   //
