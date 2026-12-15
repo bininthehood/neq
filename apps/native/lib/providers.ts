@@ -23,3 +23,10 @@ export function displayProviders<
     (p) => SUPPORTED_OTTS.has(p.name) && (!p.category || p.category === 'subscription'),
   );
 }
+
+/** 작품을 볼 수 있는 OTT 이름 (중복 제거). 저장 탭 OTT 필터와 프로필 OTT 수가 같이 써서 두 숫자가 어긋나지 않는다. */
+export function ottNames(rec: {
+  providers?: { name: string; category?: 'subscription' | 'rent' | 'buy' }[];
+}): Set<string> {
+  return new Set(displayProviders(rec.providers ?? []).map((p) => p.name));
+}

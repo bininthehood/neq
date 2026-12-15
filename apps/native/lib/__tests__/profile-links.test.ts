@@ -1,7 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { Recommendation, SavedItem } from '@neq/core';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getSaved } from '../store';
+import { calcOTTDistribution } from '../profile-stats';
+import { ottNames } from '../providers';
 import {
   activeSaved,
   savedLinkFor,
@@ -9,6 +11,8 @@ import {
   consumePendingSavedLink,
   isDetailBlank,
 } from '../profile-links';
+
+vi.mock('../tokens', () => ({ colors: {} })); // react-native 로드 방지
 
 const item = (tmdbId: number, otts: string[] = []): SavedItem =>
   ({ recommendation: { tmdbId, providers: otts.map((name) => ({ name, logoUrl: null })) }, savedAt: 0 }) as unknown as SavedItem;
@@ -28,9 +32,16 @@ describe('savedLinkFor — 프로필 항목 → 저장 탭 필터', () => {
     expect(savedLinkFor('saved', saved, [1, 2, 3], []).view).toBe('all');
   });
 
-  it('시청 리포트·OTT: 해당 작품이 전부 아카이브면 아카이브 탭', () => {
+  it('시청 리포트: 해당 작품이 전부 아카이브면 아카이브 탭', () => {
     expect(savedLinkFor('watched', saved, [1], [1]).view).toBe('archived');
-    expect(savedLinkFor({ ott: 'TVING' }, saved, [2], [])).toEqual({ view: 'archived', ott: 'TVING' });
+  });
+
+  it('OTT 행의 수 = 저장 탭 전체에서 그 OTT 로 거른 수 (여러 OTT·아카이브·중복·미지원 포함)', () => {
+    const mixed = [item(1, ['TVING', 'Netflix']), item(2, ['Netflix', 'Netflix']), item(3, ['Netflix']), item(4, ['Crunchyroll']), item(5)];
+    const active = activeSaved(mixed, new Set([3]));
+    const rows = calcOTTDistribution(active);
+    expect(rows.map((r) => [r.label, r.count])).toEqual([['Netflix', 2], ['TVING', 1]]);
+    for (const r of rows) expect(active.filter((s) => ottNames(s.recommendation).has(r.label))).toHaveLength(r.count);
   });
 
   it('해당 작품이 없으면 원래 탭의 빈 상태로', () => {

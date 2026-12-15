@@ -18,8 +18,8 @@ export function activeSaved(saved: SavedItem[], archivedIds: ReadonlySet<number>
 }
 
 /**
- * 저장 탭에서 열 필터. '저장한 작품'은 늘 '전체' — 숫자가 아카이브를 빼고 세므로 목록도 같아야 한다.
- * 시청 리포트·OTT 는 해당 작품이 전부 아카이브에 있으면 아카이브 탭으로 (빈 화면 방지).
+ * 저장 탭에서 열 필터. '저장한 작품'·OTT 는 늘 '전체' — 숫자가 아카이브를 빼고 세므로 목록도 같아야 한다.
+ * 시청 리포트는 해당 작품이 전부 아카이브에 있으면 아카이브 탭으로 (빈 화면 방지).
  */
 export function savedLinkFor(
   target: 'saved' | 'watched' | { ott: string },
@@ -28,14 +28,10 @@ export function savedLinkFor(
   reportedIds: readonly number[],
 ): SavedLink {
   if (target === 'saved') return { view: 'all', ott: null };
-  const ott = typeof target === 'object' ? target.ott : null;
-  const hits = saved.filter(({ recommendation: r }) =>
-    ott
-      ? r.providers.some((p) => p.name === ott)
-      : reportedIds.includes(r.tmdbId),
-  );
+  if (typeof target === 'object') return { view: 'all', ott: target.ott };
+  const hits = saved.filter((s) => reportedIds.includes(s.recommendation.tmdbId));
   const allArchived = hits.length > 0 && hits.every((s) => archivedIds.includes(s.recommendation.tmdbId));
-  return { view: allArchived ? 'archived' : target === 'watched' ? 'watched' : 'all', ott };
+  return { view: allArchived ? 'archived' : 'watched', ott: null };
 }
 
 let pending: SavedLink | null = null;
