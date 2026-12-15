@@ -43,6 +43,8 @@ interface Props {
   frame: CardFrame | null;
   /** 필터 줄이 닫혀 카드 위 끝이 늘어난 양 (index 가 보간, feedH 에도 같은 양이 더해짐). 아래 끝은 그대로. */
   stretchSV?: SharedValue<number>;
+  /** 제목 블록 높이 — 조작 힌트가 제목을 피하는 데 쓴다 (card-frame.hintPlacement) */
+  onInfoHeight?: (tmdbId: number, height: number) => void;
   /** 1.2.0 — 첫 실행 그리드에서 고른 작품 제목. 있으면 "○○를 좋아하셔서" 한 줄. */
   pickReason?: string | null;
 }
@@ -68,6 +70,8 @@ export const frameStyle = (f: CardFrame | null) =>
   f ? { top: f.top, left: f.left, width: f.width, height: f.height, right: undefined, bottom: undefined } : null;
 /** 카드 아래 안쪽에 뜨는 액션바(64) 만큼 정보 영역을 올린다 (SkeletonCard 와 공유). */
 export const CARD_BOTTOM_OVERLAY = 64;
+/** 제목 블록 아래 끝 ~ 카드 아래 끝 */
+export const CARD_INFO_BOTTOM = CARD_BOTTOM_OVERLAY + 12;
 /** 친구 메모 위치 — 발견 화면 케밥(top 60, 44) 바로 아래. index.tsx CARD_MENU_TOP 과 맞춤. */
 const MEMO_TOP = 60 + 44 + 14;
 
@@ -93,6 +97,7 @@ export default function SwipeCard({
   frame,
   stretchSV,
   pickReason,
+  onInfoHeight,
 }: Props) {
   const t = useThemeColors(); // Animated.View 색은 hex 만 (lib/tokens.ts Reanimated 규칙)
 
@@ -161,7 +166,7 @@ export default function SwipeCard({
       // refresh-race-2026-06-06 spec 의 카드 시그니처 정확 매칭용
       testID={`swipe-card-${rec.tmdbId}`}
     >
-      <CardInner rec={rec} immersive={immersive} memoStyle={memoStyle} pickReason={pickReason} />
+      <CardInner rec={rec} immersive={immersive} memoStyle={memoStyle} pickReason={pickReason} onInfoHeight={onInfoHeight} />
       <Animated.View pointerEvents="none" style={[styles.peekDim, peekDimStyle]} />
       {isTop ? <SinkDim tmdbId={rec.tmdbId} sinkCardIdSV={sinkCardIdSV} sinkP={sinkP} /> : null}
     </Animated.View>
@@ -222,10 +227,12 @@ export const CardInner = memo(function CardInner({
   immersive,
   memoStyle,
   pickReason,
+  onInfoHeight,
 }: {
   rec: Recommendation;
   immersive: boolean;
   pickReason?: string | null;
+  onInfoHeight?: (tmdbId: number, height: number) => void;
   /** 친구 메모 칩 투명도 (엿보는 카드에서 숨김) */
   memoStyle?: ReturnType<typeof useAnimatedStyle>;
 }) {
@@ -290,6 +297,7 @@ export const CardInner = memo(function CardInner({
               내부 줄바꿈되면 필은 마지막 줄 우측에 하단 정렬로 앉음. */}
           <View
             style={[styles.bottomInfo, { opacity: infoVisible ? 1 : 0 }]}
+            onLayout={(e) => onInfoHeight?.(rec.tmdbId, e.nativeEvent.layout.height)}
             pointerEvents="none"
           >
             <Text style={styles.subTitle} numberOfLines={1}>
@@ -392,7 +400,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 18,
     right: 18,
-    bottom: CARD_BOTTOM_OVERLAY + 12,
+    bottom: CARD_INFO_BOTTOM,
   },
   // 원제 줄 — 연도와 같은 보조 색 (2026-12-01, 청록 강조 내림)
   subTitle: {

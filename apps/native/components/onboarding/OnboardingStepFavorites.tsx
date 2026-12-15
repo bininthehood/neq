@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, Keyboard, useWindowDimensions } from 'react-native';
 import { Text, TextInput, type TextInputHandle } from '../Text';
 import { Image } from 'expo-image';
 import { prefetchPosters } from '../../lib/image-prefetch';
-import { IconClose } from '../Icons';
+import { Button } from '../Button';
+import { IconClose, IconRefresh } from '../Icons';
 import ApertureBreathLoader from '../feedback/ApertureBreathLoader';
 import { env } from '../../lib/env';
 import { track } from '../../lib/analytics';
 import { interleaveGrid, GRID_SIZE, type PickItem } from '../../lib/onboarding';
-import { colors, spacing, radius, fontSizePx, fontsV2 } from '../../lib/tokens';
+import { colors, spacing, radius, fontSizePx, fontsV2, MAX_FONT_SCALE } from '../../lib/tokens';
 
 export type { PickItem };
 
@@ -44,6 +45,7 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
 
   const [grid, setGrid] = useState<PickItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0); // '다시 시도' 횟수 — 바뀌면 목록을 다시 받는다
   const [selected, setSelected] = useState<PickItem[]>([]);
 
   const [query, setQuery] = useState('');
@@ -55,6 +57,9 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
   useEffect(() => {
     shownAtRef.current = Date.now();
     track('onboarding_grid_shown');
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     // 한 장르가 매달려도 나머지로 그린다 — 첫 화면 무한 로딩 방지
     const ac = new AbortController();
@@ -84,7 +89,12 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
       clearTimeout(timer);
       ac.abort();
     };
-  }, []);
+  }, [attempt]);
+
+  const retry = () => {
+    setLoading(true);
+    setAttempt((n) => n + 1);
+  };
 
   const search = useCallback(async (q: string) => {
     if (q.trim().length < 1) {
@@ -109,6 +119,7 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
   };
 
   const toggle = (item: PickItem) => {
+    Keyboard.dismiss(); // 검색해서 고르면 키보드 뒤의 시작 버튼이 보이게
     const isOn = selected.some((s) => keyOf(s) === keyOf(item));
     if (isOn) {
       setSelected(selected.filter((s) => keyOf(s) !== keyOf(item)));
@@ -128,8 +139,8 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
     <View style={styles.root}>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title} accessibilityRole="header">재밌게 본 작품을{'\n'}골라 주세요</Text>
-          <Text style={styles.subtitle}>3편까지 · 고른 작품으로 첫 추천을 골라요</Text>
+          <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE.title}>재밌게 본 작품을{'\n'}골라 주세요</Text>
+          <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>3편까지 · 고른 작품으로 첫 추천을 골라요</Text>
         </View>
         <Pressable
           onPress={() => onSkip(elapsed(), selected.length)}
@@ -138,7 +149,7 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
           accessibilityRole="button"
           accessibilityLabel="건너뛰기"
         >
-          <Text style={styles.skipText}>건너뛰기</Text>
+          <Text style={styles.skipText} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>건너뛰기</Text>
         </Pressable>
       </View>
 
@@ -153,6 +164,7 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
           autoCorrect={false}
           autoCapitalize="none"
           returnKeyType="search"
+          maxFontSizeMultiplier={MAX_FONT_SCALE.body}
         />
         {query.length > 0 && (
           <Pressable
@@ -181,8 +193,16 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
           <View style={styles.loader}>
             <ApertureBreathLoader size={44} />
           </View>
+        ) : list.length === 0 && showSearch ? (
+          <Text style={styles.empty} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>찾는 작품이 없어요</Text>
         ) : list.length === 0 ? (
-          <Text style={styles.empty}>{showSearch ? '찾는 작품이 없어요' : '목록을 못 불러왔어요. 검색하거나 건너뛰어 주세요'}</Text>
+          // DESIGN.md Error — 발견 화면 오류와 같은 구조
+          <View style={styles.error}>
+            <IconRefresh size={48} color={colors.danger} />
+            <Text style={styles.errorTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>목록을 못 불러왔어요</Text>
+            <Text style={styles.errorHint} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>작품을 검색하거나 건너뛰어도 돼요</Text>
+            <Button label="다시 시도" onPress={retry} containerStyle={styles.errorCta} />
+          </View>
         ) : (
           // Saved 와 같은 3열 비대칭(가운데 열 14 내림) — 균일 그리드 금지 (DESIGN.md anti-slop #3)
           <View style={styles.cols}>
@@ -213,11 +233,11 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
                           />
                           {on && (
                             <View style={styles.badge}>
-                              <Text style={styles.badgeText}>{order + 1}</Text>
+                              <Text style={styles.badgeText} maxFontSizeMultiplier={MAX_FONT_SCALE.title}>{order + 1}</Text>
                             </View>
                           )}
                         </View>
-                        <Text numberOfLines={1} style={[styles.posterTitle, on && styles.posterTitleOn]}>
+                        <Text numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.body} style={[styles.posterTitle, on && styles.posterTitleOn]}>
                           {item.title}
                         </Text>
                       </Pressable>
@@ -238,7 +258,7 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
           accessibilityLabel={ctaLabel}
           accessibilityState={{ disabled: selected.length === 0 }}
         >
-          <Text style={[styles.ctaText, selected.length > 0 ? styles.ctaTextActive : styles.ctaTextDisabled]}>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE.body} style={[styles.ctaText, selected.length > 0 ? styles.ctaTextActive : styles.ctaTextDisabled]}>
             {ctaLabel}
           </Text>
         </Pressable>
@@ -272,6 +292,10 @@ const styles = StyleSheet.create({
   cols: { flexDirection: 'row', gap: COL_GAP, alignItems: 'flex-start' },
   loader: { alignItems: 'center', marginTop: spacing.xl },
   empty: { color: colors.textMeta, fontSize: fontSizePx.sm, textAlign: 'center', marginTop: spacing.xl, paddingHorizontal: spacing.lg },
+  error: { alignItems: 'center', alignSelf: 'center', maxWidth: 260, marginTop: spacing.xl },
+  errorTitle: { color: colors.textPrimary, fontSize: 15, fontFamily: fontsV2.bodySemi, textAlign: 'center', marginTop: spacing.md },
+  errorHint: { color: colors.textMeta, fontSize: 13, textAlign: 'center', marginTop: 4 },
+  errorCta: { marginTop: spacing.lg },
   poster: { borderRadius: radius.thumb, overflow: 'hidden', backgroundColor: colors.surface },
   // 선택 링 — DESIGN.md 가 남기는 선 (포스터 썸네일 선택 표시)
   posterOn: { borderWidth: 2, borderColor: colors.lime },

@@ -46,6 +46,12 @@ export const colors = {
   label: (Platform.OS === 'ios' ? PlatformColor('label') : buildColors().textPrimary) as unknown as string,
 } as const;
 
+/**
+ * 글자 확대 상한 (`maxFontSizeMultiplier`) — 한 화면에 꼭 같이 보여야 하는 것(온보딩 그리드의 포스터·시작 버튼)이 있는 곳만.
+ * 확대를 끄지 않는다: 본문은 1.5배, 이미 큰 제목·좁은 알약은 1.3배까지 커진다.
+ */
+export const MAX_FONT_SCALE = { title: 1.3, body: 1.5 } as const;
+
 /** 현재 시스템 밝기의 hex 팔레트. Animated.* · useAnimatedStyle · worklet · LinearGradient 전용. */
 export function useThemeColors(): Palette {
   const scheme = useColorScheme();

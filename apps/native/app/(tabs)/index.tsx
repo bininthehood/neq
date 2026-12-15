@@ -25,7 +25,8 @@ import Animated, {
 import { router, useFocusEffect, usePathname } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { subscribedOttToFilterOTTs } from '@neq/core';
-import SwipeCard, { SaveSticker, cardFrame, CARD_GAP, collapsedStretch } from '../../components/SwipeCard';
+import SwipeCard, { SaveSticker, cardFrame, CARD_GAP, CARD_INFO_BOTTOM, collapsedStretch } from '../../components/SwipeCard';
+import { hintPlacement } from '../../lib/card-frame';
 import SkeletonCard from '../../components/SkeletonCard';
 import FilterChips, { OTT_OPTIONS } from '../../components/FilterChips';
 import DiscoverHeader from '../../components/DiscoverHeader';
@@ -99,6 +100,7 @@ import {
   consumePickSeeds,
   pickReasonTitle,
   PICK_REASON_CARDS,
+  HINT_ORDER,
   type HintStep,
   type PickSeed,
 } from '../../lib/onboarding';
@@ -239,6 +241,12 @@ export default function DiscoverScreen() {
 
   // 1.1.0 온보딩 A안 — 카드 위 조작 힌트 (한 번에 하나, 해 보면 사라짐). TutorialFlow v3 대체.
   const [hintsDone, setHintsDone] = useState<HintStep[] | null>(null);
+  // 카드별 제목 블록 높이 — 힌트가 제목을 가리지 않게. 힌트를 다 본 뒤엔 재지 않는다 (재렌더 0).
+  const [infoHeights, setInfoHeights] = useState<Record<number, number>>({});
+  const onInfoHeight = useCallback((tmdbId: number, height: number) => {
+    setInfoHeights((m) => (m[tmdbId] === height ? m : { ...m, [tmdbId]: height }));
+  }, []);
+  const hintsLeft = !hintsDone || HINT_ORDER.some((s) => !hintsDone.includes(s));
   // 이번 세션에서 본 카드 수 (힌트 노출 시점·first_save cards_seen)
   const [cardsSeen, setCardsSeen] = useState(0);
   const [savePrompt, setSavePrompt] = useState<'ott' | 'taste' | null>(null);
@@ -2073,6 +2081,7 @@ export default function DiscoverScreen() {
                     frame={frame}
                     stretchSV={stretchSV}
                     pickReason={inMix ? null : pickReasons.get(rec.tmdbId) || null}
+                    onInfoHeight={hintsLeft ? onInfoHeight : undefined}
                   />
                 );
               })}
@@ -2082,7 +2091,18 @@ export default function DiscoverScreen() {
         )}
 
         {/* 온보딩 A안 — 카드 위 조작 힌트 (한 번에 하나). 글자는 터치를 막지 않고 닫기 버튼만 받는다. */}
-        {activeHint && <GestureHint step={activeHint} onClose={() => skipHint(activeHint)} />}
+        {activeHint && feedBox && (
+          <GestureHint
+            step={activeHint}
+            onClose={() => skipHint(activeHint)}
+            placement={hintPlacement(
+              feedBox.h,
+              frame && currentRec && infoHeights[currentRec.tmdbId] !== undefined
+                ? frame.top + frame.height - CARD_INFO_BOTTOM - infoHeights[currentRec.tmdbId]
+                : null,
+            )}
+          />
+        )}
 
         {/* 2026-06-06 (Tier 3 단기 incident 해소) — EmptyState UI 페기.
             무한 스크롤 의도 (사용자 명시 "EmptyState 화면 자체가 없어야"). 빈 응답
