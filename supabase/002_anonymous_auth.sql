@@ -1,4 +1,6 @@
 -- Supabase Anonymous Auth 마이그레이션
+-- ⚠ 2026-12-14 이후 실행 금지: "users can claim unclaimed profile" 정책이 남의 옛 프로필 탈취를 허용한다.
+--   현재 정본은 supabase/migrations/20261214_user_tables_rls.sql.
 -- 선행 조건: Supabase Dashboard → Authentication → Settings → Enable Anonymous Sign-Ins 활성화
 --
 -- 변경 사항:

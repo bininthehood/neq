@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { View, StyleSheet, Image, useColorScheme, Platform } from 'react-native';
+import { View, StyleSheet, useColorScheme, Platform } from 'react-native';
 import LottieView from 'lottie-react-native';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { colors } from '../../lib/tokens';
+import { Wordmark } from '../Wordmark';
+import { WORDMARK_ASPECT_RATIO } from './data';
 
 /**
  * neq, 흡수 인트로 (NeqAbsorptionIntro) — 4차 라운드 (정본 Lottie)
@@ -49,8 +50,6 @@ const ABSORPTION = {
   light: require('../../assets/lottie/neq-absorption.light.lottie.json'),
 };
 
-// reduced motion 폴백용 정적 wordmark.
-const STATIC_WORDMARK = require('../../assets/neq-logo.png');
 
 export default function NeqAbsorptionIntro({ onComplete, width, height, startDelayMs = 0 }: Props) {
   const reduced = useReducedMotion();
@@ -77,11 +76,12 @@ export default function NeqAbsorptionIntro({ onComplete, width, height, startDel
   if (reduced) {
     return (
       <View
-        style={[styles.container, { width, height }]}
+        style={[styles.container, styles.fallback, { width, height }]}
         accessibilityLabel="neq,"
         accessibilityRole="image"
       >
-        <Image source={STATIC_WORDMARK} style={styles.fallback} resizeMode="contain" />
+        {/* reduced motion 폴백 — 정적 벡터 워드마크(contain) */}
+        <Wordmark height={Math.min(height, width / WORDMARK_ASPECT_RATIO)} />
       </View>
     );
   }
@@ -114,8 +114,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   fallback: {
-    tintColor: colors.wordmark, // 워드마크 = 아쿠아 (DESIGN.md Brand — 단색 알파 PNG 재색칠)
-    width: '100%',
-    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

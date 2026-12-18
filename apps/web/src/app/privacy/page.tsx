@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
           <li>이름·이메일·전화번호 등 연락처 정보는 수집하지 않아요.</li>
           <li>광고·마케팅·제3자 트래킹 목적의 데이터 전송이 없어요.</li>
           <li>품질 개선을 위해 서비스 이용 화면을 기록할 수 있어요 — 입력한 글자와 이미지는 가려서 기록해요.</li>
-          <li>저장된 취향 데이터는 디바이스 reset 또는 앱 삭제로 즉시 폐기할 수 있어요. 로그인한 경우 앱 안 "계정 삭제" 로 계정과 서버 데이터를 즉시 삭제할 수 있어요.</li>
+          <li>저장된 취향 데이터는 디바이스 reset 또는 앱 삭제로 즉시 폐기할 수 있어요. 로그인한 경우 앱 안 “계정 삭제” 로 계정과 서버 데이터를 즉시 삭제할 수 있어요.</li>
         </ul>
       </section>
 
@@ -196,7 +196,7 @@ export default function PrivacyPolicyPage() {
         </p>
         <ul className="ml-4 list-disc space-y-1 text-neutral-300">
           <li><strong>데이터 삭제</strong> — 프로필 → "모든 데이터 초기화" 또는 앱 삭제</li>
-          <li><strong>계정 삭제</strong> (로그인한 경우) — 프로필 → 계정 → "계정 삭제". 계정과 서버 데이터를 즉시 삭제하고 Apple 로그인 연결도 해제해요</li>
+          <li><strong>계정 삭제</strong> (로그인한 경우) — 프로필 → 계정 → “계정 삭제”. 계정과 서버 데이터를 즉시 삭제하고 Apple 로그인 연결도 해제해요</li>
           <li><strong>데이터 접근</strong> — 앱 안에서 저장·취향·시청 리포트 모두 직접 조회 가능</li>
           <li><strong>수정</strong> — 취향 언제든 재설정 가능</li>
           <li><strong>처리정지 요구</strong> — 아래 연락처로 요청 시 처리 정지 가능</li>

@@ -60,7 +60,21 @@ async function safeGet<T>(key: string, fallback: T): Promise<T> {
 // ---------- saved ----------
 
 export async function getSaved(): Promise<SavedItem[]> {
-  return safeGet<SavedItem[]>(SAVED_KEY, []);
+  const saved = await safeGet<SavedItem[]>(SAVED_KEY, []);
+  // 오래된 저장분에 없을 수 있는 필드 — 화면들이 그냥 읽어서(providers.filter 등) 없으면 앱이 꺼진다.
+  return saved.map((s) => {
+    const r = s.recommendation;
+    return {
+      ...s,
+      recommendation: {
+        ...r,
+        rating: Number(r.rating) || 0,
+        providers: r.providers ?? [],
+        cast: r.cast ?? [],
+        country: r.country ?? [],
+      },
+    };
+  });
 }
 
 export async function isSaved(tmdbId: number): Promise<boolean> {
@@ -678,6 +692,49 @@ export async function clearOnboarded(): Promise<void> {
   await AsyncStorage.removeItem(ONBOARDED_KEY);
 }
 
+// ---------- 1.2.0 첫 실행 '3편 고르기' 그리드 ----------
+// 설치 단위 키 — '모든 데이터 초기화'에도 남는다 (FIRST_OPEN_KEY 와 같은 규칙: 다시 보이면 첫 경험 지표가 부풀려짐).
+// 그리드에서 앱을 끄면 'pending' 이 남아 다음 실행에 다시 뜬다.
+const PICK_GRID_KEY = 'neq_pick_grid';
+
+/** 첫 실행 판정이 끝난 뒤, 그리드를 띄워야 하면 true. */
+let pickGridDoneThisRun = false; // 쓰기가 실패해도 이번 실행에선 그리드로 되돌리지 않는다
+
+export async function pickGridPending(): Promise<boolean> {
+  await consumeFirstOpen();
+  if (pickGridDoneThisRun) return false;
+  try {
+    return (await AsyncStorage.getItem(PICK_GRID_KEY)) === 'pending';
+  } catch {
+    return false;
+  }
+}
+
+/** 테스트 전용 — 실행(프로세스) 단위 표시 초기화. */
+export function __resetPickGridRun(): void {
+  pickGridDoneThisRun = false;
+}
+
+export async function markPickGridDone(): Promise<void> {
+  pickGridDoneThisRun = true;
+  try {
+    await AsyncStorage.setItem(PICK_GRID_KEY, 'done');
+  } catch {}
+}
+
+/**
+ * 그리드에서 고른 작품을 저장함에 넣고 바로 숨긴다 (옛 OnboardingStepFavorites 방식 그대로).
+ * 발견 화면은 저장 제목을 favorites 로 쓰므로 이게 첫 추천의 시드가 된다.
+ * card_saved(주지표)는 쏘지 않는다 — saveCard 가 아니라 addSaved 를 쓰는 이유.
+ * 숨김을 먼저 써서, 저장 직후 동기화가 돌아도 저장함에 잠깐 보이지 않게 한다.
+ */
+export async function seedPickedFavorites(recs: Recommendation[]): Promise<void> {
+  for (const rec of recs) {
+    await archiveItem(rec.tmdbId);
+    await addSaved(rec);
+  }
+}
+
 // ---------- hidden ("관심 없음") ----------
 
 /** 최근 숨김부터. 추천 요청 `hiddenKeys` 에 이 순서 그대로 보낸다(서버가 앞에서 500개). */
@@ -706,14 +763,30 @@ export async function removeHiddenKey(key: string): Promise<void> {
  * 설치 후 첫 실행이면 'new', 1.1.0 이전부터 쓰던 기기의 첫 실행이면 'existing', 이미 처리했으면 null.
  * 기존 사용자 판정 = 온보딩 완료 또는 저장 작품 있음 (그 외 업데이트 사용자는 신규로 셈 — 한계).
  */
-export async function consumeFirstOpen(): Promise<'new' | 'existing' | null> {
+// 루트 레이아웃(first_open 발사)과 발견 화면(그리드 게이트)이 첫 실행에 동시에 부른다 —
+// 진행 중인 판정을 같이 기다려 'new' 가 두 번 나오거나 그리드 표시가 늦게 써지는 경합을 막는다.
+let firstOpenInflight: Promise<'new' | 'existing' | null> | null = null;
+
+export function consumeFirstOpen(): Promise<'new' | 'existing' | null> {
+  firstOpenInflight ??= consumeFirstOpenOnce().finally(() => {
+    firstOpenInflight = null;
+  });
+  return firstOpenInflight;
+}
+
+async function consumeFirstOpenOnce(): Promise<'new' | 'existing' | null> {
   try {
     if (await AsyncStorage.getItem(FIRST_OPEN_KEY)) return null;
     const existing = (await hasOnboarded()) || (await getSaved()).length > 0;
-    await AsyncStorage.setItem(FIRST_OPEN_KEY, '1');
     // 1.1.0 온보딩 A안 — 신규 설치만 'A'. 기존 사용자(neq_onboarded·저장 있음)는 표시 없음 = 기존 흐름.
     // 설치 단위 키라 '모든 데이터 초기화'에도 남는다 (FIRST_OPEN_KEY 와 같음).
-    if (!existing) await AsyncStorage.setItem('neq_onboarding_variant', 'A');
+    // 1.2.0 — 신규 설치만 '3편 고르기' 그리드 대기(PICK_GRID_KEY). 기존 사용자는 절대 안 본다.
+    if (!existing) {
+      await AsyncStorage.setItem('neq_onboarding_variant', 'A');
+      await AsyncStorage.setItem(PICK_GRID_KEY, 'pending');
+    }
+    // 처리 표시는 마지막에 — 중간에 꺼지면 다음 실행에 다시 판정 (신규인데 그리드가 영영 안 뜨는 것 방지)
+    await AsyncStorage.setItem(FIRST_OPEN_KEY, '1');
     return existing ? 'existing' : 'new';
   } catch {
     return null;

@@ -16,7 +16,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.neq.app",
       "usesAppleSignIn": true,
-      "buildNumber": "63",
+      "buildNumber": "65",
       "icon": "./assets/neq.icon",
       "splash": {
         "image": "./assets/splash-icon-light.png",
