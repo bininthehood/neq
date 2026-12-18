@@ -8,6 +8,9 @@
  *  - POSTHOG_PERSONAL_API_KEY 또는 POSTHOG_PAT (필수, read 권한)
  *  - POSTHOG_PROJECT_ID (필수)
  *  - POSTHOG_HOST (선택, 기본 https://us.i.posthog.com)
+ *
+ * 인자: `--date YYYY-MM-DD` (선택) — 빠진 날 리포트 재생성. 그 날짜 18:00 UTC(=다음 날 03:00 KST
+ * 배치 시각)를 창의 끝으로 잡는다. 생략하면 지금(now()) 기준, 파일명은 오늘 UTC 날짜.
  */
 import { writeFileSync } from "node:fs";
 import path from "node:path";
@@ -23,9 +26,22 @@ if (!PH_PROJECT_ID || !PH_API_KEY) {
   process.exit(1);
 }
 
+const dateArg = process.argv.includes("--date") ? process.argv[process.argv.indexOf("--date") + 1] : undefined;
+const validDate = (d?: string) =>
+  !!d && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d);
+if (process.argv.includes("--date") && !validDate(dateArg)) {
+  console.error("[gate-check] --date 는 YYYY-MM-DD");
+  process.exit(1);
+}
+const END = dateArg ? `toDateTime('${dateArg} 18:00:00', 'UTC')` : "now()";
+// 창: [END - N일, END). 인자 없으면 상한 없이 원래 쿼리 그대로.
+const since = (days: number) =>
+  `timestamp >= ${END} - INTERVAL ${days} DAY` + (dateArg ? ` AND timestamp < ${END}` : "");
+
 type HogQLResult = { results: unknown[][]; columns: string[] };
 
-async function hogQL(label: string, query: string): Promise<HogQLResult> {
+// 2026-12-18: 1초 미만 쿼리가 PostHog 쪽 일시 지연으로 504 query_timeout → 리포트 누락. 그 경우만 재시도.
+async function hogQL(label: string, query: string, attempt = 1): Promise<HogQLResult> {
   const res = await fetch(`${PH_HOST}/api/projects/${PH_PROJECT_ID}/query/`, {
     method: "POST",
     headers: {
@@ -36,6 +52,11 @@ async function hogQL(label: string, query: string): Promise<HogQLResult> {
   });
   if (!res.ok) {
     const text = await res.text();
+    if ((res.status === 504 || text.includes("query_timeout")) && attempt < 3) {
+      console.warn(`[gate-check] ${label} ${res.status} — ${attempt * 30}초 뒤 재시도`);
+      await new Promise((r) => setTimeout(r, attempt * 30_000));
+      return hogQL(label, query, attempt + 1);
+    }
     throw new Error(`[${label}] HogQL ${res.status}: ${text.slice(0, 500)}`);
   }
   return (await res.json()) as HogQLResult;
@@ -53,7 +74,7 @@ SELECT
   ) AS conversion_pct
 FROM events
 WHERE event IN ('bridge_shown', 'bridge_completed')
-  AND timestamp >= now() - INTERVAL 14 DAY
+  AND ${since(14)}
 `;
 
 // Q2a: /saved 재방문율 14일 — saved_viewed 이벤트 기반
@@ -62,7 +83,7 @@ WITH user_visits AS (
   SELECT distinct_id, count(*) AS visit_count
   FROM events
   WHERE event = 'saved_viewed'
-    AND timestamp >= now() - INTERVAL 14 DAY
+    AND ${since(14)}
   GROUP BY distinct_id
 )
 SELECT
@@ -79,7 +100,7 @@ WITH user_visits AS (
   FROM events
   WHERE event = '$pageview'
     AND properties.$pathname = '/saved'
-    AND timestamp >= now() - INTERVAL 14 DAY
+    AND ${since(14)}
   GROUP BY distinct_id
 )
 SELECT
@@ -95,7 +116,7 @@ SELECT round(avg(daily_users), 1) AS dau_7d_avg
 FROM (
   SELECT toDate(timestamp) AS day, uniq(distinct_id) AS daily_users
   FROM events
-  WHERE timestamp >= now() - INTERVAL 7 DAY
+  WHERE ${since(7)}
   GROUP BY day
 )
 `;
@@ -110,7 +131,7 @@ FROM events
 WHERE event = 'recommendation_loaded'
   AND properties.srv_enrich_ms IS NOT NULL
   AND properties.streamed = true
-  AND timestamp >= now() - INTERVAL 7 DAY
+  AND ${since(7)}
 `;
 
 function num(v: unknown): number | null {
@@ -145,7 +166,7 @@ async function main() {
   const [dau7] = rDau.results[0] ?? [null];
   const [p50, p95, sampleN] = rEnrich.results[0] ?? [null, null, 0];
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dateArg ?? new Date().toISOString().slice(0, 10);
 
   const dauN = num(dau7);
   const p50N = num(p50);
