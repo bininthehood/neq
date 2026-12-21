@@ -15,6 +15,9 @@ import {
   getArchivedIds,
   clearAllUserData,
   __resetPickGridRun,
+  addSaved,
+  addWatchReport,
+  unarchiveItem,
 } from '../store';
 import { interleaveGrid, pickReasonTitle, setPickSeeds, consumePickSeeds, type PickItem } from '../onboarding';
 
@@ -70,6 +73,44 @@ describe('고른 작품 시드 — 주지표(card_saved) 보호', () => {
     expect((await getSaved()).map((s) => s.recommendation.tmdbId).sort()).toEqual([1, 2, 3]);
     expect((await getArchivedIds()).sort()).toEqual([1, 2, 3]);
     expect(tracked).not.toContain('card_saved');
+  });
+});
+
+describe('프로필 다시 고르기 — 같은 시드 경로에 덮어쓰기', () => {
+  const ids = async () => (await getSaved()).map((s) => s.recommendation.tmdbId);
+
+  it('이전 시드를 빼고 새로 고른 것을 맨 앞에, 다시 고른 것도 맨 앞으로 · card_saved·저장 이벤트 없음', async () => {
+    await seedPickedFavorites([rec(1), rec(2), rec(3)]);
+    await addSaved(rec(9)); // 사용자가 발견에서 저장한 작품 (나중 저장 = 앞)
+    const removed = await seedPickedFavorites([rec(4), rec(2)]);
+    expect(removed.sort()).toEqual([1, 3]);
+    expect(await ids()).toEqual([2, 4, 9]); // 추천 favorites = 저장 제목 앞 20 → 새 시드가 먼저
+    // 숨김 표시는 남긴다 — 서버에서 다시 내려와도 저장함에 안 보이게
+    expect((await getArchivedIds()).sort()).toEqual([1, 2, 3, 4]);
+    expect(tracked).toEqual([]);
+  });
+
+  it('사용자가 꺼낸(숨김 해제) 시드·시청 리포트를 남긴 시드는 지우지 않는다', async () => {
+    await seedPickedFavorites([rec(1), rec(2), rec(3)]);
+    await unarchiveItem(1);
+    await addWatchReport(2, 'loved');
+    const removed = await seedPickedFavorites([rec(5)]);
+    expect(removed).toEqual([3]);
+    expect((await ids()).sort()).toEqual([1, 2, 5]);
+  });
+
+  it('사용자가 직접 저장한 작품을 고르면 숨기지도 시드로 기록하지도 않는다 (다음 다시 고르기에서 안 지워짐)', async () => {
+    await addSaved(rec(6));
+    await seedPickedFavorites([rec(6), rec(1)]);
+    expect(await getArchivedIds()).toEqual([1]);
+    expect(await seedPickedFavorites([rec(2)])).toEqual([1]);
+    expect((await ids()).sort()).toEqual([2, 6]);
+  });
+
+  it('시드 기록이 없으면(1.2.0 이전·저장만 있는 사용자) 기존 저장은 그대로', async () => {
+    await addSaved(rec(7));
+    expect(await seedPickedFavorites([rec(8)])).toEqual([]);
+    expect(await ids()).toEqual([8, 7]);
   });
 });
 

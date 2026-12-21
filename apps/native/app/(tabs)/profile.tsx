@@ -53,8 +53,6 @@ import { useToast } from '../../contexts/ToastContext';
 import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
 import { colors, radius, spacing, fontsV2, shadowsNative, useThemeColors } from '../../lib/tokens';
 import { TAB_BAR_SPACE } from '../../lib/tab-bar';
-import { usePersona } from '../../contexts/PersonaContext';
-import PersonaSection from '../../components/PersonaSection';
 import SearchSheet from '../../components/SearchSheet';
 import DetailSheet from '../../components/DetailSheet';
 import { Chip } from '../../components/Chip';
@@ -65,14 +63,6 @@ import { isInternalDevice } from '../../lib/internal-device';
 import { Button } from '../../components/Button';
 import { GlassSurface } from '../../components/GlassSurface';
 import OnboardingStepOTT from '../../components/onboarding/OnboardingStepOTT';
-
-/**
- * Persona v2 (2026-05-24 design) — LLM 동적 취향 설문 flag.
- * web `apps/web/src/app/profile/page.tsx:28` 정합. EAS Build 시점에 인라인되므로
- * 환경별 동작을 바꾸려면 Vercel/EAS env 양쪽 동기화 필수.
- */
-const PERSONA_SURVEY_V2_ENABLED =
-  process.env.EXPO_PUBLIC_PERSONA_SURVEY_V2_ENABLED === 'true';
 
 interface Stats {
   total: number;
@@ -155,10 +145,8 @@ function contactMailto(appVersion: string, deviceId: string): string {
 const linkRowStyle = ({ pressed }: { pressed: boolean }) => [styles.linkRow, pressed && styles.pressed];
 
 export default function ProfileScreen() {
-  const persona = usePersona();
   const toast = useToast();
   const [likedRecs, setLikedRecs] = useState<Recommendation[]>([]);
-  const tasteItems = useMemo(() => likedRecs.map((r) => r.title), [likedRecs]);
   const [archivedIds, setArchivedIds] = useState<number[]>([]);
   const [savedCount, setSavedCount] = useState(0);
   const [stats, setStats] = useState<Stats>({
@@ -243,54 +231,12 @@ export default function ProfileScreen() {
     [savedRaw, archivedIds],
   );
 
-  // 2026-05-20 — default persona 의 favorites 자동 표시 fix.
-  //
-  // 회귀: native 의 default persona 는 onboarding step 에서 saved 만 시드되고
-  // persona.favorites 는 빈 배열 유지 (`OnboardingStepFavorites.tsx:28` 주석:
-  // "saved 가 favorites 신호"). 그래서 PersonaSection 의 default 페르소나가 항상
-  // '아직 5픽이 없어요' 로 표시되는 결함 (사용자 보고: 시청 리포트 5개 작성해도
-  // 동일 메시지).
-  //
-  // 해결: PersonaSection 에 전달 직전 default persona 의 favorites 가 비어 있으면
-  // 시청 시그널 (loved/good + saved 교집합) → 그 외 saved 상위 5개 순서로 자동 채움.
-  // 사용자가 명시 생성한 다른 persona 는 그대로.
-  //
-  // 2026-05-28 — 시드 페르소나 제거 후 'default' id 비교 → 첫 페르소나(personas[0])
-  // 로 의미 재정의. minimal name-only 플로우로 만든 첫 페르소나도 favorites 비어
-  // 있을 수 있으므로 동일 보정 적용.
-  const personasForDisplay = useMemo(() => {
-    const firstId = persona.personas[0]?.id;
-    return persona.personas.map((p) => {
-      const isFirst = p.id === firstId;
-      if (!isFirst || p.favorites.length > 0) return p;
-      if (tasteItems.length > 0) {
-        return { ...p, favorites: tasteItems.slice(0, 5) };
-      }
-      if (savedRaw.length > 0) {
-        return {
-          ...p,
-          favorites: savedRaw.slice(0, 5).map((s) => s.recommendation.title),
-        };
-      }
-      return p;
-    });
-  }, [persona.personas, tasteItems, savedRaw]);
-
-  // 03_p0-1 fix: persona 객체 통째를 의존성으로 받으면 PersonaContext value
-  // (useMemo 없음) 의 매-렌더-새-reference 가 useCallback 을 무한 invalidate →
-  // ProfileScreen 무한 re-render → SearchSheet 의 200ms debounce fetch 응답
-  // setData 가 stale closure 로 drop. persona.refresh 함수 reference 만 추출.
-  const personaRefresh = persona.refresh;
   useFocusEffect(
     useCallback(() => {
       refresh();
-      // taste-survey 라우트에서 신규 페르소나 생성 후 router.replace('/profile')
-      // 로 복귀할 때 PersonaContext 의 stale state 가 PersonaSection 에 표시되는
-      // 회귀 (iOS QA). 명시 refresh 로 AsyncStorage 재read.
-      void personaRefresh();
       // 탭을 떠나면 열기 대기(불러오기) 취소 — 다른 탭 위에 시트가 뜨지 않게.
       return () => hydrateRef.current?.abort();
-    }, [refresh, personaRefresh]),
+    }, [refresh]),
   );
 
   function openDetail(
@@ -376,10 +322,6 @@ export default function ProfileScreen() {
             await markCloudWipePending();
             await clearAllUserData();
             await refresh();
-            // 전역 PersonaContext 도 갱신 — clearAllUserData 가 neq_personas 를
-            // 비우지만 Provider state 는 stale 이라, refresh 없이는 Discover 헤더
-            // 페르소나 chip 이 삭제된 페르소나 기준으로 계속 노출됨 (WARN-E).
-            await persona.refresh();
             // web `profile/page.tsx:98` 정합 — 초기화 후 빈 Profile 에 머물지 않고
             // Discover 로 이동. expo-router 는 `/` 가 Discover 탭(index.tsx).
             // 2026-12-01 — navigate. 시스템 탭바(NativeTabs) 라우터는 replace 로 탭을 안 바꾼다(E2E onboarding-a 에서 프로필에 머묾).
@@ -435,45 +377,29 @@ export default function ProfileScreen() {
             <Button label="내 OTT 고르기" size="sm" onPress={() => setOttSheetOpen(true)} />
           </View>
         )}
-        {/* W5 Task G — 페르소나 (web `profile/page.tsx:135-151` 정합).
-            web 의 PersonaSection 과 동등하지만 native 는 metadata-only 모델 +
-            minimal create flow (이름만). favorites 픽 풍부한 UX 는 디자인 확정 후. */}
-        <PersonaSection
-          personas={personasForDisplay}
-          activePersonaId={persona.activePersonaId}
-          onSwitch={(id) => {
-            void persona.switchPersona(id);
-            track('persona_switched', { persona_id: id });
-            void refresh();
-          }}
-          onDelete={(id) => {
-            void persona.deletePersona(id);
-            track('persona_deleted', { persona_id: id });
-          }}
-          useV2Flow={PERSONA_SURVEY_V2_ENABLED}
-          onCreate={(name) => {
-            if (PERSONA_SURVEY_V2_ENABLED) {
-              // v2 flow: PersonaSurveyController 라우트로 위임 — name 인자는 무시
-              // (controller 가 autoName 또는 사용자 입력으로 채움).
-              // expo-router typedRoutes 가 dev/CI 환경에서 stale 한 경우가 있어
-              // (`.expo/types/router.d.ts` 는 git ignore — expo start 시 재생성)
-              // 신규 라우트는 untyped 캐스팅으로 통과. 빌드 시 자동 검증.
-              (router.push as (href: string) => void)('/onboarding/taste-survey');
-              return;
-            }
-            void persona.createPersona(name, [], []).then((id) => {
-              if (id) {
-                void persona.switchPersona(id);
-                track('persona_created', { name });
-              }
-            });
-          }}
-        />
+        {/* 2026-12-21 취향 — 옛 페르소나 목록·LLM 설문 대신 1.2.0 첫 실행의 '3편 고르기' 화면을 다시 연다 (제임스 결정).
+            옛 페르소나·설문 데이터는 지우지 않고 읽지도 않는다. */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>취향</Text>
+          <Pressable
+            style={linkRowStyle}
+            accessibilityRole="button"
+            accessibilityLabel="취향 다시 설정, 재밌게 본 작품 3편 고르기"
+            testID="profile-repick"
+            onPress={() => (router.push as (href: string) => void)('/onboarding?mode=repick&from=profile')}
+          >
+            <Text style={styles.linkLabel}>취향 다시 설정</Text>
+            <View style={styles.repickRight}>
+              <Text style={styles.repickHint}>재밌게 본 작품 3편 고르기</Text>
+              <IconChevronRight size={14} color={colors.textMeta} />
+            </View>
+          </Pressable>
+        </View>
 
         {/* 좋아한 작품 */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>좋아한 작품</Text>
-          {tasteItems.length > 0 ? (
+          {likedRecs.length > 0 ? (
             <View style={styles.chipRow}>
               {likedRecs.slice(0, 10).map((rec) => (
                 <Chip
@@ -815,7 +741,7 @@ export default function ProfileScreen() {
 
       {/* SearchSheet — Profile 페이지 자체 마운트. 헤더 search 버튼으로 진입.
           상세 ↔ 검색 전환은 저장 탭과 같은 방식 (앞 시트 닫힘 뒤 다음 시트).
-          과거 '상세 마운트 시 검색 0건' 회귀의 원인은 persona 의존성이었고 해소됨 (위 personaRefresh 주석). */}
+          과거 '상세 마운트 시 검색 0건' 회귀의 원인은 persona 의존성이었고 해소됨 (2026-12-21 페르소나 제거). */}
       <SearchSheet
         visible={searchOpen}
         onClose={() => setSearchOpen(false)}
@@ -1130,6 +1056,8 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 13,
   },
+  repickRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  repickHint: { color: colors.textMeta, fontSize: 12 },
   // TMDB attribution — web profile/page.tsx:198 의 mt-4 pt-3 border-t 정합.
   attribution: {
     color: colors.textMeta,

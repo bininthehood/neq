@@ -58,35 +58,6 @@ export const OTT_OPTIONS: OttOption[] = [
 ];
 
 /**
- * 2026-05-26 — taste (작품선택) 제거 + persona (Persona v2 동적 설문) 추가.
- * 2026-06-16 — notify (알림 체크리스트) 제거. 알림 인프라 disabled
- *   (NEXT_PUBLIC_NOTIFICATIONS_ENABLED=false + VAPID 키 미설정 + native push 미발급)
- *   상태에서 사용자에게 토글 노출 = 구현되지 않은 약속. 활성화 시점 결정되면
- *   설정 화면 또는 onboarding 재도입.
- */
-export const STEP_LABELS = ['welcome', 'hello', 'genre', 'persona', 'ott'] as const;
-export type StepKey = typeof STEP_LABELS[number];
-
-export const TOTAL_STEPS = 5;
-
-/**
- * persona step 의 sub-step 개수 (context_select / step1 / step2-or-3 / favorites_pick / summary).
- * web data.ts 와 동기화 — 양쪽 동일 값 유지 필수.
- */
-export const PERSONA_SUB_STEPS = 5;
-
-/** 사용자 화면 통합 progress 의 총 단계. */
-export const UNIFIED_TOTAL_STEPS = TOTAL_STEPS + PERSONA_SUB_STEPS - 1;
-
-/** StepHeader 0-indexed `current` 산식 — web data.ts 의 computeUnifiedHeaderCurrent 와 동일. */
-export function computeUnifiedHeaderCurrent(step: number, personaSubStep: number): number {
-  const personaIdx = STEP_LABELS.indexOf('persona');
-  if (step < personaIdx) return step;
-  if (step === personaIdx) return personaIdx + (personaSubStep - 1);
-  return step + (PERSONA_SUB_STEPS - 1);
-}
-
-/**
  * "neq," 워드마크 상자 비율 — 정본 `assets/neq-wordmark-final.svg` viewBox 346×153 (여백 포함).
  * 네이티브는 `<Wordmark>`(벡터), 웹은 `neq-logo.png`(692×306, 같은 상자 2배). 2026-12-14 시안 A 재드로잉도 같은 상자.
  */

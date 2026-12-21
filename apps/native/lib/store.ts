@@ -1,23 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
-import {
-  createPersona as createPersonaCore,
-  getActivePersona as getActivePersonaCore,
-  MAX_PERSONAS,
-} from '@neq/core';
-import { clearAllProgress as clearAllSurveyProgress } from './survey-storage';
 import { addHiddenEntry, type HiddenEntry } from './hidden-keys';
 import { track } from './analytics';
 import type {
   AccountPrefs,
-  FavoriteMeta,
   NekoPushSubscriptionJSON,
   NotificationPrefs,
   Persona,
-  PersonaContext,
   Recommendation,
   SavedItem,
-  TasteSurveyAnswer,
   WatchFeedback,
   WatchReaction,
   WatchReport,
@@ -384,6 +375,10 @@ export async function clearRecHistory(): Promise<void> {
 
 // ---------- personas (W5 Task G) ----------
 //
+// 2026-12-21 — 페르소나 생성·전환·삭제·설문 UI 를 지웠다 (취향 설정 = '3편 고르기'). 기존 데이터
+// (neq_personas·neq_active_persona_id)는 지우지 않고 추천 입력으로도 읽지 않는다. 남은 읽기는
+// sync 의 isDefaultPersonaBucket 하나 (동기화 범위 — 바꾸면 동기화 동작이 바뀌어 그대로 둠).
+//
 // web `apps/web/src/lib/store.ts:113-198` 의 페르소나 CRUD 와 동등하지만, native 는
 // **metadata-only** 모델 — 페르소나의 favorites / favoritesMeta 만 관리하고
 // watchReports / seenTitles / recCache 는 single bucket 유지.
@@ -401,12 +396,6 @@ export async function clearRecHistory(): Promise<void> {
 //   - ACTIVE_PERSONA_KEY (`neq_active_persona_id`): string
 //
 // web 과 동일한 키 사용 — 향후 storage 통합 시 호환 유지 (현재는 분리된 환경).
-
-// id 8자 short id 정책 유지 (기존 native 호환). packages/core 의 createPersona 는
-// 풀 UUID 를 생성하므로 결과를 받은 뒤 id 만 native 측에서 덮어쓴다.
-function createEmptyPersonaMeta(id: string, name: string): Persona {
-  return { ...createPersonaCore(name), id };
-}
 
 /**
  * 2026-05-28 — "1 생성 = 1 페르소나" 모델로 단순화.
@@ -426,10 +415,6 @@ export async function getPersonas(): Promise<Persona[]> {
   return safeGet<Persona[]>(PERSONAS_KEY, []);
 }
 
-export async function setPersonas(personas: Persona[]): Promise<void> {
-  await AsyncStorage.setItem(PERSONAS_KEY, JSON.stringify(personas));
-}
-
 /**
  * 활성 페르소나 id. 페르소나 미생성 상태에서는 빈 문자열 반환.
  * 호출자는 '' 케이스 (= 페르소나 없음) 를 안전하게 처리해야 한다.
@@ -443,21 +428,6 @@ export async function getActivePersonaId(): Promise<string> {
   } catch {
     return '';
   }
-}
-
-export async function setActivePersonaId(id: string): Promise<void> {
-  await AsyncStorage.setItem(ACTIVE_PERSONA_KEY, JSON.stringify(id));
-}
-
-/**
- * 활성 페르소나. 페르소나 미생성 또는 active id 가 stale 이면 null.
- * 페르소나가 있되 active id 가 일치 안 하면 personas[0] 폴백.
- */
-export async function getActivePersona(): Promise<Persona | null> {
-  const personas = await getPersonas();
-  if (personas.length === 0) return null;
-  const activeId = await getActivePersonaId();
-  return getActivePersonaCore(personas, activeId) ?? personas[0];
 }
 
 /**
@@ -479,62 +449,6 @@ export async function isDefaultPersonaBucket(): Promise<boolean> {
   if (personas.length === 1) return true;
   const activeId = await getActivePersonaId();
   return personas[0].id === activeId;
-}
-
-/**
- * 페르소나 신규 생성. v2 (2026-05-24 design doc) — extras 인자로 LLM 동적
- * 설문 결과 (tasteSummary / tasteSurveyAnswers / context) 전달 가능. 기존
- * 호출자 (favorites + favoritesMeta 만) 영향 0 (extras 는 optional).
- */
-export async function createPersona(
-  name: string,
-  favorites: string[],
-  favoritesMeta: FavoriteMeta[],
-  extras?: {
-    tasteSummary?: string;
-    tasteSurveyAnswers?: TasteSurveyAnswer[];
-    context?: PersonaContext;
-  },
-): Promise<string | null> {
-  const personas = await getPersonas();
-  if (personas.length >= MAX_PERSONAS) return null;
-  const id = Crypto.randomUUID().slice(0, 8);
-  const persona: Persona = {
-    ...createPersonaCore(name),
-    id,
-    favorites,
-    favoritesMeta,
-    ...(extras?.tasteSummary ? { tasteSummary: extras.tasteSummary } : {}),
-    ...(extras?.tasteSurveyAnswers
-      ? { tasteSurveyAnswers: extras.tasteSurveyAnswers }
-      : {}),
-    ...(extras?.context ? { context: extras.context } : {}),
-  };
-  personas.push(persona);
-  await setPersonas(personas);
-  return id;
-}
-
-export async function switchPersona(id: string): Promise<void> {
-  const personas = await getPersonas();
-  if (!personas.some((p) => p.id === id)) return;
-  await setActivePersonaId(id);
-}
-
-export async function deletePersona(id: string): Promise<void> {
-  const current = await getPersonas();
-  // 2026-05-29 — packages/core 의 deletePersonaCore 우회 (직접 filter).
-  // core 는 빈 배열일 때 {id:'default', name:'기본'} 시드 자동 생성 (web 정책).
-  // native 는 "1 생성 = 1 페르소나" (ad5960e) — core 결과를 그대로 저장하면
-  // 마지막 페르소나 삭제 후 자동으로 '기본' 시드가 남고, 이후 신규 온보딩이
-  // 추가 페르소나를 push → 사용자에게 "기본" + 사용자명 페르소나 2개 노출 회귀.
-  const next = current.filter((p) => p.id !== id);
-  await setPersonas(next);
-  const activeId = await getActivePersonaId();
-  if (activeId === id) {
-    // 빈 배열 가능 — 빈 문자열로 active 리셋. 호출자가 personas=[] 케이스 처리.
-    await setActivePersonaId(next.length > 0 ? next[0].id : '');
-  }
 }
 
 // ---------- device id ----------
@@ -718,17 +632,42 @@ export async function markPickGridDone(): Promise<void> {
   } catch {}
 }
 
+// 마지막으로 시드한 작품 id — 프로필 '취향 다시 설정'이 이전 시드를 바꿔치기할 때 쓴다. 설치 단위(초기화에도 남음 — 남아도 무해:
+// 지울 때 '저장함에 아직 숨김으로 있고 시청 리포트 없음'을 다시 확인한다).
+const PICK_SEED_IDS_KEY = 'neq_pick_seed_ids';
+
 /**
  * 그리드에서 고른 작품을 저장함에 넣고 바로 숨긴다 (옛 OnboardingStepFavorites 방식 그대로).
- * 발견 화면은 저장 제목을 favorites 로 쓰므로 이게 첫 추천의 시드가 된다.
+ * 발견 화면은 저장 제목(최근 저장 우선)을 favorites 로 쓰므로 이게 추천의 시드가 된다.
  * card_saved(주지표)는 쏘지 않는다 — saveCard 가 아니라 addSaved 를 쓰는 이유.
  * 숨김을 먼저 써서, 저장 직후 동기화가 돌아도 저장함에 잠깐 보이지 않게 한다.
+ *
+ * 덮어쓰기 (2026-12-21, 프로필 다시 고르기): 이전 시드 중 이번에 안 고른 것은 저장에서 뺀다 — 단 아직
+ * 숨김(보관)이고 시청 리포트가 없을 때만 (사용자가 꺼내 쓰거나 리포트를 남긴 작품은 사용자 것).
+ * 숨김 표시는 남긴다: 서버에서 다시 내려와도(sync pull) 저장함에 보이지 않게. 다시 고른 작품은 맨 앞으로.
+ * 반환 = 저장에서 뺀 id (호출자가 서버 saved_items 에서도 지운다).
  */
-export async function seedPickedFavorites(recs: Recommendation[]): Promise<void> {
-  for (const rec of recs) {
+export async function seedPickedFavorites(recs: Recommendation[]): Promise<number[]> {
+  const [prevIds, archived, reports, saved] = await Promise.all([
+    safeGet<number[]>(PICK_SEED_IDS_KEY, []),
+    getArchivedIds(),
+    getWatchReports(),
+    getSaved(),
+  ]);
+  // 사용자가 직접 저장한 작품을 고르면 그대로 둔다 — 숨기거나 시드로 기록하면 다음 다시 고르기에서 지워질 수 있다
+  const ownSaved = new Set(saved.map((s) => s.recommendation.tmdbId).filter((id) => !prevIds.includes(id)));
+  const seeds = recs.filter((r) => !ownSaved.has(r.tmdbId));
+  const nextIds = seeds.map((r) => r.tmdbId);
+  const reported = new Set(reports.map((r) => r.tmdbId));
+  const removed = prevIds.filter((id) => !nextIds.includes(id) && archived.includes(id) && !reported.has(id));
+  for (const id of removed) await removeSaved(id);
+  for (const rec of seeds) {
     await archiveItem(rec.tmdbId);
+    if (prevIds.includes(rec.tmdbId)) await removeSaved(rec.tmdbId); // 맨 앞으로 다시 넣기
     await addSaved(rec);
   }
+  await AsyncStorage.setItem(PICK_SEED_IDS_KEY, JSON.stringify(nextIds));
+  return removed;
 }
 
 // ---------- hidden ("관심 없음") ----------
@@ -804,9 +743,10 @@ export async function clearAllUserData(): Promise<void> {
     ACTIVE_PERSONA_KEY,
     HIDDEN_KEY,
   ]);
-  // 설문 진행 상태 (neq_taste_survey_progress:*) — 별도 prefix 키 묶음이라
-  // multiRemove 목록과 분리. 누락 시 reset 후 동일 컨텍스트 재선택에서
-  // stale prevAnswers 가 resume_modal 을 잘못 트리거함.
-  await clearAllSurveyProgress();
+  // 옛 취향 설문 진행 상태 (neq_taste_survey_progress:*) — 설문은 지웠지만 '모든 데이터 초기화'는 지금처럼 함께 지운다.
+  const surveyKeys = (await AsyncStorage.getAllKeys().catch(() => [] as readonly string[])).filter((k) =>
+    k.startsWith('neq_taste_survey_progress'),
+  );
+  if (surveyKeys.length > 0) await AsyncStorage.multiRemove(surveyKeys).catch(() => undefined);
   // device_id는 유지 (익명 식별자 안정성)
 }

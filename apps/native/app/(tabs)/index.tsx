@@ -61,7 +61,6 @@ import {
 import {
   addRecHistory,
   getAccountPrefs,
-  getActivePersona,
   getRecHistory,
   getActiveExcludeIds,
   buildFeedbackInputs,
@@ -106,7 +105,6 @@ import {
 } from '../../lib/onboarding';
 import { computeV2Inputs } from '../../lib/v2-input-utils';
 import { track } from '../../lib/analytics';
-import { usePersona } from '../../contexts/PersonaContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useOnlineAgain } from '../../components/OfflineBanner';
 import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
@@ -176,9 +174,6 @@ export default function DiscoverScreen() {
     const s2 = AccessibilityInfo.addEventListener('darkerSystemColorsChanged', (v) => { ic = v; apply(); });
     return () => { s1.remove(); s2.remove(); };
   }, []);
-
-  // 페르소나 전환 — Discover 헤더 chip 에서 사용 (web `DiscoverHeader` 정합).
-  const persona = usePersona();
 
   const [recs, setRecs] = useState<Recommendation[]>([]);
   const [state, setState] = useState<LoadState>('idle');
@@ -318,7 +313,6 @@ export default function DiscoverScreen() {
   const [cardMenuAt, setCardMenuAt] = useState<{ left: number; top: number } | null>(null);
   const stackWRef = useRef(0);
   // 2026-12-02 — 카드 2:3 프레임(피드 영역 안 가장 큰 2:3, 가운데). 카드·스켈레톤·액션바·케밥이 같은 값.
-  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [feedBox, setFeedBox] = useState<{ w: number; h: number } | null>(null);
   const frame = useMemo(() => (feedBox ? cardFrame(feedBox.w, feedBox.h) : null), [feedBox]);
   // 큐 중엔 큐 바가 칩 줄 자리를 쓰므로 내려간(열림) 위치 그대로
@@ -466,20 +460,10 @@ export default function DiscoverScreen() {
       }
       setErrorMsg(null);
       try {
-        const [saved, activePersona] = await Promise.all([
-          getSaved(),
-          getActivePersona(),
-        ]);
-        // 2026-06-11 (build 24 hotfix) — persona sync miss 차단.
-        // 기존: saved 글로벌 bucket 만 사용 → persona 변경이 추천 입력에 미반영.
-        // 변경: 활성 persona favorites 우선, 빈 경우 saved 폴백 (default persona 패턴).
-        // web `apps/web/src/hooks/useRecommendations.ts:329` (onboardingPicks = getFavorites() = getActivePersona().favorites) 정합.
-        const personaFavorites = activePersona?.favorites ?? [];
-        const favorites = (
-          personaFavorites.length > 0
-            ? personaFavorites
-            : saved.map((s) => s.recommendation.title)
-        ).slice(0, 20);
+        const saved = await getSaved();
+        // 2026-12-21 — 취향 입력 = 저장 제목 (최근 저장 우선 20). 페르소나 favorites 는 더 읽지 않는다
+        // (프로필 취향 설정을 '3편 고르기'로 통일 — 고른 작품은 숨김 저장으로 이 목록 맨 앞에 들어간다).
+        const favorites = saved.map((s) => s.recommendation.title).slice(0, 20);
         // 2026-06-06 (P1 다양성 / P0 incident Fix B-4) — excludeIds 확장 + cooldown.
         // 기존: 호출자가 넘긴 현재 stack tmdbId (보통 10~50개) 만 dedup.
         // 변경: 호출자 excludeIds + recHistory **활성 항목만** (7일 cooldown) + saved 전체 합집합.
@@ -724,17 +708,9 @@ export default function DiscoverScreen() {
   const triggerPrefetch = useCallback(
     async (filter: RecommendFilter) => {
       try {
-        const [saved, activePersona] = await Promise.all([
-          getSaved(),
-          getActivePersona(),
-        ]);
-        // 2026-06-11 (build 24 hotfix) — load() 와 동일한 persona-aware favorites 입력.
-        const personaFavorites = activePersona?.favorites ?? [];
-        const favorites = (
-          personaFavorites.length > 0
-            ? personaFavorites
-            : saved.map((s) => s.recommendation.title)
-        ).slice(0, 20);
+        const saved = await getSaved();
+        // load() 와 같은 favorites 입력 (저장 제목).
+        const favorites = saved.map((s) => s.recommendation.title).slice(0, 20);
         const prefs = await getAccountPrefs();
         const v2 = computeV2Inputs({
           tasteGenresEnabled: true,
@@ -849,23 +825,6 @@ export default function DiscoverScreen() {
       cancelled = true;
     };
   }, [load]);
-
-  // 2026-06-11 (build 24 hotfix) — persona switch / create 후 자동 reload.
-  // 사용자 보고: Profile 에서 새 취향 생성 후 Discover 진입 시 추천이 새 취향으로 재계산 X.
-  // 원인: 위 mount useEffect 는 1회만 실행, useFocusEffect 는 saved 만 refresh.
-  // → activePersonaId 변화 감지 useEffect 로 명시적 reload 트리거.
-  // sentinel ref 첫 값 null = mount 초기화 (mount useEffect 가 처리), 그 후 변경만 감지.
-  const prevActivePersonaIdRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (prevActivePersonaIdRef.current === null) {
-      prevActivePersonaIdRef.current = persona.activePersonaId;
-      return;
-    }
-    if (persona.activePersonaId !== prevActivePersonaIdRef.current) {
-      prevActivePersonaIdRef.current = persona.activePersonaId;
-      load();
-    }
-  }, [persona.activePersonaId, load]);
 
   // 조작 힌트 완료 목록 + 온보딩 변형.
   useEffect(() => {
@@ -1852,38 +1811,6 @@ export default function DiscoverScreen() {
     load({});
   }
 
-  /**
-   * 페르소나 전환 — Discover 헤더 chip dropdown 에서 호출.
-   *
-   * web `apps/web/src/app/discover/page.tsx:615-625` (`onPersonaSwitch`) 정합:
-   *   페르소나가 바뀌면 추천 입력 신호가 달라지므로 필터를 전부 초기화하고
-   *   topIdx 를 0 으로 되돌린 뒤 추천을 새로 로드한다.
-   *
-   * native 매핑:
-   *   - web `rec.abortLoading()` → native 는 명시적 abort 가 없다. switchPersona
-   *     완료 후 `load({})` 를 다시 호출하면 새 fetch 가 시작되고 onCard 가 recs 를
-   *     덮어쓴다 (이전 in-flight fetch 결과보다 나중에 도착). web 의 sessionStorage
-   *     topIdx 제거는 native 에 해당 캐시가 없어 불필요.
-   *   - `persona.switchPersona` 는 async (AsyncStorage) → await 후 load.
-   */
-  function handlePersonaSwitch(id: string) {
-    if (id === persona.activePersonaId) return;
-    void persona.switchPersona(id).then(() => {
-      setFilterType('all');
-      setFilterOrigin('all');
-      setFilterYear('all');
-      setFilterRating('all');
-      setFilterOTTs(new Set());
-      // 2026-06-18 ("내 OTT 만 보기" 토글 — 1.0.3 train) — 페르소나 전환 시 토글 OFF.
-      prevFilterOTTsRef.current = null;
-      setMyOTTToggle(false);
-      setTopIdx(0);
-      load({});
-    });
-    const target = persona.personas.find((p) => p.id === id);
-    track('persona_switched', { persona_id: id, persona_name: target?.name });
-  }
-
   // 2026-05-28 mount race fix (build 9 회귀):
   //   onboard guard 의 빈 SafeAreaView early-return 제거. DiscoverHeader (검색 버튼
   //   `~검색 열기`) 가 첫 frame 부터 a11y tree 에 노출되어야 E2E 의 5s `tapByLabel`
@@ -1915,13 +1842,7 @@ export default function DiscoverScreen() {
         <View style={[StyleSheet.absoluteFill, styles.posterBgScrim]} />
       </View>
       <DiscoverHeader
-        personas={persona.personas}
-        activePersonaId={persona.activePersonaId}
-        activePersona={persona.activePersona}
-        onPersonaSwitch={handlePersonaSwitch}
-        onAddPersona={() => router.push('/profile')}
         onSearchOpen={openSearch}
-        onMenuOpenChange={setHeaderMenuOpen}
         showFilter={!inMix}
         filterOpen={filterBarOpen}
         filterCount={
@@ -2216,7 +2137,7 @@ export default function DiscoverScreen() {
                 testID="mix-release"
               />
             </View>
-          ) : filterBarOpen && !cardMenuOpen && !headerMenuOpen ? (
+          ) : filterBarOpen && !cardMenuOpen ? (
             // 2026-12-02 — 메뉴(헤더 취향·카드 ⋮·길게 누르기)가 열리면 칩 줄을 내린다: 유리끼리 겹쳐 어수선함(실기기 b61)
             <Animated.View entering={FILTER_BAR_ENTER}>
             <FilterChips
@@ -2407,7 +2328,7 @@ export default function DiscoverScreen() {
               size="sm"
               onPress={() => {
                 closeSavePrompt('taste', 'accepted');
-                (router.push as (href: string) => void)('/onboarding/taste-survey?from=discover');
+                (router.push as (href: string) => void)('/onboarding?mode=repick&from=discover');
               }}
             />
           </View>

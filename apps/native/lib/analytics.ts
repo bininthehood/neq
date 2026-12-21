@@ -128,6 +128,11 @@ export type NekoEvent =
   | 'onboarding_grid_shown'
   | 'onboarding_grid_completed'
   | 'onboarding_grid_skipped'
+  // 2026-12-21 프로필(·발견 제안) '취향 다시 설정' — 같은 그리드를 다시 연다. onboarding_* 와 섞이지 않게 별도 이름.
+  // props: from('profile'|'discover') + completed: picked·seeded·removed·duration_ms / cancelled: selected_before_cancel·duration_ms
+  | 'taste_repick_started'
+  | 'taste_repick_completed'
+  | 'taste_repick_cancelled'
   | 'onboarding_completed'
   // Onboarding V2 (D4a, 5단계 라우팅): 단계 진입/완료 추적
   | 'onboarding_step_viewed'
@@ -207,9 +212,6 @@ export type NekoEvent =
   // payload: { provider_id, on, total_selected }. 다음 추천 호출 시 자연스럽게 반영.
   | 'profile_ott_toggled'
   // 페르소나
-  | 'persona_switched'
-  | 'persona_created'
-  | 'persona_deleted'
   // 넛지
   | 'nudge_shown'
   | 'nudge_reported'
@@ -229,15 +231,6 @@ export type NekoEvent =
   | 'notification_subscribed'
   | 'notification_blocked'
   | 'notification_clicked'
-  // Persona v2 (2026-05-24 design) — LLM 동적 취향 설문 7 이벤트.
-  // web `apps/web/src/lib/analytics.ts` 정합. PR 3 에서 native 도입.
-  | 'taste_survey_started'
-  | 'taste_survey_step_completed'
-  | 'taste_survey_abandoned'
-  | 'taste_survey_completed'
-  | 'taste_summary_generated'
-  | 'taste_survey_fallback_triggered'
-  | 'persona_taste_resurveyed'
   // 입고 알림 프로브 (2026-07-21) — web `apps/web/src/lib/analytics.ts` 정합.
   | 'arrival_probe_shown'
   | 'arrival_notify_tapped';

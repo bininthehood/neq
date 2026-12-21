@@ -1,17 +1,7 @@
-import { useRef, useState, type ComponentRef } from 'react';
-import {
-  Dimensions,
-  Modal,
-  Pressable,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
-import Svg, { Path, Polyline } from 'react-native-svg';
-import type { Persona } from '../lib/types';
 import { colors, fontsV2, radius, spacing } from '../lib/tokens';
-import { GlassSurface } from './GlassSurface';
-import { IconFilter, IconPlus, IconSearch } from './Icons';
+import { IconFilter, IconSearch } from './Icons';
 import { Wordmark } from './Wordmark';
 
 /**
@@ -21,30 +11,13 @@ import { Wordmark } from './Wordmark';
  *
  * 책임:
  *   - 워드마크 표시 (좌)
- *   - 페르소나 전환 chip (중앙, `personas.length > 1` 일 때만 — web 정합)
  *   - 필터 토글(걸린 필터 개수 점) + 검색 버튼 (우) — 2026-12-01
  *
- * 페르소나 dropdown:
- *   web 은 `createPortal` 로 body 마운트 (헤더 wrapper overflow:hidden clipping 회피).
- *   native 는 portal 개념이 없어 RN `Modal` (transparent) 로 dropdown 을 띄운다.
- *   chip 좌표를 `measureInWindow` 로 측정해 dropdown 을 chip 바로 아래에 배치 —
- *   web 의 "chip rect 기준 가운데 정렬 + 6px 간격" 정합.
- *
- * state owner: 부모 (`app/index.tsx`). chip open 상태만 본 컴포넌트 보유 (web 은 부모
- *   소유였으나 native 는 dropdown 좌표 측정이 컴포넌트 내부 책임이라 함께 보유).
+ * 2026-12-21 — 페르소나 전환 chip·드롭다운 제거 (취향 설정을 '3편 고르기'로 통일, 페르소나는 더 읽지 않음).
  */
 
 interface DiscoverHeaderProps {
-  personas: Persona[];
-  activePersonaId: string;
-  activePersona: Persona | null;
-  /** persona switch — 부모가 rec abort / filter 리셋 / topIdx 0 등 cleanup 수행 */
-  onPersonaSwitch: (id: string) => void;
-  /** dropdown "+ 새 취향 추가" — Profile 로 라우팅 */
-  onAddPersona: () => void;
   onSearchOpen: () => void;
-  /** 취향 드롭다운 열림/닫힘 — 부모가 필터 칩 줄을 내려 겹침을 막는다 (2026-12-02) */
-  onMenuOpenChange?: (open: boolean) => void;
   /** 2026-12-01 — 필터 칩 줄 보이기/숨기기 (기본 숨김). 큐 중엔 숨김(showFilter=false). */
   showFilter?: boolean;
   filterOpen?: boolean;
@@ -53,129 +26,18 @@ interface DiscoverHeaderProps {
   onFilterToggle?: () => void;
 }
 
-const MAX_PERSONAS = 3;
 const WORDMARK_HEIGHT = 20; // DESIGN.md L51 — 기본 사이즈 h-5(20px)
 
-/** dropdown 활성 항목 체크 — Icons.tsx 미보유라 inline SVG (anti-slop: raw ✓ 문자 회피) */
-function CheckMark() {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
-      <Polyline
-        points="20 6 9 17 4 12"
-        stroke={colors.label}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-/** chip chevron — web 의 8×8 chevron 정합. View 래퍼로 회전 (RN transform 관용). */
-function Chevron({ open }: { open: boolean }) {
-  return (
-    <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
-      <Svg width={9} height={9} viewBox="0 0 8 8" fill="none">
-        <Path
-          d="M1 2.5L4 5.5L7 2.5"
-          stroke={colors.label}
-          strokeWidth={1.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
-    </View>
-  );
-}
-
 export default function DiscoverHeader({
-  personas,
-  activePersonaId,
-  activePersona,
-  onPersonaSwitch,
-  onAddPersona,
   onSearchOpen,
-  onMenuOpenChange,
   showFilter = false,
   filterOpen = false,
   filterCount = 0,
   onFilterToggle,
 }: DiscoverHeaderProps) {
-  const [open, setOpenState] = useState(false);
-  const setOpen = (v: boolean) => {
-    setOpenState(v);
-    onMenuOpenChange?.(v);
-  };
-  // chip 좌표 — measureInWindow 결과. dropdown 을 chip 바로 아래 가운데 정렬.
-  const [chipRect, setChipRect] = useState<{
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  } | null>(null);
-
-  // web 정합 — 페르소나가 1개뿐이거나 없으면 chip 자체를 렌더하지 않는다.
-  const showChip = personas.length > 1;
-
-  const chipRef = useRef<ComponentRef<typeof View>>(null);
-
-  function openDropdown() {
-    const node = chipRef.current;
-    if (node) {
-      node.measureInWindow((x, y, width, height) => {
-        setChipRect({ x, y, width, height });
-        setOpen(true);
-      });
-    } else {
-      setOpen(true);
-    }
-  }
-
-  // dropdown 위치: chip 가운데 기준 좌측 정렬값. min-width 200 으로 고정폭.
-  // chip 이 짧으면 가운데 정렬이 화면 가장자리를 넘길 수 있어 좌우 12px 여백으로 clamp.
-  const dropdownWidth = 200;
-  const screenWidth = Dimensions.get('window').width;
-  const EDGE_MARGIN = 12;
-  const dropdownLeft = chipRect
-    ? Math.max(
-        EDGE_MARGIN,
-        Math.min(
-          chipRect.x + chipRect.width / 2 - dropdownWidth / 2,
-          screenWidth - dropdownWidth - EDGE_MARGIN,
-        ),
-      )
-    : 0;
-  const dropdownTop = chipRect ? chipRect.y + chipRect.height + 6 : 0;
-
   return (
     <View style={styles.header}>
       <Wordmark height={WORDMARK_HEIGHT} />
-
-      {showChip && (
-        <Pressable
-          ref={chipRef}
-          onPress={openDropdown}
-          accessibilityRole="button"
-          // 2026-05-28 — 시드 페르소나 제거 후 '기본' 폴백 의미 상실.
-          // showChip 가드(personas.length > 1) 가 있으므로 activePersona 는 사실상 존재 보장.
-          // 안전 폴백은 빈 문자열로 — UI 에 '기본' 잔재 노출 방지.
-          accessibilityLabel={`취향 전환: 현재 ${
-            activePersona?.name ?? ''
-          } (${personas.length}개 중)`}
-          style={styles.chip}
-        >
-          {/* 2026-12-02 유리 2차 — clear 유리 칩, 열림 = 채움(필터 칩 걸림과 같은 규칙). 눌림 opacity 는 유리를 지워서 뺐다 */}
-          <GlassSurface radius={18} />
-          <View style={styles.chipDot} />
-          <Text
-            style={[styles.chipLabel, open && styles.chipLabelOpen]}
-            numberOfLines={1}
-          >
-            {activePersona?.name ?? ''}
-          </Text>
-          <Chevron open={open} />
-        </Pressable>
-      )}
 
       <View style={styles.trailing}>
         {/* 2026-12-01 — 필터 토글 (협의체: 검색 옆, 걸린 필터는 점 + 개수). */}
@@ -209,89 +71,6 @@ export default function DiscoverHeader({
           <IconSearch size={20} color={colors.textMuted} />
         </Pressable>
       </View>
-
-      {/* persona dropdown — RN Modal 로 portal 대체. backdrop 탭 시 닫힘. */}
-      <Modal
-        visible={open}
-        transparent
-        // 유리는 조상 opacity 페이드 중 그려지지 않는다 → 즉시 표시 (필터 팝오버와 같은 이유)
-        animationType="none"
-        onRequestClose={() => setOpen(false)}
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setOpen(false)}
-        >
-          {chipRect && (
-            <Pressable
-              style={[
-                styles.dropdown,
-                {
-                  left: dropdownLeft,
-                  top: dropdownTop,
-                  width: dropdownWidth,
-                },
-              ]}
-              onPress={() => {}}
-            >
-              <GlassSurface radius={radius.toast} />
-              <Text style={styles.dropdownHeader}>취향 전환</Text>
-              {personas.map((p) => {
-                const isActive = p.id === activePersonaId;
-                return (
-                  <Pressable
-                    key={p.id}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: isActive }}
-                    onPress={() => {
-                      if (!isActive) onPersonaSwitch(p.id);
-                      setOpen(false);
-                    }}
-                    style={({ pressed }) => [
-                      styles.option,
-                      isActive && styles.optionActive,
-                      pressed && !isActive && styles.optionPressed,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.optionLabel,
-                        isActive && styles.optionLabelActive,
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {p.name}
-                    </Text>
-                    {isActive && <CheckMark />}
-                  </Pressable>
-                );
-              })}
-              <View style={styles.divider} />
-              {personas.length < MAX_PERSONAS ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="새 취향 추가"
-                  onPress={() => {
-                    setOpen(false);
-                    onAddPersona();
-                  }}
-                  style={({ pressed }) => [
-                    styles.addOption,
-                    pressed && styles.optionPressed,
-                  ]}
-                >
-                  <IconPlus size={16} color={colors.aquaText} />
-                  <Text style={styles.addOptionLabel}>새 취향 추가</Text>
-                </Pressable>
-              ) : (
-                <Text style={styles.maxNotice}>
-                  최대 3개까지 만들 수 있어요
-                </Text>
-              )}
-            </Pressable>
-          )}
-        </Pressable>
-      </Modal>
     </View>
   );
 }
@@ -311,30 +90,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.xs,
-  },
-  // 페르소나 chip — web `DiscoverHeader` chip 정합 (h-9 / px-3 / rounded-full).
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 36,
-    paddingHorizontal: spacing.sm + 4,
-    borderRadius: radius.full,
-  },
-  chipDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.lime,
-  },
-  chipLabel: {
-    fontSize: 12,
-    fontFamily: fontsV2.bodySemi,
-    color: colors.label,
-    maxWidth: 120,
-  },
-  chipLabelOpen: {
-    color: colors.label,
   },
   trailing: {
     flexDirection: 'row',
@@ -371,67 +126,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     lineHeight: 12,
     color: colors.textInverse,
-  },
-  // dropdown — RN Modal 로 띄우는 떠 있는 면 (Night Pool: surface + 잉크 그림자, 테두리 없음).
-  modalBackdrop: {
-    flex: 1,
-  },
-  dropdown: {
-    position: 'absolute',
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radius.toast,
-    // 2026-12-02 유리 2차 — 바탕은 GlassSurface(clear). 투명 면 그림자 금지 — 대체면 GlassSurface 의 soft
-  },
-  dropdownHeader: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.xs + 2,
-    fontSize: 13,
-    fontFamily: fontsV2.bodySemi,
-    color: colors.label,
-  },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    height: 48,
-  },
-  // 현재 취향 = 체크만 (2026-12-02 유리 3차 — 채움 폐기)
-  optionActive: {},
-  optionPressed: {
-    opacity: 0.7,
-  },
-  optionLabel: {
-    fontSize: 14,
-    color: colors.label,
-    flexShrink: 1,
-  },
-  optionLabelActive: { fontFamily: fontsV2.bodyHeavy },
-  divider: {
-    height: 1,
-    marginVertical: spacing.xs,
-    marginHorizontal: spacing.md,
-    backgroundColor: colors.borderSubtle,
-  },
-  addOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    height: 44,
-  },
-  addOptionLabel: {
-    fontSize: 14,
-    fontFamily: fontsV2.bodySemi,
-    color: colors.aquaText,
-  },
-  maxNotice: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    fontSize: 13,
-    fontFamily: fontsV2.bodySemi,
-    color: colors.label,
   },
 });
 

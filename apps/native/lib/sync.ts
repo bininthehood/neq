@@ -307,6 +307,20 @@ export async function syncAll(): Promise<{ success: boolean; pulled: number; pus
 }
 
 /**
+ * 저장 몇 편을 서버에서도 지운다 — 프로필 '취향 다시 설정'이 이전 시드를 뺄 때.
+ * pull 은 서버에만 있는 저장을 다시 내려받으므로 로컬만 지우면 되살아난다. 실패해도 조용히
+ * (되살아나도 숨김 표시가 남아 저장함엔 안 보인다 — store.seedPickedFavorites).
+ */
+export async function deleteCloudSaved(tmdbIds: number[]): Promise<void> {
+  if (tmdbIds.length === 0 || !isConfigured()) return;
+  try {
+    const profileId = await getOrCreateProfile();
+    if (!profileId) return;
+    await supabase.from('saved_items').delete().eq('profile_id', profileId).in('tmdb_id', tmdbIds);
+  } catch {}
+}
+
+/**
  * W5 Task E — Supabase wipe.
  *
  * web 정본: `apps/web/src/lib/sync.ts:387` `wipeCloudData()`.

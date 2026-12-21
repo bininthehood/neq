@@ -11,7 +11,6 @@ import { countTap, markAppOpen } from '../lib/onboarding';
 import { colors } from '../lib/tokens';
 import { useSync } from '../hooks/useSync';
 import PostHogProvider from '../components/PostHogProvider';
-import { PersonaProvider } from '../contexts/PersonaContext';
 import { ToastProvider } from '../contexts/ToastContext';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { registerSuperProps, track } from '../lib/analytics';
@@ -37,7 +36,7 @@ export default function RootLayout() {
   // 잡힌다 (build 9: 4 regression + hybrid + persona 6 케이스 mount race FAIL 원인).
   //
   // 이전 구조: `if (!fontsLoaded && !fontError) return <View />` 가 PostHogProvider
-  // → PersonaProvider → Tabs 전체 mount 를 차단. 폰트 8개 디코드/등록이 Hermes init
+  // → (당시 PersonaProvider) → Tabs 전체 mount 를 차단. 폰트 8개 디코드/등록이 Hermes init
   // + Reanimated init 동시 진행 시 5~7s+ 걸려 E2E retry 한도(`tapByLabel` 5s) 초과.
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
@@ -66,7 +65,6 @@ export default function RootLayout() {
 
   return (
     <PostHogProvider>
-      <PersonaProvider>
         {/* onTouchStart — first_card_viewed 의 taps_since_open (버블링 관찰만, 터치를 가로채지 않음) */}
         <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }} onTouchStart={countTap}>
           {/* initialMetrics — useSafeAreaInsets 측정 race 차단. splash 직후
@@ -83,7 +81,6 @@ export default function RootLayout() {
             </ToastProvider>
           </SafeAreaProvider>
         </GestureHandlerRootView>
-      </PersonaProvider>
     </PostHogProvider>
   );
 }
