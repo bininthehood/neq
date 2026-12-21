@@ -4,12 +4,14 @@ import {
   createPersona as createPersonaCore,
   getActivePersona as getActivePersonaCore,
   MAX_PERSONAS,
+  needsKoreanName,
 } from '@neq/core';
 import { clearAllProgress as clearAllSurveyProgress } from './survey-storage';
 import { addHiddenEntry, type HiddenEntry } from './hidden-keys';
 import { track } from './analytics';
 import type {
   AccountPrefs,
+  CastMember,
   FavoriteMeta,
   NekoPushSubscriptionJSON,
   NotificationPrefs,
@@ -185,6 +187,56 @@ export async function backfillSavedGenres(
   });
 
   if (changed) await AsyncStorage.setItem(SAVED_KEY, JSON.stringify(next));
+  return next;
+}
+
+/** 인물 이름 백필 1회 상한 — 저장 화면 진입마다 credits 호출이 몰리지 않게. 남은 건 다음 진입에. */
+const PERSON_NAME_BACKFILL_MAX = 20;
+
+/**
+ * 저장분 인물 이름 백필 (2026-12-21 큐 감독 테마 한자 표기).
+ * 감독 이름이 한자·가나 등 원문 표기인 저장분만 credits(서버가 한글/영문 표기로 바꿔 줌)로 다시 받아
+ * director·cast·*Member 를 교체하고 persist. 받은 이름이 그대로면(TMDB 에 대체 표기 없음) 원문 유지.
+ *
+ * ponytail: 대체 표기가 없는 인물은 매 진입 재조회 — 상한 20 으로 묶음. 늘면 '확인함' 표시를 둔다.
+ * @returns 바뀐 저장분, 바뀐 게 없으면 null.
+ */
+export async function backfillSavedPersonNames(
+  fetcher: (
+    tmdbId: number,
+    type: Recommendation['type'],
+  ) => Promise<{ directorMember: CastMember | null; castMembers: CastMember[] } | null>,
+): Promise<SavedItem[] | null> {
+  const saved = await getSaved();
+  const targets = saved
+    .filter((s) => needsKoreanName(s.recommendation.director))
+    .slice(0, PERSON_NAME_BACKFILL_MAX);
+  if (targets.length === 0) return null;
+
+  const results = new Map(
+    await Promise.all(
+      targets.map(async (s) => [s.recommendation.tmdbId, await fetcher(s.recommendation.tmdbId, s.recommendation.type).catch(() => null)] as const),
+    ),
+  );
+  let changed = false;
+  const next = saved.map((s) => {
+    const r = results.get(s.recommendation.tmdbId);
+    const dm = r?.directorMember;
+    if (!r || !dm || dm.name === s.recommendation.director) return s;
+    changed = true;
+    return {
+      ...s,
+      recommendation: {
+        ...s.recommendation,
+        director: dm.name,
+        directorMember: dm,
+        ...(r.castMembers.length > 0 && { cast: r.castMembers.map((m) => m.name), castMembers: r.castMembers }),
+      },
+    };
+  });
+
+  if (!changed) return null;
+  await AsyncStorage.setItem(SAVED_KEY, JSON.stringify(next));
   return next;
 }
 
