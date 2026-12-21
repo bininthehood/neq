@@ -615,14 +615,19 @@ export async function fetchCredits(
   tmdbId: number,
   type: 'movie' | 'series' | 'variety',
 ): Promise<{ directorMember: CastMember | null; castMembers: CastMember[] } | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
     const res = await fetch(
       `${env.API_BASE_URL}/api/tmdb/credits?id=${tmdbId}&type=${type === 'movie' ? 'movie' : 'series'}`,
+      { signal: ctrl.signal },
     );
     if (!res.ok) return null;
     return await res.json();
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

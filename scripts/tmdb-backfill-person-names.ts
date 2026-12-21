@@ -26,14 +26,18 @@ const argv = process.argv.slice(2);
 const argVal = (n: string) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : undefined);
 const APPLY = argv.includes("--apply");
 const LIMIT = Number(argVal("--limit") ?? Infinity);
+if (!(LIMIT > 0)) {
+  console.error("[backfill-person-names] --limit 은 양수");
+  process.exit(1);
+}
 const limiter = new RateLimiter(Number(argVal("--rps") ?? "30"));
 const PAGE = 1000;
 
 async function main(): Promise<void> {
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  // 1) 원문 표기 감독 (id, 이름) 쌍 수집. 정규식은 PostgREST match(~) 로 DB 에서 1차 거름.
-  const pairs = new Map<number, string>();
+  // 1) 원문 표기 감독 id → 이름들 수집 (같은 사람이 표기 여럿일 수 있음). 정규식은 PostgREST match(~) 로 1차 거름.
+  const pairs = new Map<number, Set<string>>();
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await db
       .from("tmdb_metadata")
@@ -45,7 +49,10 @@ async function main(): Promise<void> {
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`pull 실패: ${error.message}`);
     for (const r of data ?? []) {
-      if (needsKoreanName(r.director)) pairs.set(r.director_tmdb_id as number, r.director as string);
+      if (!needsKoreanName(r.director)) continue;
+      const id = r.director_tmdb_id as number;
+      if (!pairs.has(id)) pairs.set(id, new Set());
+      pairs.get(id)!.add(r.director as string);
     }
     if ((data ?? []).length < PAGE) break;
   }
@@ -57,19 +64,22 @@ async function main(): Promise<void> {
   let rows = 0;
   const work = [...pairs].slice(0, LIMIT);
   await Promise.all(
-    work.map(async ([id, oldName]) => {
+    work.map(async ([id, oldNames]) => {
       try {
         const person = await tmdbGet({ tmdb_id: id, media_type: "person" }, "", limiter, TMDB_API_KEY!, "&append_to_response=translations");
-        const next = pickKoreanName(person, oldName);
-        if (next !== oldName) {
+        const [first] = oldNames;
+        const next = pickKoreanName(person, first);
+        if (next !== first) {
           changed++;
-          console.log(`${id}\t${oldName}\t→ ${next}`);
+          console.log(`${id}\t${[...oldNames].join("|")}\t→ ${next}`);
           if (APPLY) {
+            // media_type 포함 — 인덱스 (media_type, director_tmdb_id) 를 탄다.
             const { count, error } = await db
               .from("tmdb_metadata")
               .update({ director: next }, { count: "exact" })
+              .in("media_type", ["movie", "tv"])
               .eq("director_tmdb_id", id)
-              .eq("director", oldName);
+              .in("director", [...oldNames]);
             if (error) console.warn(`update 실패 ${id}: ${error.message}`);
             rows += count ?? 0;
           }

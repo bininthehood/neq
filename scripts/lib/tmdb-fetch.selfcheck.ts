@@ -31,5 +31,14 @@ void (async () => {
   assert.equal((out.cast as { name: string }[])[0].name, "박찬욱");
   assert.equal(urls.length, 1);
   assert.match(urls[0], /\/person\/7\?.*append_to_response=translations/);
+
+  // person 조회 실패(500 재시도 후에도) → 원래 이름 유지, 크롤은 실패하지 않음.
+  globalThis.fetch = (async () => new Response("{}", { status: 500 })) as typeof fetch;
+  const failed = await localizeCredits(
+    { crew: [{ id: 7, job: "Director", name: "坂本浩一" }], cast: [] },
+    new RateLimiter(1000),
+    "k",
+  );
+  assert.equal((failed.crew as { name: string }[])[0].name, "坂本浩一");
   console.log("tmdb-fetch selfcheck passed");
 })();

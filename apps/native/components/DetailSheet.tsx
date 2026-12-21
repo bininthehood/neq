@@ -1233,7 +1233,7 @@ export default function DetailSheet({
                       accessibilityHint="이 작품을 다시 추천하지 않아요"
                       testID="detail-hide-button"
                     >
-                        <Text style={styles.ctaHideText}>관심 없음</Text>
+                      <Text style={styles.ctaHideText}>관심 없음</Text>
                     </JellyPressable>
                   ) : null}
                   <JellyPressable
@@ -2101,7 +2101,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차)
+    // 배경 없음 — 바깥 CTA 캡슐 유리 위(유리 위 유리 금지, 2026-12-21)
     minHeight: 48,
   },
   // 2026-06-11 (build 21) — detail mode 의 공유 버튼. 라벨 제거, 아이콘만 + 44×44 square.
@@ -2114,7 +2114,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차)
+    // 배경 없음 — 바깥 CTA 캡슐 유리 위(유리 위 유리 금지, 2026-12-21)
   },
   // 관심 없음 — 저장(라임 primary) 옆 보조 버튼. 치우는 동작이라 라임·아쿠아 없이 중성 면.
   ctaHide: {
@@ -2123,7 +2123,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차)
+    // 배경 없음 — 바깥 CTA 캡슐 유리 위(유리 위 유리 금지, 2026-12-21)
   },
   ctaHideText: {
     color: colors.label,

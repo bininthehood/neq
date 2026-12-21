@@ -190,15 +190,19 @@ export async function backfillSavedGenres(
   return next;
 }
 
-/** 인물 이름 백필 1회 상한 — 저장 화면 진입마다 credits 호출이 몰리지 않게. 남은 건 다음 진입에. */
+/** 인물 이름 백필 1회 상한 — 큐 탭 진입마다 credits 호출이 몰리지 않게. 남은 건 다음 진입에. */
 const PERSON_NAME_BACKFILL_MAX = 20;
+/** 이미 credits 로 확인한 저장분(`type:tmdbId`) — 대체 표기가 없어도 다시 조회하지 않는다. */
+const PERSON_NAMES_CHECKED_KEY = 'neq_person_names_checked';
+
+const savedKey = (r: Recommendation) => `${r.type}:${r.tmdbId}`; // movie/tv id 공간 독립
 
 /**
  * 저장분 인물 이름 백필 (2026-12-21 큐 감독 테마 한자 표기).
  * 감독 이름이 한자·가나 등 원문 표기인 저장분만 credits(서버가 한글/영문 표기로 바꿔 줌)로 다시 받아
  * director·cast·*Member 를 교체하고 persist. 받은 이름이 그대로면(TMDB 에 대체 표기 없음) 원문 유지.
- *
- * ponytail: 대체 표기가 없는 인물은 매 진입 재조회 — 상한 20 으로 묶음. 늘면 '확인함' 표시를 둔다.
+ * 응답을 받은 항목은 확인함으로 남겨 재조회하지 않고, 실패한 항목만 다음 진입에 다시 시도.
+ * 쓰기 직전에 저장 목록을 다시 읽어 그 사이 저장·해제를 덮어쓰지 않는다.
  * @returns 바뀐 저장분, 바뀐 게 없으면 null.
  */
 export async function backfillSavedPersonNames(
@@ -207,20 +211,26 @@ export async function backfillSavedPersonNames(
     type: Recommendation['type'],
   ) => Promise<{ directorMember: CastMember | null; castMembers: CastMember[] } | null>,
 ): Promise<SavedItem[] | null> {
-  const saved = await getSaved();
-  const targets = saved
-    .filter((s) => needsKoreanName(s.recommendation.director))
+  const checked = new Set(await safeGet<string[]>(PERSON_NAMES_CHECKED_KEY, []));
+  const targets = (await getSaved())
+    .filter((s) => needsKoreanName(s.recommendation.director) && !checked.has(savedKey(s.recommendation)))
     .slice(0, PERSON_NAME_BACKFILL_MAX);
   if (targets.length === 0) return null;
 
-  const results = new Map(
-    await Promise.all(
-      targets.map(async (s) => [s.recommendation.tmdbId, await fetcher(s.recommendation.tmdbId, s.recommendation.type).catch(() => null)] as const),
-    ),
+  const results = new Map<string, { directorMember: CastMember | null; castMembers: CastMember[] }>();
+  await Promise.all(
+    targets.map(async (s) => {
+      const r = await fetcher(s.recommendation.tmdbId, s.recommendation.type).catch(() => null);
+      if (r) results.set(savedKey(s.recommendation), r);
+    }),
   );
+  if (results.size === 0) return null;
+  for (const k of results.keys()) checked.add(k);
+  await AsyncStorage.setItem(PERSON_NAMES_CHECKED_KEY, JSON.stringify([...checked]));
+
   let changed = false;
-  const next = saved.map((s) => {
-    const r = results.get(s.recommendation.tmdbId);
+  const next = (await getSaved()).map((s) => {
+    const r = results.get(savedKey(s.recommendation));
     const dm = r?.directorMember;
     if (!r || !dm || dm.name === s.recommendation.director) return s;
     changed = true;

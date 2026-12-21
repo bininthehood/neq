@@ -32,11 +32,53 @@ describe('backfillSavedPersonNames', () => {
     expect((await getSaved())[0].recommendation.director).toBe('Koichi Sakamoto');
   });
 
-  it('대상 없음·실패·이름 그대로면 null (persist 없음)', async () => {
+  it('대상 없음·전부 실패·이름 그대로면 null (저장 목록 쓰기 없음)', async () => {
     await seed([{ recommendation: rec(1, '박찬욱'), savedAt: 1 }]);
     expect(await backfillSavedPersonNames(async () => { throw new Error('x'); })).toBeNull();
     await seed([{ recommendation: rec(1, '坂本浩一'), savedAt: 1 }]);
     expect(await backfillSavedPersonNames(async () => null)).toBeNull();
     expect(await backfillSavedPersonNames(async () => ({ directorMember: member('坂本浩一'), castMembers: [] }))).toBeNull();
+  });
+
+  it('실패한 항목만 남고 성공한 항목은 교체 — 응답 받은 항목은 재조회 안 함', async () => {
+    await seed([
+      { recommendation: rec(1, '坂本浩一'), savedAt: 1 },
+      { recommendation: rec(2, '是枝裕和'), savedAt: 2 },
+    ]);
+    const asked: number[] = [];
+    const out = await backfillSavedPersonNames(async (id) => {
+      asked.push(id);
+      if (id === 1) throw new Error('x');
+      return { directorMember: member('고레에다 히로카즈'), castMembers: [] };
+    });
+    expect(out![0].recommendation.director).toBe('坂本浩一');
+    expect(out![1].recommendation.director).toBe('고레에다 히로카즈');
+    expect(out![1].recommendation.cast).toEqual(['坂本']); // castMembers 비면 기존 cast 유지
+    asked.length = 0;
+    await backfillSavedPersonNames(async (id) => { asked.push(id); return null; });
+    expect(asked).toEqual([1]); // 실패했던 1 만 재시도
+  });
+
+  it('조회 중 저장·해제를 덮어쓰지 않음', async () => {
+    await seed([{ recommendation: rec(1, '坂本浩一'), savedAt: 1 }]);
+    const out = await backfillSavedPersonNames(async () => {
+      await seed([
+        { recommendation: rec(1, '坂本浩一'), savedAt: 1 },
+        { recommendation: rec(3, '봉준호'), savedAt: 3 }, // 조회 사이에 새로 저장
+      ]);
+      return { directorMember: member('Koichi Sakamoto'), castMembers: [] };
+    });
+    expect(out!.map((s) => s.recommendation.tmdbId)).toEqual([1, 3]);
+    expect((await getSaved())[1].recommendation.director).toBe('봉준호');
+  });
+
+  it('movie·series 같은 tmdbId 는 따로 취급', async () => {
+    await seed([
+      { recommendation: rec(1, '坂本浩一'), savedAt: 1 },
+      { recommendation: { ...rec(1, '박찬욱'), type: 'series' }, savedAt: 2 },
+    ]);
+    const out = await backfillSavedPersonNames(async () => ({ directorMember: member('Koichi Sakamoto'), castMembers: [] }));
+    expect(out![0].recommendation.director).toBe('Koichi Sakamoto');
+    expect(out![1].recommendation.director).toBe('박찬욱');
   });
 });
