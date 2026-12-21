@@ -1,5 +1,5 @@
 import { createApiClient } from '@neq/core';
-import type { Recommendation, RecommendFilter } from '@neq/core';
+import type { CastMember, Recommendation, RecommendFilter } from '@neq/core';
 // expo/fetch — Hermes 환경에서 `response.body.getReader()` 지원 보장.
 // 기본 RN fetch 는 body 가 ReadableStream 이 아니라 string 으로 전체 받음 (streaming 미작동).
 // 일반 (non-streaming) 호출은 기본 fetch 그대로 사용 — 영향 최소화.
@@ -610,6 +610,27 @@ const GENRE_CHUNK = 200; // route 의 .slice(0,200) 상한과 정합.
  *
  * @returns { [tmdbId]: number[] }. 에러/미매칭 id 는 결과에서 빠짐 (호출자가 skip).
  */
+/** 작품 credits (서버가 원문 표기 이름을 한글/영문 표기로 바꿔 줌). 실패 시 null. */
+export async function fetchCredits(
+  tmdbId: number,
+  type: 'movie' | 'series' | 'variety',
+): Promise<{ directorMember: CastMember | null; castMembers: CastMember[] } | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(
+      `${env.API_BASE_URL}/api/tmdb/credits?id=${tmdbId}&type=${type === 'movie' ? 'movie' : 'series'}`,
+      { signal: ctrl.signal },
+    );
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * 입고 알림 프로브 — 타국(US/JP/GB) 구독 가용성 조회 (web /api/tmdb/foreign-availability).
  * 실패/타임아웃/미가용 시 빈 배열 (호출자가 pill 없이 버튼만 노출).

@@ -1,5 +1,6 @@
 import { getTmdbApiKey } from "./env";
 import { isSubscriptionProvider, OTT_OPTIONS } from "./discover-types";
+import { needsKoreanName, pickKoreanName } from "@neq/core";
 
 // 모듈 평가 시 1회만 평가. tmdb.ts 사용처는 모두 server-side
 // (API routes / Server Components) 라 안전.
@@ -329,24 +330,48 @@ export async function getCredits(
     crew.find((c) => c.department === "Directing") ??
     null;
 
-  const director = directorCrew?.name ?? null;
+  // 한자·가나 등 원문 표기는 person 조회로 한글/영문 표기를 찾는다 (packages/core person-name 규칙).
+  const castRaw: CastMemberRaw[] = (data.cast ?? []).slice(0, 4);
+  const names = new Map<number, string>();
+  await Promise.all(
+    [directorCrew, ...castRaw].map(async (p) => {
+      if (p) names.set(p.id, await localizePersonName(p.id, p.name));
+    }),
+  );
+  const nameOf = (p: { id: number; name: string }) => names.get(p.id) ?? p.name;
+
+  const director = directorCrew ? nameOf(directorCrew) : null;
   const directorMember = directorCrew
     ? {
-        name: directorCrew.name,
+        name: nameOf(directorCrew),
         tmdbId: directorCrew.id,
         profileUrl: posterUrl(directorCrew.profile_path ?? null, "w185"),
       }
     : null;
 
-  const castRaw: CastMemberRaw[] = (data.cast ?? []).slice(0, 4);
-  const cast = castRaw.map((c) => c.name);
+  const cast = castRaw.map(nameOf);
   const castMembers = castRaw.map((c) => ({
-    name: c.name,
+    name: nameOf(c),
     tmdbId: c.id,
     profileUrl: posterUrl(c.profile_path ?? null, "w185"),
   }));
 
   return { director, cast, directorMember, castMembers };
+}
+
+/** 원문 표기(한자·가나 등) 이름만 person 조회 — 한글이거나 라틴이면 호출 0. 실패 시 원래 이름. */
+export async function localizePersonName(id: number, name: string): Promise<string> {
+  if (!needsKoreanName(name)) return name;
+  try {
+    const res = await fetch(
+      `${BASE}/person/${id}?api_key=${API_KEY}&language=ko-KR&append_to_response=translations`,
+      { next: { revalidate: 60 * 60 * 24 * 30 } },
+    );
+    if (!res.ok) return name;
+    return pickKoreanName(await res.json(), name);
+  } catch {
+    return name;
+  }
 }
 
 export function posterUrl(path: string | null, size = "w500"): string | null {

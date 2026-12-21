@@ -4,7 +4,8 @@ import { Text } from '../../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
-import { getSaved } from '../../lib/store';
+import { backfillSavedPersonNames, getSaved } from '../../lib/store';
+import { fetchCredits } from '../../lib/api';
 import { track } from '../../lib/analytics';
 import { setPendingMixSeed } from '../../lib/mix-bridge';
 import {
@@ -76,6 +77,12 @@ export default function MixScreen() {
         setSaved(items);
         setLoaded(true);
         track('mix_tab_viewed', { saved_count: items.length });
+        // 감독 테마 이름 — 한자·가나 원문 표기 저장분만 credits 로 한글/영문 표기 교체(없으면 no-op).
+        void backfillSavedPersonNames(fetchCredits)
+          .then((next) => {
+            if (!cancelled && next) setSaved(next);
+          })
+          .catch(() => {});
       });
       void loadStartThemes().then((themes) => {
         if (cancelled) return;

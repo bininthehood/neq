@@ -55,8 +55,12 @@ import { colors, radius, spacing, shadowsNative, useThemeColors } from '../lib/t
 import { track } from '../lib/analytics';
 import { env, isArrivalProbeEnabled } from '../lib/env';
 import { isSaved, toggleSaved } from '../lib/store';
+import { TAB_BAR_BOTTOM } from '../lib/tab-bar';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+// 하단 CTA 유리 캡슐 — 안쪽 버튼(48, 반경 full) + 패딩 8 → 반경 32 동심.
+const CTA_CAPSULE_PAD = 8;
+const CTA_CAPSULE_RADIUS = 24 + CTA_CAPSULE_PAD;
 // PR2 (2026-06-01) — 풀스크린 Modal 전환. swipe-down dismiss 임계는 화면 높이의 30%.
 const CLOSE_THRESHOLD = SCREEN_HEIGHT * 0.25;
 // Hero 440px 캡 + 화면 52% 동적 캡 (C3 명세). iPhone SE (667px) 에서 75% 점유 회피 →
@@ -758,9 +762,8 @@ export default function DetailSheet({
     rec.type === 'series' ? '시리즈' : rec.type === 'variety' ? '예능' : '영화';
   // 표시용 provider — allowlist + subscription (구 저장 스냅샷의 Crunchyroll 류 치유).
   const watchProviders = displayProviders(rec.providers);
-  // sticky CTA 높이 추정 — mode 무관 2버튼 row (amber save/unsave + ghost share/추천 더 보기).
-  // 2026-06-10 (Phase C #4) — detail/share 분기 통합 후 56+inset+24 단일 식.
-  const stickyCtaHeight = 56 + insets.bottom + 24;
+  // 떠 있는 CTA 캡슐이 가리는 높이 — 캡슐(8+48+8) + 아래 띄움 + 본문과 숨 쉴 간격 24.
+  const stickyCtaHeight = 64 + TAB_BAR_BOTTOM + 24;
 
   // 2026-06-04 (P0-#1 fix) — mode='share' 는 Modal 을 우회하고 풀스크린 View 로 직접 렌더.
   //
@@ -1171,13 +1174,13 @@ export default function DetailSheet({
                 share mode (UL 진입): amber save/unsave (flex 1) + ghost "추천 더 보기" (flex 1, 라벨).
                 PWA DetailSheet L222~277 정합 (PWA 도 detail mode 에서 공유 버튼은 px-4 square + sr-only 라벨).
                 anti-slop #13: Save 는 amber 카운트 제외 (DESIGN.md L37). */}
+            {/* 2026-12-21 제임스 — 바닥에 붙은 바 → 탭바처럼 좌우·아래가 떠 있는 유리 캡슐.
+                캡슐 자체가 유리 한 장이라 안쪽 보조 버튼은 유리를 따로 깔지 않는다(유리 위 유리 방지). */}
             <View
               pointerEvents="box-none"
-              style={[
-                styles.stickyCta,
-                { paddingBottom: insets.bottom + spacing.md },
-              ]}
+              style={[styles.stickyCta, { bottom: TAB_BAR_BOTTOM }]}
             >
+              <GlassSurface radius={CTA_CAPSULE_RADIUS} />
               <View style={styles.shareCtaRow}>
                 <JellyPressable
                   style={[
@@ -1217,7 +1220,6 @@ export default function DetailSheet({
                     accessibilityRole="button"
                     accessibilityLabel="추천 더 보기"
                   >
-                    <GlassSurface radius={24} />
                     <Text style={styles.ctaGhostText}>추천 더 보기</Text>
                   </JellyPressable>
                 ) : (
@@ -1231,7 +1233,6 @@ export default function DetailSheet({
                       accessibilityHint="이 작품을 다시 추천하지 않아요"
                       testID="detail-hide-button"
                     >
-                      <GlassSurface radius={24} />
                       <Text style={styles.ctaHideText}>관심 없음</Text>
                     </JellyPressable>
                   ) : null}
@@ -1241,7 +1242,6 @@ export default function DetailSheet({
                     accessibilityRole="button"
                     accessibilityLabel={`${rec.title} 공유하기`}
                   >
-                    <GlassSurface radius={24} />
                     <IconShare size={16} color={colors.label} />
                   </JellyPressable>
                   </>
@@ -2056,16 +2056,13 @@ const styles = StyleSheet.create({
     fontFamily: fontsV2.bodySemi,
   },
   // PR2 — sticky bottom CTA 컨테이너. mode='detail' = ghost 공유 1개, mode='share' = amber + ghost 2개.
+  // 2026-12-21 — 떠 있는 유리 캡슐(탭바와 같은 좌우 16·아래 TAB_BAR_BOTTOM). 반경 = 안쪽 버튼 반경 + 패딩(동심).
   stickyCta: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: 22,
-    paddingTop: spacing.sm,
-    backgroundColor: colors.bg,
-    borderTopWidth: 0.5,
-    borderTopColor: colors.borderSubtle,
+    left: 16,
+    right: 16,
+    padding: CTA_CAPSULE_PAD,
+    borderRadius: CTA_CAPSULE_RADIUS,
   },
   // 2026-06-10 (Phase C #4) — sticky CTA row. amber save/unsave + ghost share/추천 더 보기 풀폭 2버튼.
   // PWA DetailSheet L222~277 정합. share/detail mode 통합.
@@ -2104,7 +2101,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차)
+    // 배경 없음 — 바깥 CTA 캡슐 유리 위(유리 위 유리 금지, 2026-12-21)
     minHeight: 48,
   },
   // 2026-06-11 (build 21) — detail mode 의 공유 버튼. 라벨 제거, 아이콘만 + 44×44 square.
@@ -2117,7 +2114,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차)
+    // 배경 없음 — 바깥 CTA 캡슐 유리 위(유리 위 유리 금지, 2026-12-21)
   },
   // 관심 없음 — 저장(라임 primary) 옆 보조 버튼. 치우는 동작이라 라임·아쿠아 없이 중성 면.
   ctaHide: {
@@ -2126,7 +2123,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    // 배경은 GlassSurface(clear, 2026-12-02 유리 2차)
+    // 배경 없음 — 바깥 CTA 캡슐 유리 위(유리 위 유리 금지, 2026-12-21)
   },
   ctaHideText: {
     color: colors.label,

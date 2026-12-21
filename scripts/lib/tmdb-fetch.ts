@@ -10,6 +10,8 @@
  * 작성: 2026-04-28 (Day 19) — recommend.ts와 동일 구조 보장 + 중복 제거
  */
 
+import { needsKoreanName, pickKoreanName } from "../../packages/core/src/person-name";
+
 export type MediaType = "movie" | "tv";
 
 export type MetadataRow = {
@@ -82,13 +84,14 @@ export function sleep(ms: number): Promise<void> {
  * 영구 실패는 throw (호출 측이 실패 처리).
  */
 export async function tmdbGet(
-  row: { tmdb_id: number; media_type: MediaType },
+  row: { tmdb_id: number; media_type: MediaType | "person" },
   path: string,
   limiter: RateLimiter,
   apiKey: string,
+  query = "",
 ): Promise<Record<string, unknown>> {
   await limiter.acquire();
-  const url = `https://api.themoviedb.org/3/${row.media_type}/${row.tmdb_id}${path}?api_key=${apiKey}&language=ko-KR`;
+  const url = `https://api.themoviedb.org/3/${row.media_type}/${row.tmdb_id}${path}?api_key=${apiKey}&language=ko-KR${query}`;
   const res = await fetch(url);
   if (!res.ok) {
     if (res.status === 404) throw new TmdbNotFoundError(`TMDB ${path || "/detail"} 404`);
@@ -115,7 +118,53 @@ export async function fetchMetadata(
     tmdbGet(row, "/credits", limiter, apiKey),
     tmdbGet(row, "/watch/providers", limiter, apiKey),
   ]);
-  return mapToMetadataRow(row, detail, credits, providers, now);
+  return mapToMetadataRow(row, detail, await localizeCredits(credits, limiter, apiKey), providers, now);
+}
+
+/**
+ * credits 의 감독·출연(상위 10) 중 한자·가나 등 원문 표기 이름을 person 조회로 한글/영문 표기로 바꾼다
+ * (규칙: packages/core/src/person-name.ts). 대상 인물만 추가 호출 — 한국·영미권 작품은 0콜.
+ * 조회 실패 시 원래 이름 유지 (크롤 실패로 번지지 않게).
+ */
+export async function localizeCredits(
+  credits: Record<string, unknown>,
+  limiter: RateLimiter,
+  apiKey: string,
+): Promise<Record<string, unknown>> {
+  type P = { id?: number; name?: string; job?: string; department?: string };
+  const crew = (credits.crew ?? []) as P[];
+  const cast = ((credits.cast ?? []) as P[]).slice(0, 10);
+  const director =
+    crew.find((c) => c.job === "Director") ?? crew.find((c) => c.department === "Directing");
+  const targets = [director, ...cast].filter(
+    (p): p is P & { id: number; name: string } =>
+      typeof p?.id === "number" && needsKoreanName(p.name),
+  );
+  if (targets.length === 0) return credits;
+  const names = new Map<number, string>();
+  await Promise.all(
+    [...new Map(targets.map((p) => [p.id, p])).values()].map(async (p) => {
+      try {
+        const person = await tmdbGet(
+          { tmdb_id: p.id, media_type: "person" },
+          "",
+          limiter,
+          apiKey,
+          "&append_to_response=translations",
+        );
+        names.set(p.id, pickKoreanName(person, p.name));
+      } catch {
+        /* 원래 이름 유지 */
+      }
+    }),
+  );
+  const rename = (p: P) =>
+    typeof p.id === "number" && names.has(p.id) ? { ...p, name: names.get(p.id) } : p;
+  return {
+    ...credits,
+    crew: crew.map(rename),
+    cast: ((credits.cast ?? []) as P[]).map(rename),
+  };
 }
 
 /**
