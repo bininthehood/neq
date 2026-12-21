@@ -15,6 +15,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.neq.app",
+      "usesAppleSignIn": true,
       "buildNumber": "65",
       "icon": "./assets/neq.icon",
       "splash": {
@@ -92,6 +93,7 @@
         }
       ],
       "expo-secure-store",
+      "expo-apple-authentication",
       "expo-image",
       "expo-splash-screen",
       "expo-status-bar"

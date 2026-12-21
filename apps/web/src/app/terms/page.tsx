@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   description: "neq 의 서비스 이용약관 — 콘텐츠 출처, 사용자 책임, 면책 사항.",
 };
 
-const LAST_UPDATED = "2026-06-05";
+const LAST_UPDATED = "2026-12-14";
 
 export default function TermsOfServicePage() {
   return (
@@ -27,6 +27,16 @@ export default function TermsOfServicePage() {
         <p className="text-neutral-300">
           앱을 설치하고 사용하기 시작하면 본 약관과 개인정보처리방침에 동의한
           것으로 간주해요. 동의하지 않으면 앱을 사용하지 말아 주세요.
+        </p>
+      </section>
+
+      <section className="mb-8">
+        <h2 className="mb-2 text-lg font-semibold">2-1. 계정 (선택)</h2>
+        <p className="text-neutral-300">
+          로그인 없이 모든 기능을 쓸 수 있어요. iOS 앱에서 원하면 Apple 로 로그인해
+          저장한 작품과 시청 기록을 다른 기기에서 이어 볼 수 있어요. 프로필 → 계정에서
+          언제든 로그아웃하거나 계정을 삭제할 수 있고, 삭제하면 계정과 서버 데이터가
+          즉시 삭제돼요.
         </p>
       </section>
 

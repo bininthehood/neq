@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import { syncAll, shouldSync, setLastSyncTime, pushToServer } from '../lib/sync';
+import { syncAll, shouldSync, setLastSyncTime, pushToServer, withSyncLock } from '../lib/sync';
 
 export function useSync() {
   const syncing = useRef(false);
@@ -11,7 +11,7 @@ export function useSync() {
 
     syncing.current = true;
     try {
-      const result = await syncAll();
+      const result = await withSyncLock(syncAll);
       if (result.success) {
         await setLastSyncTime();
         if (result.pulled > 0 || result.pushed > 0) {
@@ -32,7 +32,7 @@ export function useSync() {
       if (state === 'active') {
         doSync();
       } else if (state === 'background') {
-        pushToServer()
+        withSyncLock(pushToServer)
           .then((r) => { if (r.success) setLastSyncTime(); })
           .catch((err) => console.error('[useSync] push on background failed:', err));
       }

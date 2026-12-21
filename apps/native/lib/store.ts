@@ -89,6 +89,11 @@ export async function addSaved(rec: Recommendation): Promise<void> {
   await AsyncStorage.setItem(SAVED_KEY, JSON.stringify(next));
 }
 
+/** 서버와 합친 결과로 통째 교체 — savedAt 보존 (addSaved 는 지금 시각을 찍는다). */
+export async function setSaved(items: SavedItem[]): Promise<void> {
+  await AsyncStorage.setItem(SAVED_KEY, JSON.stringify(items));
+}
+
 export async function removeSaved(tmdbId: number): Promise<void> {
   const saved = await getSaved();
   const next = saved.filter((s) => s.recommendation.tmdbId !== tmdbId);
@@ -788,7 +793,21 @@ async function consumeFirstOpenOnce(): Promise<'new' | 'existing' | null> {
   }
 }
 
+/** 서버에서 합친 결과로 통째 교체 — 시각(reportedAt)을 그대로 보존 (addWatchReport 는 지금 시각을 찍는다). */
+export async function setWatchReports(reports: WatchReport[]): Promise<void> {
+  await AsyncStorage.setItem(WATCH_REPORTS_KEY, JSON.stringify(reports));
+}
+
 // ---------- reset ----------
+
+/**
+ * 로그아웃 — 계정과 동기화되는 목록만 비운다 (계정 데이터는 서버에 남음).
+ * 보관함(neq_archived)은 저장 목록의 tmdbId 표시라 함께 비운다 — 남기면 로그아웃 뒤 같은 작품을
+ * 저장하는 순간 보관함으로 숨겨진다. 페르소나·'관심 없음' 숨김·취향/OTT 는 기기 설정이라 그대로 둔다.
+ */
+export async function clearAccountSyncedData(): Promise<void> {
+  await AsyncStorage.multiRemove([SAVED_KEY, WATCH_REPORTS_KEY, ARCHIVE_KEY]);
+}
 
 export async function clearAllUserData(): Promise<void> {
   await AsyncStorage.multiRemove([

@@ -3,10 +3,10 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "개인정보처리방침 — neq",
   description:
-    "neq 는 익명 사용자 식별만 사용하며 개인 식별 정보를 수집하지 않아요.",
+    "neq 는 기본으로 익명 사용자 식별만 사용하고, 선택형 Apple 로그인 때도 이름·이메일은 받지 않아요.",
 };
 
-const LAST_UPDATED = "2026-12-04";
+const LAST_UPDATED = "2026-12-14";
 
 export default function PrivacyPolicyPage() {
   return (
@@ -21,11 +21,12 @@ export default function PrivacyPolicyPage() {
       <section className="mb-8">
         <h2 className="mb-2 text-lg font-semibold">1. 한눈에 보기</h2>
         <ul className="ml-4 list-disc space-y-1">
-          <li>회원가입 없음 — 익명 사용자 식별자만 사용해요.</li>
-          <li>개인을 식별할 수 있는 정보 (이름·이메일·전화번호 등) 는 수집하지 않아요.</li>
+          <li>로그인 없이 모든 기능을 쓸 수 있어요 — 기본은 익명 사용자 식별자만 사용해요.</li>
+          <li>iOS 앱에서 원하면 Apple 로 로그인할 수 있어요 (선택). 이때도 Apple 이 앱마다 따로 발급하는 사용자 식별자만 받고, 이름·이메일은 요청하지 않아요.</li>
+          <li>이름·이메일·전화번호 등 연락처 정보는 수집하지 않아요.</li>
           <li>광고·마케팅·제3자 트래킹 목적의 데이터 전송이 없어요.</li>
           <li>품질 개선을 위해 서비스 이용 화면을 기록할 수 있어요 — 입력한 글자와 이미지는 가려서 기록해요.</li>
-          <li>저장된 취향 데이터는 디바이스 reset 또는 앱 삭제로 즉시 폐기할 수 있어요.</li>
+          <li>저장된 취향 데이터는 디바이스 reset 또는 앱 삭제로 즉시 폐기할 수 있어요. 로그인한 경우 앱 안 “계정 삭제” 로 계정과 서버 데이터를 즉시 삭제할 수 있어요.</li>
         </ul>
       </section>
 
@@ -39,6 +40,12 @@ export default function PrivacyPolicyPage() {
           PostHog 분석 도구가 생성하는 익명 디바이스 ID (distinct_id). 사용자
           이름·이메일과 연결되지 않아요.
         </p>
+        <h3 className="mb-1 mt-3 font-medium">2.1-2 계정 식별자 (선택 — Apple 로 로그인한 경우만)</h3>
+        <p className="mb-2 text-neutral-300">
+          Apple 이 neq 앱에만 쓰도록 발급하는 사용자 식별자 (sub). 저장한 작품과
+          시청 기록을 다른 기기에서 이어 보기 위해 계정과 연결돼요. 이름·이메일은
+          요청하지 않아요.
+        </p>
         <h3 className="mb-1 mt-3 font-medium">2.2 사용 데이터 (Usage Data)</h3>
         <p className="mb-2 text-neutral-300">
           앱 안에서 발생하는 동작 이벤트 (추천 요청, 카드 스와이프, 작품 저장, 화면
@@ -47,7 +54,8 @@ export default function PrivacyPolicyPage() {
         <h3 className="mb-1 mt-3 font-medium">2.3 사용자 콘텐츠 (User Content)</h3>
         <p className="mb-2 text-neutral-300">
           사용자가 직접 입력한 취향 데이터 — 선호 장르, 즐겨찾는 작품, 시청 리포트,
-          취향 설문 응답. 디바이스 단위로 익명 저장되며 다른 사용자와 공유되지
+          취향 설문 응답. 기본은 디바이스 단위로 익명 저장되고, Apple 로 로그인하면
+          저장한 작품·시청 기록·취향 설정이 계정에 연결돼요. 다른 사용자와 공유되지
           않아요.
         </p>
         <h3 className="mb-1 mt-3 font-medium">2.4 수집하지 않는 데이터</h3>
@@ -69,6 +77,7 @@ export default function PrivacyPolicyPage() {
         <ul className="ml-4 list-disc space-y-1 text-neutral-300">
           <li>매일 한 작품 큐레이션 추천을 사용자 취향에 맞게 생성</li>
           <li>저장·아카이브·시청 리포트 등 앱 기능 동작</li>
+          <li>로그인한 경우 다른 기기에서 저장 목록·시청 기록 이어 보기</li>
           <li>버그·크래시 진단과 서비스 안정성 개선</li>
           <li>추천 품질 측정과 알고리즘 개선 (집계 통계 기반)</li>
         </ul>
@@ -94,8 +103,13 @@ export default function PrivacyPolicyPage() {
             분석 위탁.
           </li>
           <li>
-            <strong className="text-neutral-100">Supabase</strong> — 익명 사용자
-            데이터 (취향·저장) 보관 위탁. 디바이스 단위 격리.
+            <strong className="text-neutral-100">Supabase</strong> — 사용자
+            데이터 (취향·저장) 와 로그인 계정 식별자 보관 위탁. 사용자 단위 격리.
+          </li>
+          <li>
+            <strong className="text-neutral-100">Apple</strong> — Apple 로 로그인 (선택)
+            인증 제공. neq 는 Apple 로부터 사용자 식별자만 받고, 계정 삭제 시 Apple
+            로그인 연결도 해제 (토큰 철회) 해요.
           </li>
           <li>
             <strong className="text-neutral-100">Vercel</strong> — 웹/API 서버 호스팅
@@ -139,7 +153,7 @@ export default function PrivacyPolicyPage() {
               <tr className="border-b border-neutral-900">
                 <td className="py-2 pr-3">Supabase Inc.</td>
                 <td className="py-2 pr-3">미국</td>
-                <td className="py-2 pr-3">익명 사용자 콘텐츠 (취향·저장)</td>
+                <td className="py-2 pr-3">사용자 콘텐츠 (취향·저장), Apple 계정 식별자 (로그인 시)</td>
                 <td className="py-2 pr-3">HTTPS 전송</td>
               </tr>
               <tr className="border-b border-neutral-900">
@@ -168,6 +182,7 @@ export default function PrivacyPolicyPage() {
         <h2 className="mb-2 text-lg font-semibold">6. 데이터 보존 기간</h2>
         <ul className="ml-4 list-disc space-y-1 text-neutral-300">
           <li>사용자 콘텐츠 (취향·저장): 디바이스에 영구 보관 — reset/삭제 즉시 폐기</li>
+          <li>로그인 계정 (Apple 식별자와 서버의 저장 목록·시청 기록·취향 설정): 계정 삭제 시 즉시 삭제. 로그아웃만 하면 다시 로그인할 수 있도록 서버에 남아요</li>
           <li>분석 이벤트 (PostHog): 1년 후 자동 삭제</li>
           <li>서비스 이용 화면 기록 (PostHog): 30일 후 자동 삭제</li>
           <li>서버 로그: 90일 후 자동 삭제</li>
@@ -177,10 +192,11 @@ export default function PrivacyPolicyPage() {
       <section className="mb-8">
         <h2 className="mb-2 text-lg font-semibold">7. 사용자 권리</h2>
         <p className="mb-3 text-neutral-300">
-          익명 사용자라 별도 인증 절차 없이 본인 디바이스 안에서 다음을 직접 할 수 있어요.
+          별도 인증 절차 없이 본인 디바이스 안에서 다음을 직접 할 수 있어요.
         </p>
         <ul className="ml-4 list-disc space-y-1 text-neutral-300">
           <li><strong>데이터 삭제</strong> — 프로필 → "모든 데이터 초기화" 또는 앱 삭제</li>
+          <li><strong>계정 삭제</strong> (로그인한 경우) — 프로필 → 계정 → “계정 삭제”. 계정과 서버 데이터를 즉시 삭제하고 Apple 로그인 연결도 해제해요</li>
           <li><strong>데이터 접근</strong> — 앱 안에서 저장·취향·시청 리포트 모두 직접 조회 가능</li>
           <li><strong>수정</strong> — 취향 언제든 재설정 가능</li>
           <li><strong>처리정지 요구</strong> — 아래 연락처로 요청 시 처리 정지 가능</li>
@@ -203,8 +219,8 @@ export default function PrivacyPolicyPage() {
       <section className="mb-8">
         <h2 className="mb-2 text-lg font-semibold">9. 보안</h2>
         <p className="text-neutral-300">
-          모든 데이터 전송은 HTTPS 로 암호화돼요. Supabase 의 익명 사용자 데이터는
-          Row Level Security (RLS) 로 디바이스 단위 격리해요. 운영 데이터 접근은
+          모든 데이터 전송은 HTTPS 로 암호화돼요. Supabase 의 사용자 데이터는
+          Row Level Security (RLS) 로 사용자 단위 격리해요. 운영 데이터 접근은
           최소 인원으로 제한하며, 위탁사 (Supabase / Vercel 등) 의 데이터센터
           물리적 보안 표준을 준수해요. 그럼에도 인터넷 전송의 완전한 보안은 보장할
           수 없어요.
