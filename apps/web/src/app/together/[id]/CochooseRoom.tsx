@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IconClose, IconHeart, IconShare } from "@/components/Icons";
 import { track } from "@/lib/analytics";
-import { appCtaHref, normalizeCochooseSource, type CochooseState, type DeckItem } from "@/lib/cochoose";
+import { appCtaHref, normalizeCochooseSource, shouldTrackOpened, type CochooseState, type DeckItem } from "@/lib/cochoose";
 
 interface Progress {
   i: number;
@@ -19,6 +19,7 @@ interface Progress {
   started: boolean;
   source: string;
   member: string; // 이 방에서의 익명 참여자 id
+  opened?: boolean; // cochoose_opened 보냄 (브라우저·방당 1회)
 }
 
 const POLL_MS = 4000;
@@ -122,7 +123,14 @@ export default function CochooseRoom({ id }: { id: string }) {
     /* eslint-disable-next-line react-hooks/set-state-in-effect -- 마운트 1회 localStorage 읽기 */
     save(p);
     call().then(
-      (s) => (!s.me && s.full ? setError("full") : setState(s)),
+      (s) => {
+        if (!s.me && s.full) return setError("full");
+        setState(s);
+        if (shouldTrackOpened(s, !!p.opened)) {
+          track("cochoose_opened", { room_id: id, role: "guest", source: p.source });
+          save({ ...p, opened: true });
+        }
+      },
       (e) => setError(typeof e === "string" ? (e as "full") : "unavailable"),
     );
   }, [id, call, save]);
@@ -187,7 +195,7 @@ export default function CochooseRoom({ id }: { id: string }) {
 
   const onShare = async (reinvite: boolean) => {
     if (!(await shareInvite(id))) return;
-    if (reinvite) track("cochoose_reinvited", props());
+    if (reinvite) track("cochoose_reinvited", props({ from: "waiting" }));
     if (!navigator.share) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -228,7 +236,12 @@ export default function CochooseRoom({ id }: { id: string }) {
           >
             neq 앱에서 더 고르기
           </a>
-          <Link href="/together" className={PRIMARY} style={{ background: "var(--surface-raised)", color: "var(--text-primary)" }}>
+          <Link
+            href="/together"
+            onClick={() => track("cochoose_reinvited", props({ from: "match" }))}
+            className={PRIMARY}
+            style={{ background: "var(--surface-raised)", color: "var(--text-primary)" }}
+          >
             다른 사람과 또 고르기
           </Link>
         </div>
