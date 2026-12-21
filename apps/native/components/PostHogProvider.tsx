@@ -14,6 +14,7 @@ import {
   PostHogProvider as RNPostHogProvider,
 } from 'posthog-react-native';
 import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { env } from '../lib/env';
@@ -31,6 +32,12 @@ function deviceIntl(): { locale: string | null; timeZone: string | null } {
     return { locale: null, timeZone: null };
   }
 }
+
+// 2026-12-21 — 로컬 Release 빌드(E2E·QA)도 내부로. 빌드 때 셸에서 EXPO_PUBLIC_INTERNAL_BUILD=1 을 주면 붙는다.
+// ponytail: production 채널(EAS 스토어 빌드·그 위 OTA)에선 값이 새어 들어와도 무시 — .env.local 에 남긴 채 eas update 해도 안전.
+const INTERNAL_BUILD =
+  __DEV__ ||
+  (process.env.EXPO_PUBLIC_INTERNAL_BUILD === '1' && Updates.channel !== 'production');
 
 interface Props {
   children: React.ReactNode;
@@ -76,9 +83,9 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
             $timezone: props.$timezone ?? intl.timeZone,
             // 정적 슈퍼 속성은 register 가 아니라 여기 — SDK 가 init 중 보내는 Application Installed/Updated/Opened
             // 에도 붙고, 저장된 register 값보다 우선한다 (enrichProperties: 공통 속성이 마지막).
-            // 내부 사용자 표시는 dev 빌드(__DEV__)만 확실히 판별된다 (스토어·TestFlight 는 같은 production 바이너리).
+            // 내부 사용자 표시는 dev 빌드·플래그 준 로컬 빌드(INTERNAL_BUILD)만 판별된다 (스토어·TestFlight 는 같은 production 바이너리 → 딥링크).
             // 네이티브 익명 사용자는 사람 프로필이 없어 사람 속성이 저장되지 않는다 → 모든 이벤트에 붙는 속성으로.
-            ...(__DEV__ ? { is_internal_build: true } : {}),
+            ...(INTERNAL_BUILD ? { is_internal_build: true } : {}),
             // 1.1.0 — 조작 체계(card_swiped down 의 뜻이 1.0.x 저장 → 이전 작품) + 온보딩 A안 (협의체 정의).
             gesture_scheme: GESTURE_SCHEME,
           };
@@ -87,7 +94,7 @@ export default function PostHogProvider({ children }: Props): React.ReactElement
         before_send: (e) => scrubExceptionEvent(e),
       });
       // 예전 버전은 effect 에서 register 해 기기에 저장됐다 → 스토어 빌드에선 남은 dev 표시를 지운다.
-      if (!__DEV__) ph.unregister('is_internal_build');
+      if (!INTERNAL_BUILD) ph.unregister('is_internal_build');
       // 2026-11-30 — 네이티브 JS 오류 수집 (1.1.0 출시 조건). 처리 안 된 오류·Promise 거부 → $exception.
       // 첫 렌더 오류도 잡도록 effect 가 아니라 생성 직후. 1회 가드는 installErrorCapture 안.
       installErrorCapture(ph, globalThis as never, __DEV__);

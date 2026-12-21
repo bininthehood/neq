@@ -68,6 +68,8 @@ const testFlightExtras: Partial<WebdriverIO.Capabilities> = isTestFlight
     }
   : {};
 
+const FIRST_RUN_SPECS = ['onboarding-a-2026-11-27', 'qa-first-session-2026-11-30'];
+
 export const config: Options.Testrunner = {
   runner: 'local',
   tsConfigPath: './tsconfig.json',
@@ -114,4 +116,21 @@ export const config: Options.Testrunner = {
   },
 
   outputDir: path.resolve('./e2e/_logs'),
+
+  // 2026-12-21 — E2E 실행을 PostHog 에서 내부로 표시 (숨은 딥링크, lib/internal-device).
+  // 빌드 종류(dev client·로컬 Release·TestFlight)와 무관. 스펙마다 세션 시작 직후 1번 — 앱이 꺼져 있으면
+  // 이 딥링크로 뜨고 "/" 로 redirect 하므로 스펙 흐름은 그대로. 표시는 AsyncStorage·SDK 에 남아 다음
+  // 실행부터 첫 이벤트에 붙고, person 속성 is_internal 이 표시 전 이벤트까지 묶는다.
+  // Expo Go 는 neko:// 를 못 받아 제외. 첫 실행 스펙도 제외 — 실제 첫 실행 흐름을 그대로 시험한다
+  // (로컬 빌드는 EXPO_PUBLIC_INTERNAL_BUILD=1 로 표시. TestFlight 대상에선 이 두 스펙은 표시 없음).
+  before: async (_caps, specs) => {
+    if (isExpoGo) return;
+    if (specs.some((s) => FIRST_RUN_SPECS.some((name) => s.includes(name)))) return;
+    try {
+      await browser.execute('mobile: deepLink', { url: 'neko://internal?key=neq-team', bundleId });
+      await browser.pause(1500);
+    } catch (err) {
+      console.warn(`내부 기기 표시 딥링크 실패: ${(err as Error).message}`);
+    }
+  },
 };

@@ -14,7 +14,8 @@
     "test:e2e:ios": "wdio run wdio.conf.ts",
     "test:e2e:ios:expo-go": "E2E_TARGET=expo-go wdio run wdio.conf.ts",
     "test:e2e:ios:testflight": "E2E_TARGET=testflight wdio run wdio.conf.ts",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "ios:release:internal": "EXPO_PUBLIC_INTERNAL_BUILD=1 expo run:ios --configuration Release"
   },
   "dependencies": {
     "@expo-google-fonts/fraunces": "^0.4.1",
