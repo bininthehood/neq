@@ -192,9 +192,10 @@ export type NekoEvent =
   | "waitlist_joined"              // country, services(쉼표 문자열), ct(glb-* | direct), is_internal
   // 같이 고르기 (웹 프로토타입, 2026-12-21) — 공통 속성 room_id, role(host|guest), source(들어온 utm_source)
   | "cochoose_created"             // 방 만듦 (host)
+  | "cochoose_opened"              // 초대 링크 첫 열람 (아직 멤버 아님·빈자리) — 브라우저·방당 1회, 1/8 기준 1 분모
   | "cochoose_joined"              // 초대받은 쪽이 방에 들어옴 (guest)
   | "cochoose_swiped"              // 카드 한 장 넘김 — swiped_count(지금까지 장 수), liked
   | "cochoose_completed"           // 20장 끝 — liked_count
   | "cochoose_match_shown"         // 겹친 작품 화면 — match_count
   | "cochoose_app_cta_clicked"     // 겹친 화면 '앱 받기'
-  | "cochoose_reinvited";          // 링크 다시 보내기 (복사·공유)
+  | "cochoose_reinvited";          // 다시 초대 — from: "waiting"(대기 화면 링크 재전송) | "match"(겹친 화면 '또 고르기')

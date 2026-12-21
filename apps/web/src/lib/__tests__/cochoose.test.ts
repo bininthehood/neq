@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { appCtaHref, computeMatches, isRoomId, newRoomId, normalizeCochooseSource, toState, validateLikes } from "../cochoose";
+import { appCtaHref, computeMatches, isRoomId, newRoomId, normalizeCochooseSource, shouldTrackOpened, toState, validateLikes } from "../cochoose";
 
 const deck = ["movie:1", "tv:1", "movie:2", "movie:3"].map((key) => ({ key, title: key, poster: null, year: "2026" }));
 const host = { member_id: "h", role: "host" as const, likes: ["movie:1", "tv:1", "movie:3"], completed_at: null as string | null };
@@ -47,4 +47,13 @@ describe("cochoose", () => {
   it("앱 받기 링크는 /go 출처 cochoose + 들어온 출처를 campaign 으로", () => {
     expect(appCtaHref("threads")).toBe("/go?utm_source=cochoose&utm_campaign=threads");
   });
+});
+
+describe("shouldTrackOpened", () => {
+  const base = { deck, me: null, full: false, partnerJoined: true, matches: null };
+  it("비멤버·빈자리 첫 열람이면 쏨", () => expect(shouldTrackOpened(base, false)).toBe(true));
+  it("이미 열었으면 다시 안 쏨", () => expect(shouldTrackOpened(base, true)).toBe(false));
+  it("만석이면 안 쏨", () => expect(shouldTrackOpened({ ...base, full: true }, false)).toBe(false));
+  it("이미 멤버(만든 사람 포함)면 안 쏨", () =>
+    expect(shouldTrackOpened({ ...base, me: { role: "host", done: false } }, false)).toBe(false));
 });

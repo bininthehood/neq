@@ -82,3 +82,8 @@ export function toState(deck: DeckItem[], members: CochooseMember[], memberId: s
     matches: bothDone ? computeMatches(deck, me!.likes, partner!.likes) : null,
   };
 }
+
+/** 초대 링크 첫 열람(cochoose_opened) — 아직 멤버가 아니고 빈자리가 있을 때, 브라우저·방당 1회. 만든 사람(이미 host)은 제외. */
+export function shouldTrackOpened(state: CochooseState, alreadyOpened: boolean): boolean {
+  return !alreadyOpened && !state.me && !state.full;
+}
