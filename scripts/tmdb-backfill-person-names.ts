@@ -6,7 +6,7 @@
  *   TMDB ko 번역 → 한글 별칭 → 로마자 이름의 한글 음역(LLM) → 로마자도 없으면 저장 안 함(화면에서 이름 숨김).
  * 서비스는 저장값만 읽는다 — 요청 시 음역 생성 없음. 이 스크립트를 다시 돌리면 표에 없는 감독만 처리(증분).
  *
- * 음역: OpenAI 배치 호출 (기본 gpt-5.5, --model). 결과는 --cache JSONL 에 쌓아 로컬·호스팅 두 번 적용해도
+ * 음역: 2026-12-21 결정으로 Claude 세션이 직접 음역한 파일을 --import 로 반영(LLM API 0). OpenAI 경로(gpt-5.5, --batch)는 남겨 둠. 결과는 --cache JSONL 에 쌓아 로컬·호스팅 두 번 적용해도
  *   LLM 은 한 번만 부른다. 근거·샘플 오역률: docs/person-name-transliteration.md
  *
  * 실행 (기본 dry-run — DB 쓰기 없음, LLM 결과만 캐시 파일에 남음):
@@ -16,7 +16,7 @@
  *     npx tsx scripts/tmdb-backfill-person-names.ts --apply   # 호스팅 (같은 --cache 재사용)
  * 전제: supabase/migrations/20261221_tmdb_person_names.sql 적용 (dry-run 은 표 없이도 동작).
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
@@ -26,8 +26,9 @@ import { koreanNameOrNull, pickHangulName, pickRomanName } from "../packages/cor
 
 const { url, key } = resolveBatchTarget(process.env);
 const { TMDB_API_KEY, OPENAI_API_KEY } = process.env;
-if (!TMDB_API_KEY || !OPENAI_API_KEY) {
-  console.error("[person-names] TMDB_API_KEY / OPENAI_API_KEY 누락");
+const NO_LLM = process.argv.includes("--export") || process.argv.includes("--import");
+if (!TMDB_API_KEY || (!OPENAI_API_KEY && !NO_LLM)) {
+  console.error("[person-names] TMDB_API_KEY / OPENAI_API_KEY(--export·--import 는 불필요) 누락");
   process.exit(1);
 }
 const argv = process.argv.slice(2);
@@ -39,6 +40,10 @@ const MODEL = argVal("--model") ?? "gpt-5.5";
 const CACHE = argVal("--cache") ?? join(homedir(), ".cache/neq/person-names-ko.jsonl");
 // --batch: OpenAI Batch API (50% 할인, 최대 24시간). 중간에 끊겨도 같은 명령을 다시 돌리면 이어서 기다린다.
 const BATCH = argv.includes("--batch");
+// --export <file>: 감독별 판단 단서(로마자·출생지·원문·ko/별칭)를 JSONL 로 쓰고 끝. LLM·DB 쓰기 없음.
+// --import <dir|file>: 외부에서 만든 음역 JSONL({id, roman, ko})을 캐시로 쓰고 LLM 은 부르지 않는다 (2026-12-21 — Claude 세션 직접 음역분).
+const EXPORT = argVal("--export");
+const IMPORT = argVal("--import");
 if (!(LIMIT > 0) || SAMPLE < 0 || (APPLY && SAMPLE)) {
   console.error("[person-names] --limit 은 양수, --sample 은 --apply 와 같이 못 씀");
   process.exit(1);
@@ -113,18 +118,37 @@ async function main(): Promise<void> {
     }),
   );
 
-  // 3) 음역 — 캐시에 없는 것만 LLM.
+  if (EXPORT) {
+    mkdirSync(dirname(EXPORT), { recursive: true });
+    const lines = out
+      .sort((a, b) => a.id - b.id)
+      .map((r) => JSON.stringify({ id: r.id, roman: r.source_name ?? null, birth: r.birth ?? null, mirror: r.old, ko: r.name_ko ?? null, source: r.source ?? null }));
+    writeFileSync(EXPORT, lines.join("\n") + "\n");
+    const need = out.filter((r) => !r.name_ko && r.source_name).length;
+    return console.log(`[person-names] export ${out.length}명 → ${EXPORT} (음역 필요 ${need})`);
+  }
+
+  // 3) 음역 — 캐시에 없는 것만 LLM (--import 면 LLM 없이 파일만).
   const cache = new Map<number, Cached>();
-  if (existsSync(CACHE)) {
-    for (const line of readFileSync(CACHE, "utf8").split("\n")) {
+  const cacheFiles = IMPORT
+    ? statSync(IMPORT).isDirectory()
+      ? readdirSync(IMPORT).filter((f) => f.endsWith(".jsonl")).sort().map((f) => join(IMPORT, f))
+      : [IMPORT]
+    : existsSync(CACHE) ? [CACHE] : [];
+  for (const file of cacheFiles) {
+    for (const line of readFileSync(file, "utf8").split("\n")) {
       try {
-        if (line) { const c = JSON.parse(line) as Cached; cache.set(c.id, c); }
+        if (line) {
+          const c = JSON.parse(line) as Cached;
+          const ko = validName(c.ko);
+          if (ko) cache.set(c.id, { ...c, ko, model: c.model ?? "claude" });
+        }
       } catch {
         /* 중단으로 반쯤 쓰인 줄 — 건너뛰고 다시 생성 */
       }
     }
   }
-  const todo = out.filter((r) => !r.name_ko && r.source_name && cache.get(r.id)?.roman !== r.source_name);
+  const todo = IMPORT ? [] : out.filter((r) => !r.name_ko && r.source_name && cache.get(r.id)?.roman !== r.source_name);
   const usage = { in: 0, out: 0 };
   mkdirSync(dirname(CACHE), { recursive: true });
   const chunks: Resolved[][] = [];
@@ -158,7 +182,7 @@ async function main(): Promise<void> {
   const [pi, po] = (PRICE[MODEL] ?? [NaN, NaN]).map((x) => (BATCH ? x / 2 : x));
   console.log(
     `[person-names] ko ${by("ko")} · alias ${by("alias")} · 음역 ${by("translit")} · 숨김 ${out.filter((r) => !r.name_ko).length}` +
-      ` · LLM ${MODEL} 토큰 in ${usage.in} / out ${usage.out} ≈ $${((usage.in * pi + usage.out * po) / 1e6).toFixed(4)}`,
+      (IMPORT ? ` · import ${IMPORT} (LLM 호출 없음)` : ` · LLM ${MODEL} 토큰 in ${usage.in} / out ${usage.out} ≈ $${((usage.in * pi + usage.out * po) / 1e6).toFixed(4)}`),
   );
   if (!APPLY) return console.log("[person-names] dry-run — DB 쓰기 없음");
 
