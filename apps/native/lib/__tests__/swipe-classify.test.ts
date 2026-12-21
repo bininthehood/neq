@@ -101,6 +101,13 @@ describe('왼쪽 = 큐 시작 버튼 노출 (2026-12-21)', () => {
     expect(settleReveal(false, -35, -1000, W)).toBe(true);
     expect(settleReveal(true, 35, 1000, W)).toBe(false);
   });
+  it('끈 방향과 반대 튕김은 튕김 방향을 따른다', () => {
+    expect(settleReveal(false, -100, 700, W)).toBe(false);
+    expect(settleReveal(true, 50, -700, W)).toBe(true);
+  });
+  it('폭 측정 전(0)엔 튕겨도 열리지 않는다', () => {
+    expect(settleReveal(false, -200, -2000, 0)).toBe(false);
+  });
 });
 
 describe('대각선·탭 충돌 없음', () => {

@@ -82,6 +82,8 @@ export function revealOffset(open: boolean, dx: number, revealW: number): number
 /** 손을 뗄 때 열린 채로 둘지. 빠른 튕김은 방향대로, 아니면 절반 넘게 밀렸는지. */
 export function settleReveal(open: boolean, dx: number, vx: number, revealW: number): boolean {
   'worklet';
+  if (revealW <= 0) return false; // 폭 측정 전엔 열지 않는다 (보이지 않는 열림 = 다음 탭 삼킴)
+  // 튕김은 끈 방향과 반대여도 튕김 방향을 따른다 (iOS 스와이프 액션과 같은 손맛)
   if (Math.abs(vx) > VELOCITY_THRESHOLD && Math.abs(dx) > VELOCITY_TRIGGER_DISTANCE) return vx < 0;
   return revealOffset(open, dx, revealW) < -revealW / 2;
 }
