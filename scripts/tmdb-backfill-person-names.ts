@@ -1,96 +1,228 @@
 /**
- * 감독 이름 한글 표기 백필 — 기존 tmdb_metadata.director 중 한자·가나 등 원문 표기를
- * packages/core/src/person-name.ts 규칙(ko 번역 → 한글 별칭 → en 번역 → 원문)으로 바꾼다.
+ * 감독 이름 한글 표기 일괄 생성 — tmdb_metadata.director 가 한글이 아닌 감독마다 최종 한글 이름을 정해
+ * tmdb_person_names 에 저장하고 그 감독 행의 director 를 바꾼다.
  *
- * 배경: 2026-12-21 제임스 피드백(큐 감독 테마 한자). 신규·갱신 행은 크롤(localizeCredits)이 처리,
- *   기존 행은 이 스크립트 1회. 실측: 감독 있는 81,732행 중 16,541행이 원문 표기.
- * 대상: director_tmdb_id 있는 행만 (person 조회에 id 필요). cast_names 는 id 가 없어 180일 갱신 크롤로 회수.
- * 멱등: 바뀐 이름은 한글/라틴이라 다음 실행 필터에서 빠진다.
+ * 순서 (packages/core/src/person-name.ts, 2026-12-21 제임스 결정):
+ *   TMDB ko 번역 → 한글 별칭 → 로마자 이름의 한글 음역(LLM) → 로마자도 없으면 저장 안 함(화면에서 이름 숨김).
+ * 서비스는 저장값만 읽는다 — 요청 시 음역 생성 없음. 이 스크립트를 다시 돌리면 표에 없는 감독만 처리(증분).
  *
- * 실행 (기본 dry-run — 쓰기 없이 바뀔 이름만 출력):
- *   TMDB_BATCH_TARGET=local MIRROR_SUPABASE_URL=... MIRROR_SUPABASE_SERVICE_ROLE_KEY=... TMDB_API_KEY=... \
- *     npx tsx scripts/tmdb-backfill-person-names.ts [--apply] [--limit N] [--rps 30]
+ * 음역: OpenAI 배치 호출 (기본 gpt-5.5, --model). 결과는 --cache JSONL 에 쌓아 로컬·호스팅 두 번 적용해도
+ *   LLM 은 한 번만 부른다. 근거·샘플 오역률: docs/person-name-transliteration.md
+ *
+ * 실행 (기본 dry-run — DB 쓰기 없음, LLM 결과만 캐시 파일에 남음):
+ *   node --env-file=apps/web/.env --import tsx scripts/local-tmdb-batch.ts person-names [--sample 30] [--limit N]
+ *   ... person-names --apply                       # 로컬 미러
+ *   TMDB_BATCH_TARGET=hosted MIRROR_SUPABASE_URL=... MIRROR_SUPABASE_SERVICE_ROLE_KEY=... TMDB_API_KEY=... OPENAI_API_KEY=... \
+ *     npx tsx scripts/tmdb-backfill-person-names.ts --apply   # 호스팅 (같은 --cache 재사용)
+ * 전제: supabase/migrations/20261221_tmdb_person_names.sql 적용 (dry-run 은 표 없이도 동작).
  */
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { resolveBatchTarget } from "./lib/batch-target";
 import { RateLimiter, tmdbGet } from "./lib/tmdb-fetch";
-import { needsKoreanName, pickKoreanName } from "../packages/core/src/person-name";
+import { koreanNameOrNull, pickHangulName, pickRomanName } from "../packages/core/src/person-name";
 
 const { url, key } = resolveBatchTarget(process.env);
-const TMDB_API_KEY = process.env.TMDB_API_KEY;
-if (!TMDB_API_KEY) {
-  console.error("[backfill-person-names] TMDB_API_KEY 누락");
+const { TMDB_API_KEY, OPENAI_API_KEY } = process.env;
+if (!TMDB_API_KEY || !OPENAI_API_KEY) {
+  console.error("[person-names] TMDB_API_KEY / OPENAI_API_KEY 누락");
   process.exit(1);
 }
 const argv = process.argv.slice(2);
 const argVal = (n: string) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : undefined);
 const APPLY = argv.includes("--apply");
+const SAMPLE = Number(argVal("--sample") ?? 0);
 const LIMIT = Number(argVal("--limit") ?? Infinity);
-if (!(LIMIT > 0)) {
-  console.error("[backfill-person-names] --limit 은 양수");
+const MODEL = argVal("--model") ?? "gpt-5.5";
+const CACHE = argVal("--cache") ?? join(homedir(), ".cache/neq/person-names-ko.jsonl");
+if (!(LIMIT > 0) || SAMPLE < 0 || (APPLY && SAMPLE)) {
+  console.error("[person-names] --limit 은 양수, --sample 은 --apply 와 같이 못 씀");
   process.exit(1);
 }
 const limiter = new RateLimiter(Number(argVal("--rps") ?? "30"));
 const PAGE = 1000;
+const CHUNK = 40;
+// USD / 1M tokens (2026-12 OpenAI 공시가). 비용 보고용.
+const PRICE: Record<string, [number, number]> = { "gpt-5.5": [5, 30], "gpt-4.1": [2, 8], "gpt-4.1-mini": [0.4, 1.6], "gpt-4o-mini": [0.15, 0.6], "gpt-4o": [2.5, 10] };
+
+type Resolved = { id: number; old: string[]; name_ko?: string; source?: "ko" | "alias" | "translit"; source_name?: string; birth?: string };
+type Cached = { id: number; model: string; roman: string; ko: string };
 
 async function main(): Promise<void> {
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  // 1) 원문 표기 감독 id → 이름들 수집 (같은 사람이 표기 여럿일 수 있음). 정규식은 PostgREST match(~) 로 1차 거름.
+  // 1) 한글이 아닌 감독 id → 표기들. 이미 표에 있는 감독은 뺀다(표 없으면 전부).
   const pairs = new Map<number, Set<string>>();
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await db
       .from("tmdb_metadata")
       .select("director_tmdb_id, director")
       .not("director_tmdb_id", "is", null)
-      .filter("director", "match", "[^\\u0000-\\u024F]")
+      .not("director", "match", "[가-힣]")
       .order("tmdb_id")
       .order("media_type")
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`pull 실패: ${error.message}`);
     for (const r of data ?? []) {
-      if (!needsKoreanName(r.director)) continue;
+      if (!r.director || koreanNameOrNull(r.director)) continue;
       const id = r.director_tmdb_id as number;
       if (!pairs.has(id)) pairs.set(id, new Set());
       pairs.get(id)!.add(r.director as string);
     }
     if ((data ?? []).length < PAGE) break;
   }
-  console.log(`[backfill-person-names] 대상 감독 ${pairs.size}명 apply=${APPLY}`);
+  const done = new Set<number>();
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db.from("tmdb_person_names").select("person_id").range(from, from + PAGE - 1);
+    if (error) {
+      console.log(`[person-names] tmdb_person_names 없음/조회 실패 — 전부 대상 (${error.message})`);
+      break;
+    }
+    for (const r of data ?? []) done.add(r.person_id as number);
+    if ((data ?? []).length < PAGE) break;
+  }
+  let work = [...pairs].filter(([id]) => !done.has(id));
+  console.log(`[person-names] 한글 아닌 감독 ${pairs.size}명 · 처리됨 ${done.size} · 대상 ${work.length} apply=${APPLY}`);
+  if (SAMPLE) work = shuffle(work).slice(0, SAMPLE);
+  work = work.slice(0, LIMIT);
 
-  // 2) 감독별 person 조회 → 바뀌면 그 감독 행 일괄 UPDATE.
-  let done = 0;
-  let changed = 0;
-  let rows = 0;
-  const work = [...pairs].slice(0, LIMIT);
+  // 2) person 조회 → ko 번역/한글 별칭, 없으면 로마자 이름을 음역 후보로.
+  const out: Resolved[] = [];
+  let fetched = 0;
   await Promise.all(
-    work.map(async ([id, oldNames]) => {
+    work.map(async ([id, names]) => {
+      const r: Resolved = { id, old: [...names] };
+      out.push(r);
       try {
-        const person = await tmdbGet({ tmdb_id: id, media_type: "person" }, "", limiter, TMDB_API_KEY!, "&append_to_response=translations");
-        const [first] = oldNames;
-        const next = pickKoreanName(person, first);
-        if (next !== first) {
-          changed++;
-          console.log(`${id}\t${[...oldNames].join("|")}\t→ ${next}`);
-          if (APPLY) {
-            // media_type 포함 — 인덱스 (media_type, director_tmdb_id) 를 탄다.
-            const { count, error } = await db
-              .from("tmdb_metadata")
-              .update({ director: next }, { count: "exact" })
-              .in("media_type", ["movie", "tv"])
-              .eq("director_tmdb_id", id)
-              .in("director", [...oldNames]);
-            if (error) console.warn(`update 실패 ${id}: ${error.message}`);
-            rows += count ?? 0;
-          }
-        }
+        const p = await tmdbGet({ tmdb_id: id, media_type: "person" }, "", limiter, TMDB_API_KEY!, "&append_to_response=translations");
+        r.birth = (p.place_of_birth as string | null) ?? undefined;
+        const hangul = pickHangulName(p);
+        if (hangul) Object.assign(r, { name_ko: hangul.name, source: hangul.source });
+        else r.source_name = pickRomanName(p);
       } catch (e) {
         console.warn(`person ${id} 실패: ${e}`);
       }
-      if (++done % 200 === 0) console.log(`  진행 ${done}/${work.length}`);
+      if (++fetched % 500 === 0) console.log(`  person ${fetched}/${work.length}`);
     }),
   );
-  console.log(`[backfill-person-names] 완료 조회 ${done} · 바뀜 ${changed}명${APPLY ? ` · 행 ${rows}` : " (dry-run, 쓰기 없음)"}`);
+
+  // 3) 음역 — 캐시에 없는 것만 LLM.
+  const cache = new Map<number, Cached>();
+  if (existsSync(CACHE)) {
+    for (const line of readFileSync(CACHE, "utf8").split("\n")) if (line) { const c = JSON.parse(line) as Cached; cache.set(c.id, c); }
+  }
+  const todo = out.filter((r) => !r.name_ko && r.source_name && cache.get(r.id)?.roman !== r.source_name);
+  const usage = { in: 0, out: 0 };
+  mkdirSync(dirname(CACHE), { recursive: true });
+  for (let i = 0; i < todo.length; i += CHUNK) {
+    const chunk = todo.slice(i, i + CHUNK);
+    const res = await transliterate(chunk, usage);
+    for (const r of chunk) {
+      const ko = koreanNameOrNull(res.get(r.id));
+      if (!ko) continue;
+      const c: Cached = { id: r.id, model: MODEL, roman: r.source_name!, ko };
+      cache.set(r.id, c);
+      appendFileSync(CACHE, JSON.stringify(c) + "\n");
+    }
+    console.log(`  음역 ${Math.min(i + CHUNK, todo.length)}/${todo.length}`);
+  }
+  for (const r of out) {
+    const c = cache.get(r.id);
+    if (!r.name_ko && r.source_name && c?.roman === r.source_name) Object.assign(r, { name_ko: c.ko, source: "translit" });
+  }
+
+  // 4) 출력
+  out.sort((a, b) => a.id - b.id);
+  if (SAMPLE) {
+    console.log("\n| person_id | 미러 표기 | 로마자 | 결과 | 출처 | 출생지 |\n|---|---|---|---|---|---|");
+    for (const r of out) console.log(`| ${r.id} | ${r.old.join(" / ")} | ${r.source_name ?? "—"} | ${r.name_ko ?? "(숨김)"} | ${r.source ?? "—"} | ${r.birth ?? "—"} |`);
+  } else {
+    for (const r of out) console.log(`${r.id}\t${r.old.join("|")}\t→ ${r.name_ko ?? "(숨김)"}\t${r.source ?? ""}`);
+  }
+  const by = (s?: string) => out.filter((r) => r.source === s).length;
+  const [pi, po] = PRICE[MODEL] ?? [NaN, NaN];
+  console.log(
+    `[person-names] ko ${by("ko")} · alias ${by("alias")} · 음역 ${by("translit")} · 숨김 ${out.filter((r) => !r.name_ko).length}` +
+      ` · LLM ${MODEL} 토큰 in ${usage.in} / out ${usage.out} ≈ $${((usage.in * pi + usage.out * po) / 1e6).toFixed(4)}`,
+  );
+  if (!APPLY) return console.log("[person-names] dry-run — DB 쓰기 없음");
+
+  // 5) 저장: 표 upsert → 그 감독 행 director 교체. 숨김(로마자 없음)은 저장 안 함 — 원문 유지, 화면이 숨긴다.
+  const rows = out.filter((r) => r.name_ko).map((r) => ({ person_id: r.id, name_ko: r.name_ko!, source: r.source!, source_name: r.source === "translit" ? r.source_name : null }));
+  for (let i = 0; i < rows.length; i += PAGE) {
+    const { error } = await db.from("tmdb_person_names").upsert(rows.slice(i, i + PAGE), { onConflict: "person_id" });
+    if (error) throw new Error(`tmdb_person_names upsert 실패: ${error.message}`);
+  }
+  let updated = 0;
+  let n = 0;
+  await Promise.all(
+    out.filter((r) => r.name_ko).map(async (r) => {
+      await limiter.acquire(); // DB 동시 요청 상한 겸용
+      const { count, error } = await db
+        .from("tmdb_metadata")
+        .update({ director: r.name_ko }, { count: "exact" })
+        .in("media_type", ["movie", "tv"]) // 인덱스 (media_type, director_tmdb_id)
+        .eq("director_tmdb_id", r.id)
+        .in("director", r.old);
+      if (error) console.warn(`update 실패 ${r.id}: ${error.message}`);
+      updated += count ?? 0;
+      if (++n % 1000 === 0) console.log(`  update ${n}/${rows.length}`);
+    }),
+  );
+  console.log(`[person-names] 저장 ${rows.length}명 · 행 ${updated}`);
+}
+
+const PROMPT = `너는 한국 영화 매체의 인명 표기 담당이다. 감독 이름(로마자)을 한글로 옮긴다.
+규칙:
+1. 국내 영화 매체·포털에서 널리 쓰는 표기가 있으면 그것을 쓴다 (예: Hayao Miyazaki → 미야자키 하야오, Wong Kar-wai → 왕가위, Christopher Nolan → 크리스토퍼 놀란).
+2. 없으면 국립국어원 외래어 표기법을 따른다. 출생지로 원어를 판단해 그 언어의 발음 기준으로 적는다 (프랑스인은 프랑스어, 독일인은 독일어 발음).
+3. 일본·중국·대만·홍콩·한국·베트남 인물은 성을 먼저 쓴다. 로마자가 '이름 성' 순서여도(예: Osamu Dezaki) 성을 앞으로 (데자키 오사무).
+4. 일본어는 표기법대로 어두 거센소리를 쓰지 않는다 (Tsutsumi → 쓰쓰미, Kato → 가토). 장음은 적지 않는다.
+5. 영어 이름이 앞에 붙은 홍콩·대만식 이름(예: Steve Chan Chi Fat)은 영어 이름과 성만 쓴다 (스티브 찬).
+6. 성과 이름 사이는 한 칸 띄운다. 이니셜은 로마자 그대로 둔다 (J.J. Abrams → J.J. 에이브럼스).
+7. 모든 입력에 답한다. 확신이 없어도 가장 그럴듯한 표기를 적는다.
+JSON 으로만 답한다: {"results":[{"id":<id>,"ko":"<한글>"}]}`;
+
+async function transliterate(chunk: Resolved[], usage: { in: number; out: number }): Promise<Map<number, string>> {
+  const input = chunk.map((r) => ({ id: r.id, name: r.source_name, birthplace: r.birth ?? null, original: r.old.find((o) => o !== r.source_name) ?? null }));
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${OPENAI_API_KEY}` },
+        body: JSON.stringify({
+          model: MODEL,
+          ...(MODEL.startsWith("gpt-4") ? { temperature: 0 } : {}), // 추론 모델은 temperature 미지원
+          response_format: { type: "json_object" },
+          messages: [{ role: "system", content: PROMPT }, { role: "user", content: JSON.stringify(input) }],
+        }),
+      });
+      if (!res.ok) throw new Error(`OpenAI ${res.status}`);
+      const j = (await res.json()) as { choices: { message: { content: string } }[]; usage: { prompt_tokens: number; completion_tokens: number } };
+      usage.in += j.usage.prompt_tokens;
+      usage.out += j.usage.completion_tokens;
+      const parsed = JSON.parse(j.choices[0].message.content) as { results?: { id: number; ko: string }[] };
+      return new Map((parsed.results ?? []).map((x) => [Number(x.id), String(x.ko ?? "").trim()]));
+    } catch (e) {
+      console.warn(`음역 재시도 ${attempt + 1}: ${e}`);
+      await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+    }
+  }
+  return new Map();
+}
+
+/** 결정적 셔플 — 샘플 재현용. */
+function shuffle<T>(a: T[]): T[] {
+  let s = 20261221;
+  const rnd = () => ((s = (s * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
 }
 
 main().catch((e) => {

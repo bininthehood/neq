@@ -208,6 +208,11 @@ describe('buildDirectorThemes', () => {
     expect(themes[0].subtitle).toBe('저장작 2편');
   });
 
+  it('한글 이름 없는 감독은 이름 없는 제목 (2026-12-21)', () => {
+    const themes = buildDirectorThemes([item(1, 100, { director: 'Osamu Dezaki' }), item(2, 200, { director: '出崎統' })]);
+    expect(themes.map((t) => t.title)).toEqual(['이 감독 큐', '이 감독 큐']);
+  });
+
   it('프로필 사진 — 최신작에 없어도 다른 저장작에서 확보, 전무하면 null', () => {
     const themes = buildDirectorThemes([
       // 옛 저장작만 profileUrl 보유 — 최신작(300) 은 미보유.

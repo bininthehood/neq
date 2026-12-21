@@ -6,7 +6,7 @@
  * 재사용한다. 장르/감독 테마는 해당 조건의 최신 저장작을 seed 로 쓰는 근사 —
  * 장르 전용 후보 검색(디스커버리 API)은 범위 밖 후속 과제.
  */
-import { getGenreLabels, TMDB_GENRE_NAMES_KO } from '@neq/core';
+import { getGenreLabels, koreanNameOrNull, TMDB_GENRE_NAMES_KO } from '@neq/core';
 import type { Recommendation, RelatedWork, SavedItem } from './types';
 import { dedupeMixItems } from './mix-utils';
 
@@ -137,7 +137,8 @@ export function buildDirectorThemes(saved: SavedItem[], max = MIX_THEME_DIRECTOR
       const seedItem = latestByDirector.get(director)!;
       return {
         kind: 'director' as const,
-        title: `${director} 큐`,
+        // 한글 이름이 없으면 이름 없는 문구 (2026-12-21 제임스 결정 — 영문·원문 숨김). 구분은 프로필 사진.
+        title: koreanNameOrNull(director) ? `${director} 큐` : '이 감독 큐',
         subtitle: `저장작 ${n}편`,
         seed: seedItem.recommendation,
         imageUrl: profileByDirector.get(director) ?? null,

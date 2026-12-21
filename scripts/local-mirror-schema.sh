@@ -34,6 +34,7 @@ files=(
   supabase/migrations/20260818_tmdb_catalog_slim.sql
   supabase/local-mirror-indexes.sql
   supabase/migrations/20260818_db_size_guard.sql
+  supabase/migrations/20261221_tmdb_person_names.sql
 )
 
 for file in "${files[@]}"; do

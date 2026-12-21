@@ -9,7 +9,7 @@ import {
 } from "@/lib/tmdb";
 import { supabaseMirror } from "@/lib/supabase-admin";
 import { parseEmbedding } from "@/lib/candidate-generation";
-import type { RelatedWork, RelatedWorksResponse } from "@neq/core";
+import { koreanNameOrNull, type RelatedWork, type RelatedWorksResponse } from "@neq/core";
 
 type MediaType = "movie" | "tv";
 
@@ -375,7 +375,8 @@ export async function GET(req: NextRequest) {
     collection,
     recommendations,
     directorWorks,
-    directorName: seeds.directorName,
+    // 한글 이름이 없으면 숨김 → 화면은 '이 감독의 다른 작품' (2026-12-21 제임스 결정).
+    directorName: koreanNameOrNull(seeds.directorName),
   };
 
   return NextResponse.json(body);

@@ -191,7 +191,7 @@ export default function MixScreen() {
               <Text style={styles.sectionTitle}>감독 테마</Text>
               <View style={styles.grid}>
                 {directorThemes.map((t, i) => (
-                  <ThemeCard key={`d-${t.title}`} theme={t} testID={`mix-theme-director-${i}`} onPress={handleThemePress} />
+                  <ThemeCard key={`d-${i}`} theme={t} testID={`mix-theme-director-${i}`} onPress={handleThemePress} />
                 ))}
               </View>
             </View>

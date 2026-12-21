@@ -44,7 +44,7 @@ import type {
   RelatedWorksResponse,
   SearchResult,
 } from '../lib/types';
-import { getOTTOpenCandidates, getOTTIcon, getPrimaryCountryName, getGenreLabels } from '@neq/core';
+import { getOTTOpenCandidates, getOTTIcon, getPrimaryCountryName, getGenreLabels, koreanNameOrNull } from '@neq/core';
 import { displayProviders } from '../lib/providers';
 import { ArrivalProbe } from './ArrivalProbe';
 import { JellyPressable } from './JellyPressable';
@@ -1020,7 +1020,7 @@ export default function DetailSheet({
                       label={
                         related.directorName
                           ? `${related.directorName} 감독의 다른 작품`
-                          : '감독의 다른 작품'
+                          : '이 감독의 다른 작품'
                       }
                       works={related.directorWorks}
                       source="director"
@@ -1032,7 +1032,7 @@ export default function DetailSheet({
                           works: related.directorWorks,
                           title: related.directorName
                             ? `${related.directorName} 감독의 다른 작품`
-                            : '감독의 다른 작품',
+                            : '이 감독의 다른 작품',
                         })
                       }
                     />
@@ -1345,7 +1345,8 @@ function CastRow({
   };
   const items: Item[] = [];
 
-  if (directorMember) {
+  // 감독은 한글 이름이 있을 때만 (2026-12-21 제임스 결정 — 영문·원문은 숨김).
+  if (directorMember && koreanNameOrNull(directorMember.name)) {
     items.push({
       tmdbId: directorMember.tmdbId,
       name: directorMember.name,
@@ -1353,7 +1354,7 @@ function CastRow({
       profileUrl: directorMember.profileUrl,
       keyId: `d-${directorMember.tmdbId}`,
     });
-  } else if (director) {
+  } else if (director && koreanNameOrNull(director)) {
     items.push({
       tmdbId: null,
       name: director,

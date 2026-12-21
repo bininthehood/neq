@@ -1,6 +1,7 @@
 import { getTmdbApiKey } from "./env";
 import { isSubscriptionProvider, OTT_OPTIONS } from "./discover-types";
-import { needsKoreanName, pickKoreanName } from "@neq/core";
+import { koreanNameOrNull, needsKoreanName, pickKoreanName } from "@neq/core";
+import { supabaseMirror } from "./supabase-admin";
 
 // 모듈 평가 시 1회만 평가. tmdb.ts 사용처는 모두 server-side
 // (API routes / Server Components) 라 안전.
@@ -332,18 +333,23 @@ export async function getCredits(
 
   // 한자·가나 등 원문 표기는 person 조회로 한글/영문 표기를 찾는다 (packages/core person-name 규칙).
   const castRaw: CastMemberRaw[] = (data.cast ?? []).slice(0, 4);
+  const people = [directorCrew, ...castRaw].filter((p): p is CastMemberRaw => !!p);
   const names = new Map<number, string>();
-  await Promise.all(
-    [directorCrew, ...castRaw].map(async (p) => {
-      if (p) names.set(p.id, await localizePersonName(p.id, p.name));
-    }),
-  );
-  const nameOf = (p: { id: number; name: string }) => names.get(p.id) ?? p.name;
+  const [stored] = await Promise.all([
+    storedKoreanNames(people.filter((p) => !koreanNameOrNull(p.name)).map((p) => p.id)),
+    ...people.map(async (p) => names.set(p.id, await localizePersonName(p.id, p.name))),
+  ]);
+  // 저장된 한글 이름(미러 tmdb_person_names — ko/별칭/음역 일괄 생성분)은 TMDB 응답이 한글이 아닐 때만.
+  const nameOf = (p: { id: number; name: string }) => {
+    const n = names.get(p.id) ?? p.name;
+    return koreanNameOrNull(n) ?? stored.get(p.id) ?? n;
+  };
 
-  const director = directorCrew ? nameOf(directorCrew) : null;
-  const directorMember = directorCrew
+  // 감독은 한글이 없으면 숨긴다 (2026-12-21 제임스 결정). 출연은 영문·원문 그대로.
+  const director = directorCrew ? koreanNameOrNull(nameOf(directorCrew)) : null;
+  const directorMember = directorCrew && director
     ? {
-        name: nameOf(directorCrew),
+        name: director,
         tmdbId: directorCrew.id,
         profileUrl: posterUrl(directorCrew.profile_path ?? null, "w185"),
       }
@@ -357,6 +363,24 @@ export async function getCredits(
   }));
 
   return { director, cast, directorMember, castMembers };
+}
+
+/**
+ * 미러 tmdb_person_names 에서 한글 이름 일괄 조회 (scripts/tmdb-backfill-person-names.ts 가 생성).
+ * 요청 시 생성은 하지 않는다. 표가 없거나(마이그레이션 전) 실패하면 빈 Map — 이름 숨김으로 떨어진다.
+ */
+async function storedKoreanNames(ids: number[]): Promise<Map<number, string>> {
+  if (ids.length === 0) return new Map();
+  try {
+    const { data, error } = await supabaseMirror()
+      .from("tmdb_person_names")
+      .select("person_id, name_ko")
+      .in("person_id", ids);
+    if (error) return new Map();
+    return new Map((data ?? []).map((r) => [r.person_id as number, r.name_ko as string]));
+  } catch {
+    return new Map();
+  }
 }
 
 /** 원문 표기(한자·가나 등) 이름만 person 조회 — 한글이거나 라틴이면 호출 0. 실패 시 원래 이름. */

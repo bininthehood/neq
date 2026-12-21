@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
-import { needsKoreanName } from '@neq/core';
+import { koreanNameOrNull } from '@neq/core';
 import { addHiddenEntry, type HiddenEntry } from './hidden-keys';
 import { track } from './analytics';
 import type {
@@ -184,13 +184,14 @@ export async function backfillSavedGenres(
 /** 인물 이름 백필 1회 상한 — 큐 탭 진입마다 credits 호출이 몰리지 않게. 남은 건 다음 진입에. */
 const PERSON_NAME_BACKFILL_MAX = 20;
 /** 이미 credits 로 확인한 저장분(`type:tmdbId`) — 대체 표기가 없어도 다시 조회하지 않는다. */
-const PERSON_NAMES_CHECKED_KEY = 'neq_person_names_checked';
+// v2 (2026-12-21): 음역 저장값 도입 — v1 에서 확인 끝난 저장분도 한 번 더 받는다.
+const PERSON_NAMES_CHECKED_KEY = 'neq_person_names_checked_v2';
 
 const savedKey = (r: Recommendation) => `${r.type}:${r.tmdbId}`; // movie/tv id 공간 독립
 
 /**
  * 저장분 인물 이름 백필 (2026-12-21 큐 감독 테마 한자 표기).
- * 감독 이름이 한자·가나 등 원문 표기인 저장분만 credits(서버가 한글/영문 표기로 바꿔 줌)로 다시 받아
+ * 감독 이름이 한글이 아닌 저장분만 credits(서버가 한글 표기·음역으로 바꿔 줌, 없으면 감독 null)로 다시 받아
  * director·cast·*Member 를 교체하고 persist. 받은 이름이 그대로면(TMDB 에 대체 표기 없음) 원문 유지.
  * 응답을 받은 항목은 확인함으로 남겨 재조회하지 않고, 실패한 항목만 다음 진입에 다시 시도.
  * 쓰기 직전에 저장 목록을 다시 읽어 그 사이 저장·해제를 덮어쓰지 않는다.
@@ -204,7 +205,7 @@ export async function backfillSavedPersonNames(
 ): Promise<SavedItem[] | null> {
   const checked = new Set(await safeGet<string[]>(PERSON_NAMES_CHECKED_KEY, []));
   const targets = (await getSaved())
-    .filter((s) => needsKoreanName(s.recommendation.director) && !checked.has(savedKey(s.recommendation)))
+    .filter((s) => !!s.recommendation.director && !koreanNameOrNull(s.recommendation.director) && !checked.has(savedKey(s.recommendation)))
     .slice(0, PERSON_NAME_BACKFILL_MAX);
   if (targets.length === 0) return null;
 

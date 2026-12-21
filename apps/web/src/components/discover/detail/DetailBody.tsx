@@ -8,6 +8,7 @@ import type {
   RelatedWorksResponse,
   CastMember,
 } from "@/lib/types";
+import { koreanNameOrNull } from "@neq/core";
 import { getOTTLink, getOTTIcon } from "@/lib/ott-links";
 import { track } from "@/lib/analytics";
 import { getPrimaryCountryName } from "@/lib/country-names";
@@ -404,7 +405,7 @@ export function DetailBody({
           label={
             related.directorName
               ? `${related.directorName} 감독의 다른 작품`
-              : "감독의 다른 작품"
+              : "이 감독의 다른 작품"
           }
           works={related.directorWorks}
           source="director"
@@ -454,14 +455,15 @@ function CastRow({
   const items: Item[] = [];
 
   // 1) Director — directorMember 우선, 없으면 director 문자열 fallback
-  if (directorMember) {
+  // 감독은 한글 이름이 있을 때만 (2026-12-21 제임스 결정 — 영문·원문은 숨김).
+  if (directorMember && koreanNameOrNull(directorMember.name)) {
     items.push({
       name: directorMember.name,
       role: "감독",
       profileUrl: directorMember.profileUrl,
       keyId: `d-${directorMember.tmdbId}`,
     });
-  } else if (director) {
+  } else if (director && koreanNameOrNull(director)) {
     items.push({
       name: director,
       role: "감독",
