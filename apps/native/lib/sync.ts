@@ -94,14 +94,8 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
   const profileId = await getOrCreateProfile();
   if (!profileId) return { success: false, pushed: 0 };
 
-  // W5 Task G — non-default persona 가 활성일 때 watch_reports / account_prefs 동기화 skip.
-  // web `apps/web/src/lib/sync.ts:94, 134-135, 152-153` 와 동일한 v1 sync limitation.
-  // saved_items 는 글로벌이므로 항상 동기화.
-  //
-  // 2026-05-28 — 시드 페르소나 제거 후 'default' id 직접 비교 → personas[0] 기반
-  // bucket 판정으로 변경 (`isDefaultPersonaBucket`). 첫 페르소나는 사용자가 명시
-  // 생성한 UUID id 라도 personas[0] 이므로 default bucket 으로 간주 → sync 정상.
-  const isDefaultPersona = await isDefaultPersonaBucket();
+  // 2026-12-21 — 페르소나 게이트 제거. 시청 리포트·account_prefs 는 로컬에 키 하나(페르소나별 아님)라
+  // 게이트는 동기화를 끄기만 했다. 전환 UI 가 없어진 뒤 비-첫 페르소나 사용자가 영영 동기화 꺼짐으로 남지 않게 항상 올린다.
   let pushed = 0;
 
   try {
@@ -136,8 +130,7 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
       if (!error) pushed += rows.length;
     }
 
-    // watch_reports — default persona only (web v1 sync limitation 정합).
-    const reports = isDefaultPersona ? await getWatchReports() : [];
+    const reports = await getWatchReports();
     if (reports.length > 0) {
       const rows = reports.map((r: WatchReport) => ({
         profile_id: profileId,
@@ -153,8 +146,8 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
       if (!error) pushed += rows.length;
     }
 
-    // account_prefs (Onboarding V2) — default persona only.
-    if (isDefaultPersona) {
+    // account_prefs (Onboarding V2)
+    {
       const accountPrefs = await getAccountPrefs();
       const { error } = await supabase
         .from('profiles')
@@ -176,17 +169,10 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
   if (!isConfigured()) return { success: false, pulled: 0 };
   if (!(await wipeSettled())) return { success: false, pulled: 0 };
 
-  // W5 Task G — v1 sync limitation: 비-default persona 가 활성일 때 pull skip.
-  // web `apps/web/src/lib/sync.ts:227-234` 와 동일.
-  // 이유: store setter 들이 single bucket 에 쓰기 때문에 서버 데이터(default 기준)가
-  // 활성 persona 와 무관하게 덮어써질 위험. saved 는 글로벌이므로 큰 문제 없지만
-  // watch_reports / account_prefs 가 섞이는 것 방지. v2 sync (persona-aware) 에서 해제.
-  //
-  // 2026-05-28 — 시드 페르소나 제거 후 personas[0] = default bucket 으로 의미 재정의.
-  if (!(await isDefaultPersonaBucket())) {
-    if (__DEV__) console.log('[sync] pull skipped — non-default persona active (v1 limitation)');
-    return { success: true, pulled: 0 };
-  }
+  // 2026-12-21 — 페르소나 게이트 제거 (push 주석 참고). 예외 하나: 예전에 비-첫 페르소나가 활성이던 사용자는
+  // 그동안 prefs 를 서버에 못 올렸다 → 서버 prefs 가 옛값이라 내려받으면 로컬(최신 OTT·장르)을 덮는다.
+  // 그 사용자는 prefs 만 내려받지 않고 push 가 로컬로 서버를 맞춘다. saved·리포트 pull 은 없는 것만 더해서 안전.
+  const localPrefsWin = !(await isDefaultPersonaBucket());
 
   const profileId = await getOrCreateProfile();
   if (!profileId) return { success: false, pulled: 0 };
@@ -255,7 +241,7 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
     //
     //   Fix: 필드 단위로 "비어있지 않은 쪽을 보존" — 서버 빈 + 로컬 채움 → 로컬 보존.
     //   notificationPrefs 는 server override 우선 (사용자가 다른 디바이스에서 변경 가능).
-    {
+    if (!localPrefsWin) {
       const { data: profileRow } = await supabase
         .from('profiles')
         .select('account_prefs')
@@ -304,6 +290,20 @@ export async function syncAll(): Promise<{ success: boolean; pulled: number; pus
     pulled: pullResult.pulled,
     pushed: pushResult.pushed,
   };
+}
+
+/**
+ * 저장 몇 편을 서버에서도 지운다 — 프로필 '취향 다시 설정'이 이전 시드를 뺄 때.
+ * pull 은 서버에만 있는 저장을 다시 내려받으므로 로컬만 지우면 되살아난다. 실패해도 조용히
+ * (되살아나도 숨김 표시가 남아 저장함엔 안 보인다 — store.seedPickedFavorites).
+ */
+export async function deleteCloudSaved(tmdbIds: number[]): Promise<void> {
+  if (tmdbIds.length === 0 || !isConfigured()) return;
+  try {
+    const profileId = await getOrCreateProfile();
+    if (!profileId) return;
+    await supabase.from('saved_items').delete().eq('profile_id', profileId).in('tmdb_id', tmdbIds);
+  } catch {}
 }
 
 /**

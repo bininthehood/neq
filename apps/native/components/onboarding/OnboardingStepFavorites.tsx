@@ -33,12 +33,18 @@ const SIDE = 16;
 const keyOf = (w: PickItem) => `${w.mediaType}:${w.id}`;
 
 interface Props {
+  /**
+   * 'repick' = 프로필 '취향 다시 설정'(app/onboarding/index.tsx ?mode=repick). onboarding_* 이벤트를 쏘지 않고
+   * (첫 실행 지표 오염 방지 — 시작·완료는 화면이 taste_repick_* 로) 문구만 바꾼다.
+   */
+  mode?: 'onboarding' | 'repick';
   onDone: (picked: PickItem[], durationMs: number) => void;
   /** 고르던 게 있어도 건너뛰면 버린다 (0편 통과). */
   onSkip: (durationMs: number, selectedCount: number) => void;
 }
 
-export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
+export default function OnboardingStepFavorites({ mode = 'onboarding', onDone, onSkip }: Props) {
+  const repick = mode === 'repick';
   const { width } = useWindowDimensions();
   const posterW = Math.floor((width - SIDE * 2 - COL_GAP * 2) / 3);
   const shownAtRef = useRef(0);
@@ -56,8 +62,8 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
 
   useEffect(() => {
     shownAtRef.current = Date.now();
-    track('onboarding_grid_shown');
-  }, []);
+    if (!repick) track('onboarding_grid_shown');
+  }, [repick]);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,30 +132,32 @@ export default function OnboardingStepFavorites({ onDone, onSkip }: Props) {
       return;
     }
     if (selected.length >= MAX_PICKS) return;
-    track('onboarding_favorite_added', { total: selected.length + 1, tmdb_id: item.id, source: query ? 'search' : 'grid' });
+    if (!repick) track('onboarding_favorite_added', { total: selected.length + 1, tmdb_id: item.id, source: query ? 'search' : 'grid' });
     setSelected([...selected, item]);
   };
 
   const elapsed = () => Date.now() - shownAtRef.current;
   const showSearch = query.length > 0;
   const list = showSearch ? results : grid;
-  const ctaLabel = selected.length === 0 ? '재밌게 본 작품을 눌러 주세요' : `${selected.length}편으로 시작하기`;
+  const ctaLabel =
+    selected.length === 0 ? '재밌게 본 작품을 눌러 주세요' : `${selected.length}편으로 ${repick ? '다시 설정하기' : '시작하기'}`;
+  const skipLabel = repick ? '닫기' : '건너뛰기';
 
   return (
     <View style={styles.root}>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE.title}>재밌게 본 작품을{'\n'}골라 주세요</Text>
-          <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>3편까지 · 고른 작품으로 첫 추천을 골라요</Text>
+          <Text style={styles.subtitle} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>{repick ? '3편까지 · 다음 추천부터 고른 작품을 따라가요' : '3편까지 · 고른 작품으로 첫 추천을 골라요'}</Text>
         </View>
         <Pressable
           onPress={() => onSkip(elapsed(), selected.length)}
           hitSlop={8}
           style={styles.skip}
           accessibilityRole="button"
-          accessibilityLabel="건너뛰기"
+          accessibilityLabel={skipLabel}
         >
-          <Text style={styles.skipText} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>건너뛰기</Text>
+          <Text style={styles.skipText} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>{skipLabel}</Text>
         </Pressable>
       </View>
 
