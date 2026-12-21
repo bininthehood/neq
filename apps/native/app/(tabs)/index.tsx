@@ -34,7 +34,7 @@ import ActionBar, { ACTION_BAR_HEIGHT } from '../../components/ActionBar';
 import { Button } from '../../components/Button';
 import { GlassSurface, ON_INK } from '../../components/GlassSurface';
 import { TAB_BAR_SPACE } from '../../lib/tab-bar';
-import { IconArchive, IconRefresh, IconMoreVertical } from '../../components/Icons';
+import { IconArchive, IconRefresh, IconMoreVertical, IconMix } from '../../components/Icons';
 import OnboardingStepOTT from '../../components/onboarding/OnboardingStepOTT';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import GestureHint from '../../components/GestureHint';
@@ -81,6 +81,9 @@ import {
   classifySwipe,
   lockAxis,
   resolveAxis,
+  revealOffset,
+  settleReveal,
+  REVEAL_RATIO,
   DOUBLE_TAP_MAX_DELAY,
   TAP_MAX_DISTANCE,
   TAP_MAX_MS,
@@ -261,6 +264,16 @@ export default function DiscoverScreen() {
   // 방향 잠금(첫 10px 축, 0=미정) + 관심 없음 가라앉기.
   // sinkCardIdSV: 가라앉는 카드 tmdbId, sinkIdxSV: 그 덱 인덱스(뒤 카드가 한 칸 당겨 깔림).
   const axisSV = useSharedValue<Axis>(0);
+  // 2026-12-21 — 왼쪽으로 밀면 카드가 화면 폭 REVEAL_RATIO 만큼 밀려 '이 작품으로 큐 시작' 노출.
+  // revealXSV: top 카드 x 오프셋(0 ~ -revealW), revealOpenSV: 열린 채 정착(1), revealWSV: 밀리는 거리(onLayout).
+  const revealXSV = useSharedValue(0);
+  const revealOpenSV = useSharedValue(0);
+  const revealWSV = useSharedValue(0);
+  const revealBaseSV = useSharedValue(0); // 끌기 시작 순간 카드 x (보간 중 재잡기 이음)
+  const revealEnabledSV = useSharedValue(1); // 큐 중엔 0 — 중첩 큐 금지 (케밥 메뉴와 같은 규칙)
+  // 열린 카드 키 (type:tmdbId). 열림 여부는 아래 revealOpen 파생 — 카드가 바뀌면 자동으로 닫힘.
+  const [revealKey, setRevealKey] = useState<string | null>(null);
+  const revealPressXRef = useRef(0);
   const sinkCardIdSV = useSharedValue<number>(-1);
   const sinkIdxSV = useSharedValue<number>(-1);
   const sinkP = useSharedValue(0);
@@ -343,9 +356,18 @@ export default function DiscoverScreen() {
     : null;
   const kebabPush = kebabAt?.push ?? 0;
   const kebabStyle = useAnimatedStyle(
-    () => ({ transform: [{ translateY: openSV.value * kebabPush - stretchSV.value }] }),
+    () => ({ transform: [{ translateX: revealXSV.value }, { translateY: openSV.value * kebabPush - stretchSV.value }] }),
     [kebabPush],
   );
+  // 큐 시작 노출 버튼 — 카드와 같이 오른쪽 밖에서 밀려 들어온다 (유리 조상 opacity 금지 → transform 만).
+  const revealGutter = frame?.left ?? 0;
+  const revealBtnStyle = useAnimatedStyle(() => {
+    const W = revealWSV.value;
+    const p = W > 0 ? 1 + revealXSV.value / W : 1; // 1 = 닫힘, 0 = 열림
+    return { width: Math.max(0, W - 10), transform: [{ translateX: p * (W + revealGutter + 4) }] };
+  }, [revealGutter]);
+  // 카드 위 액션바도 카드와 함께 밀린다 (유리 조상이라 transform 만)
+  const revealFollowStyle = useAnimatedStyle(() => ({ transform: [{ translateX: revealXSV.value }] }));
   // 큐 판 — 카드와 같이 위 끝만 늘었다 줄어든다 (큐 진입 중 보간). 판 색은 안쪽 정적 View 에.
   const plateTop = frame ? frame.top - 4 : 0;
   const plateH = frame ? frame.height + 8 : 0;
@@ -1031,6 +1053,15 @@ export default function DiscoverScreen() {
   const activeDeck = inMix ? filterHidden(mixDeck, hiddenKeys) : filteredRecs;
   const activeTopIdx = inMix ? mixTopIdx : topIdx;
   const currentRec = activeDeck[activeTopIdx];
+  const currentCardKey = currentRec ? `${currentRec.type}:${currentRec.tmdbId}` : null;
+  // 큐 시작 노출은 그 카드에서만 — 넘김·큐 진입·시트/메뉴 열림이면 원위치.
+  useEffect(() => {
+    revealEnabledSV.value = inMix ? 0 : 1;
+    revealOpenSV.value = 0;
+    revealXSV.value = reducedMotion ? 0 : withTiming(0, { duration: 250, easing: PAGE_EASING });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentCardKey, inMix, detailOpen, cardMenuOpen]);
+  const revealOpen = revealKey !== null && revealKey === currentCardKey && !inMix && !detailOpen && !cardMenuOpen;
   // B' 바탕 블러 — 새로고침·필터 변경으로 덱이 잠깐 비어도 마지막 포스터를 유지 (단색으로 꺼졌다 켜지지 않게)
   const [bgPoster, setBgPoster] = useState<string | null>(null);
   const curPoster = currentRec?.posterUrl ?? null;
@@ -1063,6 +1094,40 @@ export default function DiscoverScreen() {
    */
   function hapticLight() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  }
+  /** 노출 정착 보간 — moderate 250 enter, reduced motion 은 즉시 (DESIGN.md Motion). */
+  function revealTo(x: number) {
+    'worklet';
+    revealXSV.value = reducedMotion ? x : withTiming(x, { duration: 250, easing: PAGE_EASING });
+  }
+  /** 큐 시작 노출 닫기 (제스처 worklet 용). 열린 상태에서 한 번만 — 매 프레임 보간 재시작 금지. */
+  function closeReveal() {
+    'worklet';
+    if (revealOpenSV.value === 0) return;
+    revealOpenSV.value = 0;
+    revealTo(0);
+    runOnJS(setRevealKey)(null);
+  }
+  /** 큐 시작 버튼 1회 소비 + 클릭 이벤트. true 면 호출부가 handleMixStart (빠른 두 번 탭 = 큐 한 번).
+   *  ponytail: handleMixStart 호출은 JSX 인라인에 둔다 — 이름 있는 함수로 감싸면 React Compiler lint 가 컴포넌트 전체를 다시 검사해 오류 35개 증가. */
+  function takeRevealStart(): boolean {
+    if (!currentRec || revealOpenSV.value === 0) return false;
+    revealOpenSV.value = 0;
+    track('mix_swipe_start_clicked', { tmdb_id: currentRec.tmdbId, title: currentRec.title });
+    return true;
+  }
+  /** JS 쪽 닫기 (버튼 위 오른쪽 끌기). */
+  function closeRevealJS() {
+    revealOpenSV.value = 0;
+    revealXSV.value = reducedMotion ? 0 : withTiming(0, { duration: 250, easing: PAGE_EASING });
+    setRevealKey(null);
+  }
+  function onRevealSettled(open: boolean) {
+    setRevealKey(open ? currentCardKey : null);
+    if (!open || !currentRec) return;
+    hapticLight();
+    // 노출(열림)과 실제 시작(mix_swipe_start_clicked)을 나눠 본다 — 열어 보고 안 누른 비율.
+    track('mix_swipe_revealed', { tmdb_id: currentRec.tmdbId, title: currentRec.title });
   }
   function hapticMedium() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -1282,6 +1347,7 @@ export default function DiscoverScreen() {
     })
     .onStart((e) => {
       if (e.y > cardBottomSV.value) return; // 엿보는 다음 카드 탭은 현재 카드 상세를 열지 않는다
+      if (revealOpenSV.value === 1) return closeReveal(); // 큐 시작 노출 중 탭 = 원위치만
       runOnJS(handleCardTap)();
     });
 
@@ -1296,6 +1362,7 @@ export default function DiscoverScreen() {
     .maxDistance(TAP_MAX_DISTANCE)
     .onStart((e) => {
       if (e.y > cardBottomSV.value) return; // 엿보는 다음 카드 위 더블탭은 현재 카드를 저장하지 않는다
+      if (revealOpenSV.value === 1) return closeReveal(); // 노출 중엔 저장 대신 원위치 (한 번 탭과 같은 규칙)
       runOnJS(handleDoubleTap)();
     });
 
@@ -1462,7 +1529,6 @@ export default function DiscoverScreen() {
       });
     }
   }
-
   /** 믹스 해제 — 원 덱/topIdx 는 그대로라 자동 복원. */
   function handleMixRelease() {
     mixFetchAbortRef.current?.abort();
@@ -1719,15 +1785,21 @@ export default function DiscoverScreen() {
       // 칩 줄 보간 중에 잡으면 그 자리에 멈추고, 손을 떼면(onFinalize) 목표로 마저 간다
       cancelAnimation(openSV);
       panningSV.value = 1;
+      revealBaseSV.value = revealXSV.value;
     })
     .onUpdate((e) => {
       // 방향 잠금: 처음 10px 움직인 축으로 고정 (그 전엔 큰 쪽).
       axisSV.value = lockAxis(axisSV.value, e.translationX, e.translationY);
       if (resolveAxis(axisSV.value, e.translationX, e.translationY) === 1) {
-        // 좌우 = 아무 동작 없음 (2026-12-01) — 카드는 제자리.
+        // 좌우 = 넘김 없음. 왼쪽 = 큐 시작 노출 (화면 폭 REVEAL_RATIO 까지만), 오른쪽 = 닫기.
         dragY.value = 0;
+        if (revealEnabledSV.value === 1) {
+          revealXSV.value = revealOffset(revealBaseSV.value, e.translationX, revealWSV.value);
+        }
         return;
       }
+      // 위아래 넘기기 = 노출 원위치 (넘김은 그대로)
+      closeReveal();
       const target = pageTargetSV.value;
       const atFirst = target <= 0;
       const atEnd = target >= deckLenSV.value;
@@ -1742,6 +1814,13 @@ export default function DiscoverScreen() {
     })
     .onEnd((e) => {
       const target = pageTargetSV.value;
+      if (revealEnabledSV.value === 1 && resolveAxis(axisSV.value, e.translationX, e.translationY) === 1) {
+        const open = settleReveal(revealBaseSV.value, e.translationX, e.velocityX, revealWSV.value);
+        revealTo(open ? -revealWSV.value : 0);
+        const was = revealOpenSV.value === 1;
+        revealOpenSV.value = open ? 1 : 0;
+        if (open !== was) runOnJS(onRevealSettled)(open);
+      }
       const action = classifySwipe({
         axis: axisSV.value,
         dx: e.translationX,
@@ -1760,10 +1839,12 @@ export default function DiscoverScreen() {
       // 제자리 복귀 (보간 중 잡았다 놓은 경우도 target 으로)
       settlePage(target);
     })
-    .onFinalize(() => {
+    .onFinalize((_e, success) => {
       panningSV.value = 0;
       // 취소(시스템 제스처 등)로 끝나도 위치가 어중간하게 남지 않게
       if (dragY.value !== 0) settlePage(pageTargetSV.value);
+      // 가로 끌기가 취소로 끝나도 노출이 어중간하게 남지 않게 — 마지막 정착 상태로 (정상 종료는 onEnd 가 보간 중)
+      if (!success) revealTo(revealOpenSV.value === 1 ? -revealWSV.value : 0);
     });
 
   const cardsToShow = activeDeck.slice(activeTopIdx, activeTopIdx + 3);
@@ -1950,6 +2031,7 @@ export default function DiscoverScreen() {
           stretchMaxSV.value = collapsedStretch(f);
           cardBottomSV.value = f.top + f.height;
           stackWRef.current = width;
+          revealWSV.value = Math.round(width * REVEAL_RATIO);
           setFeedBox((b) => (b && b.w === width && b.h === height ? b : { w: width, h: height }));
         }}
       >
@@ -2069,6 +2151,7 @@ export default function DiscoverScreen() {
                     stretchSV={stretchSV}
                     pickReason={inMix ? null : pickReasons.get(rec.tmdbId) || null}
                     onInfoHeight={hintsLeft ? onInfoHeight : undefined}
+                    revealX={revealXSV}
                   />
                 );
               })}
@@ -2078,7 +2161,7 @@ export default function DiscoverScreen() {
         )}
 
         {/* 온보딩 A안 — 카드 위 조작 힌트 (한 번에 하나). 글자는 터치를 막지 않고 닫기 버튼만 받는다. */}
-        {activeHint && feedBox && (
+        {activeHint && feedBox && !revealOpen && (
           <GestureHint
             step={activeHint}
             onClose={() => skipHint(activeHint)}
@@ -2112,6 +2195,39 @@ export default function DiscoverScreen() {
           >
             <GlassSurface radius={22} onInk />
             <IconMoreVertical size={18} color={ON_INK} />
+          </AnimatedPressable>
+        )}
+
+        {/* 2026-12-21 — 카드 왼쪽 스와이프로 드러나는 '이 작품으로 큐 시작'. 케밥과 같은 GestureDetector 바깥
+            sibling overlay. 닫혀 있을 땐 화면 밖 + 터치 안 받음. 큐 중엔 없음 (중첩 큐 금지). */}
+        {state === 'ready' && !inMix && currentRec && frame && (
+          // Pressable 은 버튼 안에서 끌어도 눌림 처리 → onPress 대신 눌림 시작·끝 x 로 판정:
+          // 8px 안 = 큐 시작, 오른쪽으로 끌었으면 닫기 (시뮬 검증 중 발견, 2026-12-21).
+          <AnimatedPressable
+            style={[styles.revealBtn, { right: revealGutter, top: frame.top + frame.height / 2 - 70 }, revealBtnStyle]}
+            pointerEvents={revealOpen ? 'auto' : 'none'}
+            onPressIn={(e) => {
+              revealPressXRef.current = e.nativeEvent.pageX;
+            }}
+            onPressOut={(e) => {
+              const dx = e.nativeEvent.pageX - revealPressXRef.current;
+              if (dx > TAP_MAX_DISTANCE) closeRevealJS();
+              else if (Math.abs(dx) <= TAP_MAX_DISTANCE && takeRevealStart()) handleMixStart(currentRec, 'native_card_swipe');
+            }}
+            // VoiceOver 두 번 탭은 onPressIn/Out 없이 활성화만 온다
+            onAccessibilityTap={() => {
+              if (takeRevealStart()) handleMixStart(currentRec, 'native_card_swipe');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${currentRec.title} 기준으로 큐 시작`}
+            accessibilityElementsHidden={!revealOpen}
+            importantForAccessibility={revealOpen ? 'auto' : 'no-hide-descendants'}
+            testID="card-reveal-mix"
+          >
+            {/* 카드 밖(바탕) 유리 — onInk 아님, 글자·아이콘은 시스템 라벨 색 (DESIGN.md 카드 밖 유리) */}
+            <GlassSurface radius={radius.toast} />
+            <IconMix size={22} color={colors.label} active />
+            <Text style={styles.revealBtnText}>{'이 작품으로\n큐 시작'}</Text>
           </AnimatedPressable>
         )}
 
@@ -2258,10 +2374,11 @@ export default function DiscoverScreen() {
             (web 은 loading/error/empty 를 전체화면 컴포넌트로 early-return 하므로 ready
             상태의 ActionBar 가 항상 렌더 — 구조상 jank 가 없다. native 는 같은
             SafeAreaView 안에서 분기하므로 slot 고정으로 동등 효과를 만든다.) */}
-        <View
+        <Animated.View
           style={[
             styles.actionBarSlot,
             frame && feedBox && { left: frame.left, right: frame.left, bottom: feedBox.h - frame.top - frame.height },
+            revealFollowStyle,
           ]}
           pointerEvents="box-none"
         >
@@ -2277,7 +2394,7 @@ export default function DiscoverScreen() {
               onToggleSave={toggleLike}
             />
           )}
-        </View>
+        </Animated.View>
 
       </View>
 
@@ -2478,6 +2595,22 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   cardMenuBtnRaised: { top: CARD_MENU_TOP_RAISED },
+  revealBtn: {
+    position: 'absolute',
+    height: 140,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    borderRadius: radius.toast,
+    zIndex: 20,
+  },
+  revealBtnText: {
+    color: colors.label,
+    fontSize: 14,
+    lineHeight: 19,
+    textAlign: 'center',
+    fontFamily: fontsV2.bodySemi,
+  },
   cardMenuRaised: { top: CARD_MENU_TOP_RAISED + 52 },
   // 인라인 메뉴 — 케밥 바로 아래 anchor. surface + border, Quiet Ink (그림자/amber 無).
   cardMenuBackdrop: {

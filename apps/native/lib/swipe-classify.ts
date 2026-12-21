@@ -3,7 +3,8 @@
  * `app/index.tsx` 의 Pan onUpdate/onEnd 가 UI 스레드에서 호출하므로 모두 worklet.
  * 탭·더블탭은 별도 `Gesture.Tap` 이 판정.
  *
- * 조작: 위 = 다음 작품 · 아래 = 이전 작품 · 좌/우 = 아무 동작 없음 (2026-12-01 탭 이동 제거).
+ * 조작: 위 = 다음 작품 · 아래 = 이전 작품 · 왼쪽 = 카드가 REVEAL_RATIO 만큼 밀려 '큐 시작' 버튼 노출
+ * (2026-12-21) · 오른쪽 = 다시 닫기.
  * 임계 (DESIGN.md 터치 임계): 세로 80px 또는 빠른 튕김(600px/s + 30px).
  * 상수는 실기기 손맛 조정용 손잡이 — 바꾸면 테스트 경계도 같이 바꾼다.
  * 방향 잠금: 처음 10px 움직인 축으로 고정 → 옆으로 시작한 끌기는 끝까지 무시(세로 넘김으로 새지 않음).
@@ -61,9 +62,31 @@ function passed(d: number, v: number, threshold: number): boolean {
 export function classifySwipe(e: SwipeEnd): SwipeAction {
   'worklet';
   const axis = resolveAxis(e.axis, e.dx, e.dy);
-  // ponytail: 가로는 비워 둠 — 나중에 메인·큐 기능이 늘면 좌 스와이프 = 탐색 후보 (DESIGN.md 결정 기록)
+  // 가로는 넘김이 아니라 큐 시작 버튼 노출 (revealOffset / settleReveal)
   if (axis === 1) return 'none';
   if (!passed(e.dy, e.vy, SWIPE_Y_THRESHOLD)) return 'none';
   if (e.dy < 0) return e.hasNext ? 'next' : 'none';
   return e.hasPrev ? 'prev' : 'none';
+}
+
+/** 왼쪽으로 밀 때 카드가 멈추는 거리 = 화면 폭 비율. 실기기 손맛 조정용 손잡이. */
+export const REVEAL_RATIO = 0.3;
+
+/**
+ * 가로 끌기 중 카드 x 오프셋. baseX = 끌기 시작 순간 카드 x (닫힘 0 / 열림 -revealW / 닫히는·열리는 중이면 그 사이 값 —
+ * 보간 중에 다시 잡아도 카드가 손가락 아래에서 이어진다). 0 ~ -revealW 밖으로는 안 밀린다.
+ */
+export function revealOffset(baseX: number, dx: number, revealW: number): number {
+  'worklet';
+  const x = baseX + dx;
+  return Math.min(0, Math.max(-revealW, x));
+}
+
+/** 손을 뗄 때 열린 채로 둘지. 빠른 튕김은 방향대로, 아니면 절반 넘게 밀렸는지. */
+export function settleReveal(baseX: number, dx: number, vx: number, revealW: number): boolean {
+  'worklet';
+  if (revealW <= 0) return false; // 폭 측정 전엔 열지 않는다 (보이지 않는 열림 = 다음 탭 삼킴)
+  // 튕김은 끈 방향과 반대여도 튕김 방향을 따른다 (iOS 스와이프 액션과 같은 손맛)
+  if (Math.abs(vx) > VELOCITY_THRESHOLD && Math.abs(dx) > VELOCITY_TRIGGER_DISTANCE) return vx < 0;
+  return revealOffset(baseX, dx, revealW) < -revealW / 2;
 }
