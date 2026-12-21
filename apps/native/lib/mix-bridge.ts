@@ -7,7 +7,7 @@
  *
  * 3차 — theme 동반 전달 (장르 큐 하이브리드 후보 조회 키) + detail_sheet source 신설.
  */
-import type { Recommendation } from './types';
+import type { Recommendation, RelatedWork } from './types';
 import type { MixThemeKind } from './mix-themes';
 
 export type MixStartSource =
@@ -20,6 +20,8 @@ export interface MixThemeInfo {
   kind: MixThemeKind;
   title: string;
   genreId?: number;
+  /** 시작 테마 — 큐 후보 목록 (있으면 related 조회 대신 이 목록 사용). */
+  items?: RelatedWork[];
 }
 
 interface PendingMixSeed {

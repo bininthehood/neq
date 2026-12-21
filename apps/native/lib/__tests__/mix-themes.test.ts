@@ -4,7 +4,20 @@ import {
   buildRecentSavedThemes,
   buildGenreThemes,
   buildDirectorThemes,
+  buildStartTheme,
+  buildQueueExcludeKeys,
+  excludeOrFallback,
+  localDayIndex,
+  rotateByDay,
+  START_THEMES,
 } from '../mix-themes';
+import type { RelatedWork } from '@neq/core';
+
+/** 로컬 d번째 날 정오 (기기 시간대 기준). */
+const atDay = (d: number, hour = 12) => {
+  const t = d * 86_400_000 + hour * 3_600_000;
+  return t + new Date(t).getTimezoneOffset() * 60_000;
+};
 
 function rec(tmdbId: number, over: Partial<Recommendation> = {}): Recommendation {
   return {
@@ -55,7 +68,7 @@ describe('buildGenreThemes', () => {
       item(1, 100, { genres: [28] }),
       item(2, 200, { genres: [28, 53] }),
       item(3, 300, { genres: [28] }),
-    ]);
+    ], undefined, atDay(0));
     expect(themes[0].title).toBe('액션 큐'); // 3편 > 1편
     expect(themes[0].seed.tmdbId).toBe(3); // 액션 최신 = savedAt 300
     expect(themes[1].title).toBe('스릴러 큐');
@@ -72,7 +85,7 @@ describe('buildGenreThemes', () => {
       item(2, 200, { genres: [10751] }),
       item(3, 300, { genres: [28, 10751, 35] }),
       item(4, 250, { genres: [28] }),
-    ]);
+    ], undefined, atDay(0));
     const seedOf = (title: string) => themes.find((t) => t.title === title)!.seed.tmdbId;
     expect(seedOf('액션 큐')).toBe(3); // 첫 테마 = 최신 그대로
     expect(seedOf('가족 큐')).toBe(2); // 3 은 사용됨 → 다음 최신
@@ -101,6 +114,83 @@ describe('buildGenreThemes', () => {
       item(i + 1, i, { genres: [g] }),
     );
     expect(buildGenreThemes(saved, 3)).toHaveLength(3);
+  });
+});
+
+describe('장르 seed 날짜 회전', () => {
+  const saved = [
+    item(1, 100, { genres: [28] }),
+    item(2, 200, { genres: [28] }),
+    item(3, 300, { genres: [28] }),
+  ];
+  const seedAt = (now: number) => buildGenreThemes(saved, undefined, now)[0].seed.tmdbId;
+  it('날마다 그 장르 저장작 중 다음 작품으로 돌아감 (최신순 3 → 2 → 1 → 3)', () => {
+    expect([0, 1, 2, 3].map((d) => seedAt(atDay(d)))).toEqual([3, 2, 1, 3]);
+  });
+  it('하루 안에서는 같음 (새벽·밤)', () => {
+    expect(seedAt(atDay(5, 0))).toBe(seedAt(atDay(5, 23)));
+  });
+});
+
+describe('localDayIndex / rotateByDay', () => {
+  it('자정에 1 증가', () => {
+    expect(localDayIndex(atDay(7, 23)) + 1).toBe(localDayIndex(atDay(8, 0)));
+  });
+  it('회전 + 빈 배열', () => {
+    expect(rotateByDay([1, 2, 3], 4)).toEqual([2, 3, 1]);
+    expect(rotateByDay([], 4)).toEqual([]);
+  });
+});
+
+const work = (id: number, mediaType: 'movie' | 'tv' = 'movie'): RelatedWork => ({
+  id,
+  title: `w${id}`,
+  posterUrl: `https://p/${id}.jpg`,
+  year: '2024',
+  mediaType,
+});
+
+describe('buildStartTheme', () => {
+  const week = START_THEMES[0];
+  it('목록을 날짜로 돌려 표지·seed·큐 순서가 바뀜', () => {
+    const items = [work(1), work(2, 'tv'), work(3)];
+    const d0 = buildStartTheme(week, items, atDay(0))!;
+    const d1 = buildStartTheme(week, items, atDay(1))!;
+    expect(d0.kind).toBe('start');
+    expect(d0.title).toBe('이번 주 인기 큐');
+    expect(d0.items!.map((w) => w.id)).toEqual([1, 2, 3]);
+    expect(d1.items!.map((w) => w.id)).toEqual([2, 3, 1]);
+    expect(d1.seed.tmdbId).toBe(2);
+    expect(d1.seed.type).toBe('series');
+    expect(d1.imageUrl).toBe('https://p/2.jpg');
+  });
+  it('두 페이지 겹친 같은 작품은 한 번만 (movie/tv 는 별개)', () => {
+    const t = buildStartTheme(week, [work(1), work(1), work(1, 'tv'), work(2)], atDay(0))!;
+    expect(t.items!.map((w) => `${w.mediaType}:${w.id}`)).toEqual(['movie:1', 'tv:1', 'movie:2']);
+  });
+  it('mediaType 없는 옛 응답·비배열 → null (테마 숨김)', () => {
+    expect(buildStartTheme(week, [{ id: 1, title: 'x', posterUrl: null, year: '' }])).toBeNull();
+    expect(buildStartTheme(week, { error: 'x' })).toBeNull();
+    expect(buildStartTheme(week, [])).toBeNull();
+  });
+});
+
+describe('큐 제외', () => {
+  it('저장작 + 본 카드(movie/tv 양쪽) + seed', () => {
+    const ex = buildQueueExcludeKeys(
+      [item(1, 100), item(2, 100, { type: 'series' })],
+      [7],
+      { ...item(9, 0).recommendation },
+    );
+    expect([...ex].sort()).toEqual(['movie:1', 'movie:7', 'movie:9', 'tv:2', 'tv:7']);
+  });
+  it('seed 없으면 seed 제외 안 함', () => {
+    expect(buildQueueExcludeKeys([], [], undefined).size).toBe(0);
+  });
+  it('본 카드 빠짐, 전부 빠지면 원래 목록', () => {
+    const items = [work(1), work(2), work(3, 'tv')];
+    expect(excludeOrFallback(items, new Set(['movie:1', 'tv:2'])).map((w) => w.id)).toEqual([2, 3]);
+    expect(excludeOrFallback(items, new Set(['movie:1', 'movie:2', 'tv:3']))).toEqual(items);
   });
 });
 

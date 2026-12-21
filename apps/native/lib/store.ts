@@ -105,14 +105,15 @@ const savingIds = new Set<number>();
  * 빠른 연속 더블탭이 toggleSaved 로 들어가 저장이 조용히 취소되던 경합 차단).
  * 쓰기 실패는 save_failed 발사 후 throw.
  */
-export async function saveCard(rec: Recommendation, method: SaveMethod): Promise<boolean> {
+export async function saveCard(rec: Recommendation, method: SaveMethod, via?: 'que'): Promise<boolean> {
   if (savingIds.has(rec.tmdbId)) return false;
   savingIds.add(rec.tmdbId);
   try {
     if (await isSaved(rec.tmdbId)) return false;
     await addSavedOrReport(rec);
     // 이름·기존 속성 유지(주지표 연속성) + method. source 값은 1.0.x swipe_down 대신 method 값.
-    track('card_saved', { tmdb_id: rec.tmdbId, title: rec.title, source: method, method });
+    // 2026-12-21 — 큐 경유 저장은 source:'que' (백로그 1.2.0 #5). 방법은 method 로 그대로 남음.
+    track('card_saved', { tmdb_id: rec.tmdbId, title: rec.title, source: via ?? method, method });
     return true;
   } finally {
     savingIds.delete(rec.tmdbId);
