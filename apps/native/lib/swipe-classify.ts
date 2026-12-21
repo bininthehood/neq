@@ -72,18 +72,21 @@ export function classifySwipe(e: SwipeEnd): SwipeAction {
 /** 왼쪽으로 밀 때 카드가 멈추는 거리 = 화면 폭 비율. 실기기 손맛 조정용 손잡이. */
 export const REVEAL_RATIO = 0.3;
 
-/** 가로 끌기 중 카드 x 오프셋. 열린 상태면 -revealW 에서 시작, 0 ~ -revealW 밖으로는 안 밀린다. */
-export function revealOffset(open: boolean, dx: number, revealW: number): number {
+/**
+ * 가로 끌기 중 카드 x 오프셋. baseX = 끌기 시작 순간 카드 x (닫힘 0 / 열림 -revealW / 닫히는·열리는 중이면 그 사이 값 —
+ * 보간 중에 다시 잡아도 카드가 손가락 아래에서 이어진다). 0 ~ -revealW 밖으로는 안 밀린다.
+ */
+export function revealOffset(baseX: number, dx: number, revealW: number): number {
   'worklet';
-  const x = (open ? -revealW : 0) + dx;
+  const x = baseX + dx;
   return Math.min(0, Math.max(-revealW, x));
 }
 
 /** 손을 뗄 때 열린 채로 둘지. 빠른 튕김은 방향대로, 아니면 절반 넘게 밀렸는지. */
-export function settleReveal(open: boolean, dx: number, vx: number, revealW: number): boolean {
+export function settleReveal(baseX: number, dx: number, vx: number, revealW: number): boolean {
   'worklet';
   if (revealW <= 0) return false; // 폭 측정 전엔 열지 않는다 (보이지 않는 열림 = 다음 탭 삼킴)
   // 튕김은 끈 방향과 반대여도 튕김 방향을 따른다 (iOS 스와이프 액션과 같은 손맛)
   if (Math.abs(vx) > VELOCITY_THRESHOLD && Math.abs(dx) > VELOCITY_TRIGGER_DISTANCE) return vx < 0;
-  return revealOffset(open, dx, revealW) < -revealW / 2;
+  return revealOffset(baseX, dx, revealW) < -revealW / 2;
 }

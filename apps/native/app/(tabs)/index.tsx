@@ -269,8 +269,11 @@ export default function DiscoverScreen() {
   const revealXSV = useSharedValue(0);
   const revealOpenSV = useSharedValue(0);
   const revealWSV = useSharedValue(0);
+  const revealBaseSV = useSharedValue(0); // 끌기 시작 순간 카드 x (보간 중 재잡기 이음)
   const revealEnabledSV = useSharedValue(1); // 큐 중엔 0 — 중첩 큐 금지 (케밥 메뉴와 같은 규칙)
-  const [revealOpen, setRevealOpen] = useState(false);
+  // 열린 카드 키 (type:tmdbId). 열림 여부는 아래 revealOpen 파생 — 카드가 바뀌면 자동으로 닫힘.
+  const [revealKey, setRevealKey] = useState<string | null>(null);
+  const revealPressXRef = useRef(0);
   const sinkCardIdSV = useSharedValue<number>(-1);
   const sinkIdxSV = useSharedValue<number>(-1);
   const sinkP = useSharedValue(0);
@@ -1050,14 +1053,15 @@ export default function DiscoverScreen() {
   const activeDeck = inMix ? filterHidden(mixDeck, hiddenKeys) : filteredRecs;
   const activeTopIdx = inMix ? mixTopIdx : topIdx;
   const currentRec = activeDeck[activeTopIdx];
+  const currentCardKey = currentRec ? `${currentRec.type}:${currentRec.tmdbId}` : null;
   // 큐 시작 노출은 그 카드에서만 — 넘김·큐 진입·시트/메뉴 열림이면 원위치.
   useEffect(() => {
     revealEnabledSV.value = inMix ? 0 : 1;
     revealOpenSV.value = 0;
     revealXSV.value = reducedMotion ? 0 : withTiming(0, { duration: 250, easing: PAGE_EASING });
-    setRevealOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentRec?.type, currentRec?.tmdbId, inMix, detailOpen, cardMenuOpen]);
+  }, [currentCardKey, inMix, detailOpen, cardMenuOpen]);
+  const revealOpen = revealKey !== null && revealKey === currentCardKey && !inMix && !detailOpen && !cardMenuOpen;
   // B' 바탕 블러 — 새로고침·필터 변경으로 덱이 잠깐 비어도 마지막 포스터를 유지 (단색으로 꺼졌다 켜지지 않게)
   const [bgPoster, setBgPoster] = useState<string | null>(null);
   const curPoster = currentRec?.posterUrl ?? null;
@@ -1102,35 +1106,29 @@ export default function DiscoverScreen() {
     if (revealOpenSV.value === 0) return;
     revealOpenSV.value = 0;
     revealTo(0);
-    runOnJS(setRevealOpen)(false);
+    runOnJS(setRevealKey)(null);
+  }
+  /** 큐 시작 버튼 1회 소비 + 클릭 이벤트. true 면 호출부가 handleMixStart (빠른 두 번 탭 = 큐 한 번).
+   *  ponytail: handleMixStart 호출은 JSX 인라인에 둔다 — 이름 있는 함수로 감싸면 React Compiler lint 가 컴포넌트 전체를 다시 검사해 오류 35개 증가. */
+  function takeRevealStart(): boolean {
+    if (!currentRec || revealOpenSV.value === 0) return false;
+    revealOpenSV.value = 0;
+    track('mix_swipe_start_clicked', { tmdb_id: currentRec.tmdbId, title: currentRec.title });
+    return true;
+  }
+  /** JS 쪽 닫기 (버튼 위 오른쪽 끌기). */
+  function closeRevealJS() {
+    revealOpenSV.value = 0;
+    revealXSV.value = reducedMotion ? 0 : withTiming(0, { duration: 250, easing: PAGE_EASING });
+    setRevealKey(null);
   }
   function onRevealSettled(open: boolean) {
-    setRevealOpen(open);
+    setRevealKey(open ? currentCardKey : null);
     if (!open || !currentRec) return;
     hapticLight();
     // 노출(열림)과 실제 시작(mix_swipe_start_clicked)을 나눠 본다 — 열어 보고 안 누른 비율.
     track('mix_swipe_revealed', { tmdb_id: currentRec.tmdbId, title: currentRec.title });
   }
-  function startMixFromReveal() {
-    // 빠른 두 번 탭 = 큐 한 번 (큐 진입 렌더 전 중복 이벤트 방지)
-    if (!currentRec || revealOpenSV.value === 0) return;
-    revealOpenSV.value = 0;
-    track('mix_swipe_start_clicked', { tmdb_id: currentRec.tmdbId, title: currentRec.title });
-    handleMixStart(currentRec, 'native_card_swipe');
-  }
-  // 버튼은 8px 안의 탭만 큐 시작 — 버튼 위에서 오른쪽으로 끌면 닫기 (Pressable 은 버튼 안 끌기도 눌림 처리)
-  const revealBtnGesture = Gesture.Exclusive(
-    Gesture.Pan()
-      .minDistance(TAP_MAX_DISTANCE)
-      .onEnd((e) => {
-        if (e.translationX > 0) closeReveal();
-      }),
-    Gesture.Tap()
-      .maxDistance(TAP_MAX_DISTANCE)
-      .onEnd((_e, success) => {
-        if (success) runOnJS(startMixFromReveal)();
-      }),
-  );
   function hapticMedium() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
   }
@@ -1531,7 +1529,6 @@ export default function DiscoverScreen() {
       });
     }
   }
-
   /** 믹스 해제 — 원 덱/topIdx 는 그대로라 자동 복원. */
   function handleMixRelease() {
     mixFetchAbortRef.current?.abort();
@@ -1788,6 +1785,7 @@ export default function DiscoverScreen() {
       // 칩 줄 보간 중에 잡으면 그 자리에 멈추고, 손을 떼면(onFinalize) 목표로 마저 간다
       cancelAnimation(openSV);
       panningSV.value = 1;
+      revealBaseSV.value = revealXSV.value;
     })
     .onUpdate((e) => {
       // 방향 잠금: 처음 10px 움직인 축으로 고정 (그 전엔 큰 쪽).
@@ -1796,7 +1794,7 @@ export default function DiscoverScreen() {
         // 좌우 = 넘김 없음. 왼쪽 = 큐 시작 노출 (화면 폭 REVEAL_RATIO 까지만), 오른쪽 = 닫기.
         dragY.value = 0;
         if (revealEnabledSV.value === 1) {
-          revealXSV.value = revealOffset(revealOpenSV.value === 1, e.translationX, revealWSV.value);
+          revealXSV.value = revealOffset(revealBaseSV.value, e.translationX, revealWSV.value);
         }
         return;
       }
@@ -1817,7 +1815,7 @@ export default function DiscoverScreen() {
     .onEnd((e) => {
       const target = pageTargetSV.value;
       if (revealEnabledSV.value === 1 && resolveAxis(axisSV.value, e.translationX, e.translationY) === 1) {
-        const open = settleReveal(revealOpenSV.value === 1, e.translationX, e.velocityX, revealWSV.value);
+        const open = settleReveal(revealBaseSV.value, e.translationX, e.velocityX, revealWSV.value);
         revealTo(open ? -revealWSV.value : 0);
         const was = revealOpenSV.value === 1;
         revealOpenSV.value = open ? 1 : 0;
@@ -2203,14 +2201,23 @@ export default function DiscoverScreen() {
         {/* 2026-12-21 — 카드 왼쪽 스와이프로 드러나는 '이 작품으로 큐 시작'. 케밥과 같은 GestureDetector 바깥
             sibling overlay. 닫혀 있을 땐 화면 밖 + 터치 안 받음. 큐 중엔 없음 (중첩 큐 금지). */}
         {state === 'ready' && !inMix && currentRec && frame && (
-          <GestureDetector gesture={revealBtnGesture}>
-          <Animated.View
+          // Pressable 은 버튼 안에서 끌어도 눌림 처리 → onPress 대신 눌림 시작·끝 x 로 판정:
+          // 8px 안 = 큐 시작, 오른쪽으로 끌었으면 닫기 (시뮬 검증 중 발견, 2026-12-21).
+          <AnimatedPressable
             style={[styles.revealBtn, { right: revealGutter, top: frame.top + frame.height / 2 - 70 }, revealBtnStyle]}
             pointerEvents={revealOpen ? 'auto' : 'none'}
-            accessible
-            onAccessibilityTap={startMixFromReveal}
-            accessibilityActions={[{ name: 'activate' }]}
-            onAccessibilityAction={startMixFromReveal}
+            onPressIn={(e) => {
+              revealPressXRef.current = e.nativeEvent.pageX;
+            }}
+            onPressOut={(e) => {
+              const dx = e.nativeEvent.pageX - revealPressXRef.current;
+              if (dx > TAP_MAX_DISTANCE) closeRevealJS();
+              else if (Math.abs(dx) <= TAP_MAX_DISTANCE && takeRevealStart()) handleMixStart(currentRec, 'native_card_swipe');
+            }}
+            // VoiceOver 두 번 탭은 onPressIn/Out 없이 활성화만 온다
+            onAccessibilityTap={() => {
+              if (takeRevealStart()) handleMixStart(currentRec, 'native_card_swipe');
+            }}
             accessibilityRole="button"
             accessibilityLabel={`${currentRec.title} 기준으로 큐 시작`}
             accessibilityElementsHidden={!revealOpen}
@@ -2221,8 +2228,7 @@ export default function DiscoverScreen() {
             <GlassSurface radius={radius.toast} />
             <IconMix size={22} color={colors.label} active />
             <Text style={styles.revealBtnText}>{'이 작품으로\n큐 시작'}</Text>
-          </Animated.View>
-          </GestureDetector>
+          </AnimatedPressable>
         )}
 
         {cardMenuOpen && currentRec && (
