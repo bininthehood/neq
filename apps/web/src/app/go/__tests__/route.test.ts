@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe("GET /go", () => {
-  it.each(["friends", "friends2", "community", "ig_bio", "web_landing"])("허용 출처 %s 그대로 기록·ct", async (s) => {
+  it.each(["friends", "friends2", "community", "ig_bio", "web_landing", "cochoose"])("허용 출처 %s 그대로 기록·ct", async (s) => {
     const res = await GET(req(`utm_source=${s}&utm_campaign=launch`));
     expect(res.status).toBe(302);
     const loc = new URL(res.headers.get("location")!);

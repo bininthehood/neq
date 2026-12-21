@@ -60,8 +60,9 @@ export default function InstallBanner() {
 
   // 배너(fixed bottom-20)가 하단 버튼을 덮는 화면에서는 숨김:
   // 온보딩 CTA(시작하기·다음·맞아요), 발견 ActionBar(저장) — 온보딩 A안은 첫 화면이 발견이라
-  // iOS 신규가 저장 버튼을 못 누름. 저장·프로필 화면에서만 노출.
-  if (!show || pathname?.startsWith("/onboarding") || pathname?.startsWith("/discover") || isEnWaitlistPath(pathname)) return null;
+  // iOS 신규가 저장 버튼을 못 누름. 같이 고르기(/together)도 넘기기·좋아요 버튼을 덮고, 겹친 화면에 자체 앱 받기가 있음.
+  // 저장·프로필 화면에서만 노출.
+  if (!show || pathname?.startsWith("/onboarding") || pathname?.startsWith("/discover") || pathname?.startsWith("/together") || isEnWaitlistPath(pathname)) return null;
 
   return (
     <div
