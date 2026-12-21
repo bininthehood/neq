@@ -10,6 +10,10 @@
 | 미러 `director` 가 한글 아님 | 28,115 |
 | └ 로마자 표기 | 27,667 |
 | └ 한자·가나 등 원문 표기 (PR #102 백필 이후 남은 것) | 448 |
+| (참고) 그중 KR 스트리밍 작품(`providers` 있음)의 감독 | 8,558 |
+
+전부 **감독**이에요. 출연진은 들어 있지 않아요. 모두 미러 `tmdb_metadata.director_tmdb_id`(= 화면의 `director`)의 고유 인물 수예요. 스크립트와 `getCredits` 저장값 조회, 이름 숨김도 감독에만 적용해요. 출연 이름은 PR #102 동작(ko → 한글 별칭 → en → 원문) 그대로예요.
+PR #102의 '감독 5,635명'은 이 중 **한자·가나 표기 감독**만 센 숫자예요. 그때 로마자 표기 감독은 대상이 아니었어요.
 
 ## 방법: LLM 배치 (OpenAI `gpt-5.5`)
 
@@ -75,15 +79,16 @@
 |---|---|---|
 | 샘플 (gpt-5.5, 26명 음역 1회) | in 1,031 / out 2,472 | **$0.079** |
 | 비교 실행 포함 샘플 총액 | gpt-4.1 1회 $0.005 + gpt-5.5 2회 + gpt-5.4-mini 1회 | 약 $0.2 (추정) |
-| 전체 추정 (gpt-5.5) | 대상 ≈ 24,000~27,000명 × 이름당 약 $0.003 | **약 $75~85** |
-| 전체 추정 (OpenAI Batch API 50% 할인 시, 미구현) | | 약 $40 |
-| 전체 추정 (gpt-4.1, 오역 23%) | | 약 $6 |
+| 전체 추정 (gpt-5.5, 일반 호출) | 음역 ≈ 27,000명 × 이름당 약 $0.003 | 약 $80 |
+| **전체 추정 (gpt-5.5, `--batch` Batch API 50% 할인)** | | **약 $40** (최대 24시간) |
+| (선택지) KR 스트리밍 작품 감독만 8,558명 | | 약 $26 / Batch 약 $13 |
+| (참고) gpt-4.1, 오역 23% | | 약 $6 |
 
 단가: gpt-5.5 $5 / $30 per 1M (in/out), gpt-4.1 $2 / $8. 출력 대부분은 추론 토큰이에요. TMDB person 조회(28,115회)는 무료, rps 30 기준 약 16분.
 
 ## 적용 순서 (제임스 승인 후)
 
 1. 마이그레이션: `supabase/migrations/20261221_tmdb_person_names.sql` (표 + `tmdb_metadata` 트리거) — 로컬·호스팅 둘 다. 로컬은 `supabase/local-mirror-reader.sql` 도 다시 실행하고 PostgREST 스키마 리로드(`NOTIFY pgrst, 'reload schema'`).
-2. 로컬 생성·저장: `node --env-file=apps/web/.env --import tsx scripts/local-tmdb-batch.ts person-names --apply`
+2. 로컬 생성·저장: `node --env-file=apps/web/.env --import tsx scripts/local-tmdb-batch.ts person-names --batch --apply`. Batch API로 최대 24시간 걸려요. 끊기면 같은 명령을 다시 실행하면 이어서 기다려요(배치 id를 `~/.cache/neq/person-names-ko.jsonl.batch.json`에 저장해요). 일반 호출로 하려면 `--batch`를 빼요.
 3. 호스팅 저장(같은 캐시 재사용, LLM 추가 호출 없음): `TMDB_BATCH_TARGET=hosted MIRROR_SUPABASE_URL=… MIRROR_SUPABASE_SERVICE_ROLE_KEY=… TMDB_API_KEY=… OPENAI_API_KEY=… npx tsx scripts/tmdb-backfill-person-names.ts --apply`
 4. 새로 들어오는 감독: 같은 명령을 다시 돌리면 표에 없는 감독만 처리해요(증분). 일일 로컬 배치에 넣을지는 결정 필요.

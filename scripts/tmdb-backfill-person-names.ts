@@ -11,12 +11,12 @@
  *
  * 실행 (기본 dry-run — DB 쓰기 없음, LLM 결과만 캐시 파일에 남음):
  *   node --env-file=apps/web/.env --import tsx scripts/local-tmdb-batch.ts person-names [--sample 30] [--limit N]
- *   ... person-names --apply                       # 로컬 미러
+ *   ... person-names --batch --apply               # 로컬 미러 (Batch API 50% 할인, 최대 24h, 재실행 시 이어서 대기)
  *   TMDB_BATCH_TARGET=hosted MIRROR_SUPABASE_URL=... MIRROR_SUPABASE_SERVICE_ROLE_KEY=... TMDB_API_KEY=... OPENAI_API_KEY=... \
  *     npx tsx scripts/tmdb-backfill-person-names.ts --apply   # 호스팅 (같은 --cache 재사용)
  * 전제: supabase/migrations/20261221_tmdb_person_names.sql 적용 (dry-run 은 표 없이도 동작).
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
@@ -37,6 +37,8 @@ const SAMPLE = Number(argVal("--sample") ?? 0);
 const LIMIT = Number(argVal("--limit") ?? Infinity);
 const MODEL = argVal("--model") ?? "gpt-5.5";
 const CACHE = argVal("--cache") ?? join(homedir(), ".cache/neq/person-names-ko.jsonl");
+// --batch: OpenAI Batch API (50% 할인, 최대 24시간). 중간에 끊겨도 같은 명령을 다시 돌리면 이어서 기다린다.
+const BATCH = argv.includes("--batch");
 if (!(LIMIT > 0) || SAMPLE < 0 || (APPLY && SAMPLE)) {
   console.error("[person-names] --limit 은 양수, --sample 은 --apply 와 같이 못 씀");
   process.exit(1);
@@ -125,9 +127,11 @@ async function main(): Promise<void> {
   const todo = out.filter((r) => !r.name_ko && r.source_name && cache.get(r.id)?.roman !== r.source_name);
   const usage = { in: 0, out: 0 };
   mkdirSync(dirname(CACHE), { recursive: true });
-  for (let i = 0; i < todo.length; i += CHUNK) {
-    const chunk = todo.slice(i, i + CHUNK);
-    const res = await transliterate(chunk, usage);
+  const chunks: Resolved[][] = [];
+  for (let i = 0; i < todo.length; i += CHUNK) chunks.push(todo.slice(i, i + CHUNK));
+  const batchRes = BATCH && chunks.length ? await runBatch(chunks, usage) : null;
+  for (const [i, chunk] of chunks.entries()) {
+    const res = batchRes ?? (await transliterate(chunk, usage));
     for (const r of chunk) {
       const ko = validName(res.get(r.id));
       if (!ko) continue;
@@ -135,7 +139,7 @@ async function main(): Promise<void> {
       cache.set(r.id, c);
       appendFileSync(CACHE, JSON.stringify(c) + "\n");
     }
-    console.log(`  음역 ${Math.min(i + CHUNK, todo.length)}/${todo.length}`);
+    if (!batchRes) console.log(`  음역 ${Math.min((i + 1) * CHUNK, todo.length)}/${todo.length}`);
   }
   for (const r of out) {
     const c = cache.get(r.id);
@@ -151,7 +155,7 @@ async function main(): Promise<void> {
     for (const r of out) console.log(`${r.id}\t${r.old.join("|")}\t→ ${r.name_ko ?? "(숨김)"}\t${r.source ?? ""}`);
   }
   const by = (s?: string) => out.filter((r) => r.source === s).length;
-  const [pi, po] = PRICE[MODEL] ?? [NaN, NaN];
+  const [pi, po] = (PRICE[MODEL] ?? [NaN, NaN]).map((x) => (BATCH ? x / 2 : x));
   console.log(
     `[person-names] ko ${by("ko")} · alias ${by("alias")} · 음역 ${by("translit")} · 숨김 ${out.filter((r) => !r.name_ko).length}` +
       ` · LLM ${MODEL} 토큰 in ${usage.in} / out ${usage.out} ≈ $${((usage.in * pi + usage.out * po) / 1e6).toFixed(4)}`,
@@ -199,19 +203,97 @@ const PROMPT = `너는 한국 영화 매체의 인명 표기 담당이다. 감�
 7. 모든 입력에 답한다. 확신이 없어도 가장 그럴듯한 표기를 적는다.
 JSON 으로만 답한다: {"results":[{"id":<id>,"ko":"<한글>"}]}`;
 
-async function transliterate(chunk: Resolved[], usage: { in: number; out: number }): Promise<Map<number, string>> {
+type Completion = { choices: { message: { content: string } }[]; usage: { prompt_tokens: number; completion_tokens: number } };
+const AUTH = () => ({ Authorization: `Bearer ${OPENAI_API_KEY}` });
+
+function requestBody(chunk: Resolved[]) {
   const input = chunk.map((r) => ({ id: r.id, name: r.source_name, birthplace: r.birth ?? null, original: r.old.find((o) => o !== r.source_name) ?? null }));
+  return {
+    model: MODEL,
+    ...(MODEL.startsWith("gpt-4") ? { temperature: 0 } : {}), // 추론 모델은 temperature 미지원
+    response_format: { type: "json_object" },
+    messages: [{ role: "system", content: PROMPT }, { role: "user", content: JSON.stringify(input) }],
+  };
+}
+
+/** 응답 → id→이름. 입력에 없던 id 는 버린다 (다른 사람 이름이 섞이지 않게). */
+function parseCompletion(j: Completion, ids: Set<number>, usage: { in: number; out: number }, into = new Map<number, string>()) {
+  usage.in += j.usage.prompt_tokens;
+  usage.out += j.usage.completion_tokens;
+  const parsed = JSON.parse(j.choices[0].message.content) as { results?: { id: number; ko: string }[] };
+  for (const x of parsed.results ?? []) if (ids.has(Number(x.id))) into.set(Number(x.id), String(x.ko ?? "").trim());
+  return into;
+}
+
+async function openai(path: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(`https://api.openai.com/v1${path}`, { ...init, headers: { ...AUTH(), ...init?.headers } });
+  if (!res.ok) throw new Error(`OpenAI ${path} ${res.status} ${(await res.text()).slice(0, 200)}`);
+  return res;
+}
+
+/**
+ * Batch API — 청크마다 요청 1줄 JSONL 업로드 → 배치 생성 → 완료까지 1분 간격 대기 → 결과 파싱.
+ * 배치 id 는 `${CACHE}.batch.json` 에 남겨 재실행 시 새로 만들지 않고 이어서 기다린다(중복 과금 방지).
+ */
+async function runBatch(chunks: Resolved[][], usage: { in: number; out: number }): Promise<Map<number, string>> {
+  const stateFile = `${CACHE}.batch.json`;
+  let state = existsSync(stateFile) ? (JSON.parse(readFileSync(stateFile, "utf8")) as { batchId: string; ids: number[][] }) : null;
+  if (!state) {
+    const jsonl = chunks.map((c, i) => JSON.stringify({ custom_id: `c${i}`, method: "POST", url: "/v1/chat/completions", body: requestBody(c) })).join("\n");
+    const form = new FormData();
+    form.append("purpose", "batch");
+    form.append("file", new Blob([jsonl], { type: "application/jsonl" }), "person-names.jsonl");
+    const file = (await (await openai("/files", { method: "POST", body: form })).json()) as { id: string };
+    const batch = (await (
+      await openai("/batches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input_file_id: file.id, endpoint: "/v1/chat/completions", completion_window: "24h" }),
+      })
+    ).json()) as { id: string };
+    state = { batchId: batch.id, ids: chunks.map((c) => c.map((r) => r.id)) };
+    writeFileSync(stateFile, JSON.stringify(state));
+    console.log(`[person-names] 배치 생성 ${batch.id} (요청 ${chunks.length}건) — 끊기면 같은 명령으로 이어서 대기`);
+  } else console.log(`[person-names] 기존 배치 ${state.batchId} 이어서 대기`);
+
+  for (;;) {
+    const b = (await (await openai(`/batches/${state.batchId}`)).json()) as {
+      status: string;
+      output_file_id?: string;
+      error_file_id?: string;
+      request_counts?: { completed: number; failed: number; total: number };
+    };
+    console.log(`  배치 ${b.status} ${b.request_counts?.completed ?? 0}/${b.request_counts?.total ?? "?"} (실패 ${b.request_counts?.failed ?? 0})`);
+    if (["failed", "expired", "cancelled"].includes(b.status) && !b.output_file_id) {
+      rmSync(stateFile);
+      throw new Error(`배치 ${b.status} — 상태 파일 지웠으니 다시 실행하면 새 배치`);
+    }
+    if (b.status === "completed" || (["expired", "cancelled"].includes(b.status) && b.output_file_id)) {
+      const out = new Map<number, string>();
+      const text = b.output_file_id ? await (await openai(`/files/${b.output_file_id}/content`)).text() : "";
+      for (const line of text.split("\n").filter(Boolean)) {
+        const r = JSON.parse(line) as { custom_id: string; response?: { status_code: number; body: Completion } };
+        if (r.response?.status_code !== 200) continue; // 실패분은 캐시에 안 남아 다음 실행이 다시 처리
+        try {
+          parseCompletion(r.response.body, new Set(state.ids[Number(r.custom_id.slice(1))]), usage, out);
+        } catch {
+          /* JSON 아닌 응답 — 다음 실행에서 다시 */
+        }
+      }
+      rmSync(stateFile);
+      return out;
+    }
+    await new Promise((r) => setTimeout(r, 60_000));
+  }
+}
+
+async function transliterate(chunk: Resolved[], usage: { in: number; out: number }): Promise<Map<number, string>> {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const res = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${OPENAI_API_KEY}` },
-        body: JSON.stringify({
-          model: MODEL,
-          ...(MODEL.startsWith("gpt-4") ? { temperature: 0 } : {}), // 추론 모델은 temperature 미지원
-          response_format: { type: "json_object" },
-          messages: [{ role: "system", content: PROMPT }, { role: "user", content: JSON.stringify(input) }],
-        }),
+        headers: { "Content-Type": "application/json", ...AUTH() },
+        body: JSON.stringify(requestBody(chunk)),
       });
       if (!res.ok) {
         // 429·5xx 만 재시도. 모델 없음·인증 같은 4xx 는 전체 중단 (빈 결과로 조용히 끝나지 않게).
@@ -221,13 +303,7 @@ async function transliterate(chunk: Resolved[], usage: { in: number; out: number
         }
         throw new Error(`OpenAI ${res.status}`);
       }
-      const j = (await res.json()) as { choices: { message: { content: string } }[]; usage: { prompt_tokens: number; completion_tokens: number } };
-      usage.in += j.usage.prompt_tokens;
-      usage.out += j.usage.completion_tokens;
-      const parsed = JSON.parse(j.choices[0].message.content) as { results?: { id: number; ko: string }[] };
-      // 입력에 없던 id 는 버린다 (다른 사람 이름이 섞이지 않게).
-      const ids = new Set(chunk.map((r) => r.id));
-      return new Map((parsed.results ?? []).filter((x) => ids.has(Number(x.id))).map((x) => [Number(x.id), String(x.ko ?? "").trim()]));
+      return parseCompletion((await res.json()) as Completion, new Set(chunk.map((r) => r.id)), usage);
     } catch (e) {
       console.warn(`음역 재시도 ${attempt + 1}: ${e}`);
       await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
