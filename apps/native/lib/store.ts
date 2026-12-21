@@ -377,7 +377,7 @@ export async function clearRecHistory(): Promise<void> {
 //
 // 2026-12-21 — 페르소나 생성·전환·삭제·설문 UI 를 지웠다 (취향 설정 = '3편 고르기'). 기존 데이터
 // (neq_personas·neq_active_persona_id)는 지우지 않고 추천 입력으로도 읽지 않는다. 남은 읽기는
-// sync 의 isDefaultPersonaBucket 하나 (동기화 범위 — 바꾸면 동기화 동작이 바뀌어 그대로 둠).
+// sync 의 isDefaultPersonaBucket 하나 — 동기화를 끄지 않고, 예전 비-첫 페르소나 사용자의 prefs pull 만 건너뛴다.
 //
 // web `apps/web/src/lib/store.ts:113-198` 의 페르소나 CRUD 와 동등하지만, native 는
 // **metadata-only** 모델 — 페르소나의 favorites / favoritesMeta 만 관리하고
@@ -438,7 +438,8 @@ export async function getActivePersonaId(): Promise<string> {
  *
  * 의미: native sync 는 watch_reports / account_prefs 를 single bucket 에만 저장 →
  * 첫 페르소나는 글로벌 bucket 과 동일하므로 sync 정상. 두 번째 이후 페르소나
- * 활성 시점부터 v1 sync limitation (web `sync.ts` 와 동일) 으로 push/pull skip.
+ * 활성 시점부터 v1 sync limitation (web `sync.ts` 와 동일) 으로 push/pull skip 했다.
+ * 2026-12-21 — skip 제거. 지금은 false 면 서버 prefs(옛값)를 내려받지 않는 데만 쓴다 (sync.pullFromServer).
  *
  * 페르소나 없음(personas=[]): legacy 'default' 시점과 동일하게 true 로 간주 —
  * onboarding 진행 전에도 saved_items sync 정상 동작 유지.
