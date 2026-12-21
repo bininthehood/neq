@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, startTransition, useMemo } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   getSaved,
@@ -185,6 +186,22 @@ export default function ProfilePage() {
         {/* 2026-06-15 (build 27 follow-up) — 구독 OTT 변경 섹션 (native 정합).
             데이터 레이어 재사용 (account-prefs), 토글 즉시 저장. */}
         <SubscribedOttSection />
+
+        {/* 같이 고르기 (웹 프로토타입) — 링크로 친구와 같은 20편을 넘겨 겹친 작품만 */}
+        <section className="px-5 mb-6">
+          <Link
+            href="/together?utm_source=profile"
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg active:scale-[0.98] transition-transform"
+            style={{ background: "var(--surface-raised)" }}
+          >
+            <div className="flex-1 text-left">
+              <div className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>친구와 같이 고르기</div>
+              <div className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                링크를 보내면 둘 다 좋다고 한 작품만 남겨 줘요
+              </div>
+            </div>
+          </Link>
+        </section>
 
         {/* 설정 */}
         <section className="px-5 mb-6">

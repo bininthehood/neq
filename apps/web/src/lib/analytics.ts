@@ -189,4 +189,12 @@ export type NekoEvent =
   | "go_banner_qr_opened"           // QR 펼침 (source)
   | "go_banner_store_clicked"       // iPad(데스크톱 UA) 'App Store에서 받기' 탭 (source)
   // 영어 대기 명단 (/en, 2026-12-11 글로벌 수요 검증) — 국내 지표와 분리. 이메일은 싣지 않음
-  | "waitlist_joined";              // country, services(쉼표 문자열), ct(glb-* | direct), is_internal
+  | "waitlist_joined"              // country, services(쉼표 문자열), ct(glb-* | direct), is_internal
+  // 같이 고르기 (웹 프로토타입, 2026-12-21) — 공통 속성 room_id, role(host|guest), source(들어온 utm_source)
+  | "cochoose_created"             // 방 만듦 (host)
+  | "cochoose_joined"              // 초대받은 쪽이 방에 들어옴 (guest)
+  | "cochoose_swiped"              // 카드 한 장 넘김 — swiped_count(지금까지 장 수), liked
+  | "cochoose_completed"           // 20장 끝 — liked_count
+  | "cochoose_match_shown"         // 겹친 작품 화면 — match_count
+  | "cochoose_app_cta_clicked"     // 겹친 화면 '앱 받기'
+  | "cochoose_reinvited";          // 링크 다시 보내기 (복사·공유)
