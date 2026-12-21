@@ -1118,6 +1118,19 @@ export default function DiscoverScreen() {
     track('mix_swipe_start_clicked', { tmdb_id: currentRec.tmdbId, title: currentRec.title });
     handleMixStart(currentRec, 'native_card_swipe');
   }
+  // 버튼은 8px 안의 탭만 큐 시작 — 버튼 위에서 오른쪽으로 끌면 닫기 (Pressable 은 버튼 안 끌기도 눌림 처리)
+  const revealBtnGesture = Gesture.Exclusive(
+    Gesture.Pan()
+      .minDistance(TAP_MAX_DISTANCE)
+      .onEnd((e) => {
+        if (e.translationX > 0) closeReveal();
+      }),
+    Gesture.Tap()
+      .maxDistance(TAP_MAX_DISTANCE)
+      .onEnd((_e, success) => {
+        if (success) runOnJS(startMixFromReveal)();
+      }),
+  );
   function hapticMedium() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
   }
@@ -2150,7 +2163,7 @@ export default function DiscoverScreen() {
         )}
 
         {/* 온보딩 A안 — 카드 위 조작 힌트 (한 번에 하나). 글자는 터치를 막지 않고 닫기 버튼만 받는다. */}
-        {activeHint && feedBox && (
+        {activeHint && feedBox && !revealOpen && (
           <GestureHint
             step={activeHint}
             onClose={() => skipHint(activeHint)}
@@ -2190,10 +2203,14 @@ export default function DiscoverScreen() {
         {/* 2026-12-21 — 카드 왼쪽 스와이프로 드러나는 '이 작품으로 큐 시작'. 케밥과 같은 GestureDetector 바깥
             sibling overlay. 닫혀 있을 땐 화면 밖 + 터치 안 받음. 큐 중엔 없음 (중첩 큐 금지). */}
         {state === 'ready' && !inMix && currentRec && frame && (
-          <AnimatedPressable
+          <GestureDetector gesture={revealBtnGesture}>
+          <Animated.View
             style={[styles.revealBtn, { right: revealGutter, top: frame.top + frame.height / 2 - 70 }, revealBtnStyle]}
-            onPress={startMixFromReveal}
             pointerEvents={revealOpen ? 'auto' : 'none'}
+            accessible
+            onAccessibilityTap={startMixFromReveal}
+            accessibilityActions={[{ name: 'activate' }]}
+            onAccessibilityAction={startMixFromReveal}
             accessibilityRole="button"
             accessibilityLabel={`${currentRec.title} 기준으로 큐 시작`}
             accessibilityElementsHidden={!revealOpen}
@@ -2204,7 +2221,8 @@ export default function DiscoverScreen() {
             <GlassSurface radius={radius.toast} />
             <IconMix size={22} color={colors.label} active />
             <Text style={styles.revealBtnText}>{'이 작품으로\n큐 시작'}</Text>
-          </AnimatedPressable>
+          </Animated.View>
+          </GestureDetector>
         )}
 
         {cardMenuOpen && currentRec && (
