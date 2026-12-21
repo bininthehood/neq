@@ -8,7 +8,7 @@
     "context7@claude-plugins-official": false,
     "code-review@claude-plugins-official": true,
     "vercel-plugin@vercel-vercel-plugin": false,
-    "superpowers@claude-plugins-official": false,
+    "superpowers@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": false,
     "feature-dev@claude-plugins-official": false,
     "code-simplifier@claude-plugins-official": false,
