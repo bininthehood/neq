@@ -47,6 +47,8 @@ interface Props {
   onInfoHeight?: (tmdbId: number, height: number) => void;
   /** 1.2.0 — 첫 실행 그리드에서 고른 작품 제목. 있으면 "○○를 좋아하셔서" 한 줄. */
   pickReason?: string | null;
+  /** 왼쪽으로 밀어 '큐 시작' 노출 — top 카드 x 오프셋 (0 ~ -화면폭×REVEAL_RATIO) */
+  revealX?: SharedValue<number>;
 }
 
 type CardCategory = 'movie' | 'series' | 'variety';
@@ -98,6 +100,7 @@ export default function SwipeCard({
   stretchSV,
   pickReason,
   onInfoHeight,
+  revealX,
 }: Props) {
   const t = useThemeColors(); // Animated.View 색은 hex 만 (lib/tokens.ts Reanimated 규칙)
 
@@ -129,6 +132,8 @@ export default function SwipeCard({
     if (isTop && pressSV !== undefined) scale = scale * (1 - 0.025 * safe(pressSV.value));
     return {
       transform: [
+        // 왼쪽으로 밀어 큐 시작 노출 (top 카드만)
+        { translateX: isTop && revealX !== undefined ? safe(revealX.value) : 0 },
         { translateY: safe(ty) },
         { scale: safe(scale, 1) },
       ],

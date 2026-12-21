@@ -171,6 +171,9 @@ export type NekoEvent =
   // native 선행 도입 — web parity 작업 시 web analytics.ts 에도 추가 필요.
   | 'mix_started'
   | 'mix_item_clicked'
+  // 2026-12-21 — 카드 왼쪽 스와이프 큐 시작. 노출(열림) / 버튼 클릭 분리. 클릭 뒤 mix_started(source native_card_swipe) 도 발사.
+  | 'mix_swipe_revealed'
+  | 'mix_swipe_start_clicked'
   // 2026-07-08 — Seeded Mix 2차 (Mix 탭 신설). native 선행 — web parity 시 동기화 필요.
   | 'mix_tab_viewed'
   | 'mix_theme_clicked'
