@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { needsKoreanName, pickKoreanName } from '../person-name';
+import { koreanNameOrNull, needsKoreanName, pickHangulName, pickKoreanName, pickRomanName } from '../person-name';
 
 const tr = (pairs: [string, string][]) => ({
   translations: pairs.map(([iso_639_1, name]) => ({ iso_639_1, data: { name } })),
@@ -34,5 +34,26 @@ describe('pickKoreanName (TMDB 실응답 2026-12-21)', () => {
   it('5. 아무것도 없으면 원문', () => {
     expect(pickKoreanName({ name: '坂本浩一' })).toBe('坂本浩一');
     expect(pickKoreanName({}, '원래이름')).toBe('원래이름');
+  });
+});
+
+describe('감독 한글 표시 (2026-12-21)', () => {
+  it('koreanNameOrNull — 한글만 통과, 라틴·한자는 숨김', () => {
+    expect(koreanNameOrNull('데자키 오사무')).toBe('데자키 오사무');
+    expect(koreanNameOrNull('Osamu Dezaki')).toBeNull();
+    expect(koreanNameOrNull('出崎統')).toBeNull();
+    expect(koreanNameOrNull('  ')).toBeNull();
+    expect(koreanNameOrNull(null)).toBeNull();
+  });
+  it('pickHangulName — ko 번역 > 한글 별칭, 없으면 undefined', () => {
+    expect(pickHangulName({ name: '是枝裕和', translations: tr([['ko', '고레에다 히로카즈']]) })).toEqual({ name: '고레에다 히로카즈', source: 'ko' });
+    expect(pickHangulName({ name: '堤幸彦', also_known_as: ['츠츠미 유키히코'], translations: tr([['ko', '']]) })).toEqual({ name: '츠츠미 유키히코', source: 'alias' });
+    expect(pickHangulName({ name: 'Yoo Hyeon-gi', translations: tr([['ko', 'Yoo Hyeon-gi']]) })).toBeUndefined();
+    expect(pickHangulName({ name: '出崎統', also_known_as: ['Makura Saki'], translations: tr([['en', 'Osamu Dezaki']]) })).toBeUndefined();
+  });
+  it('pickRomanName — en 번역 > 라틴 기본 이름, 한자만이면 undefined', () => {
+    expect(pickRomanName({ name: '出崎統', translations: tr([['en', 'Osamu Dezaki']]) })).toBe('Osamu Dezaki');
+    expect(pickRomanName({ name: 'Christopher Nolan' })).toBe('Christopher Nolan');
+    expect(pickRomanName({ name: '王家卫', also_known_as: ['Wong Kar-wai'] })).toBeUndefined();
   });
 });

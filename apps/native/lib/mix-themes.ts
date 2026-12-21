@@ -6,7 +6,7 @@
  * 재사용한다. 장르/감독 테마는 해당 조건의 최신 저장작을 seed 로 쓰는 근사 —
  * 장르 전용 후보 검색(디스커버리 API)은 범위 밖 후속 과제.
  */
-import { getGenreLabels, TMDB_GENRE_NAMES_KO } from '@neq/core';
+import { getGenreLabels, koreanNameOrNull, TMDB_GENRE_NAMES_KO } from '@neq/core';
 import type { Recommendation, RelatedWork, SavedItem } from './types';
 import { dedupeMixItems } from './mix-utils';
 
@@ -118,31 +118,37 @@ export function buildGenreThemes(
 /** 감독 테마 — director 보유 저장작을 감독별 그룹, 작품 수 desc. seed = 그 감독 최신 저장작. */
 export function buildDirectorThemes(saved: SavedItem[], max = MIX_THEME_DIRECTOR_MAX): MixTheme[] {
   const recent = byRecency(saved);
-  const count = new Map<string, number>();
-  const latestByDirector = new Map<string, SavedItem>();
-  // 프로필 사진 — 최신작에 없어도 그 감독의 다른 저장작에서 확보 (5/7 보유 실측).
-  const profileByDirector = new Map<string, string>();
+  // 묶음 키 = 인물 id(있으면) — 같은 감독이 저장분마다 'Christopher Nolan'/'크리스토퍼 놀란' 으로 섞여도 한 테마.
+  // directorMember 없는 옛 저장분도 같은 표기의 다른 저장분에서 id 를 빌려 같은 묶음으로.
+  const idByName = new Map<string, number>();
+  for (const s of recent) {
+    const { director: d, directorMember: m } = s.recommendation;
+    if (d && m?.tmdbId && !idByName.has(d)) idByName.set(d, m.tmdbId);
+  }
+  const groups = new Map<string, { n: number; seed: SavedItem; name: string | null; profile: string | null }>();
   for (const s of recent) {
     const d = s.recommendation.director;
     if (!d) continue;
-    count.set(d, (count.get(d) ?? 0) + 1);
-    if (!latestByDirector.has(d)) latestByDirector.set(d, s);
-    const profile = s.recommendation.directorMember?.profileUrl;
-    if (profile && !profileByDirector.has(d)) profileByDirector.set(d, profile);
+    const id = s.recommendation.directorMember?.tmdbId ?? idByName.get(d);
+    const key = id ? `id:${id}` : `name:${d}`;
+    const g = groups.get(key) ?? { n: 0, seed: s, name: null, profile: null };
+    g.n++;
+    g.name ??= koreanNameOrNull(d);
+    // 프로필 사진 — 최신작에 없어도 그 감독의 다른 저장작에서 확보 (5/7 보유 실측).
+    g.profile ??= s.recommendation.directorMember?.profileUrl ?? null;
+    groups.set(key, g);
   }
-  return [...count.entries()]
-    .sort((a, b) => b[1] - a[1])
+  return [...groups.values()]
+    .sort((a, b) => b.n - a.n)
     .slice(0, max)
-    .map(([director, n]) => {
-      const seedItem = latestByDirector.get(director)!;
-      return {
-        kind: 'director' as const,
-        title: `${director} 큐`,
-        subtitle: `저장작 ${n}편`,
-        seed: seedItem.recommendation,
-        imageUrl: profileByDirector.get(director) ?? null,
-      };
-    });
+    .map((g) => ({
+      kind: 'director' as const,
+      // 한글 이름이 없으면 이름 없는 문구 (2026-12-21 제임스 결정 — 영문·원문 숨김). 구분은 프로필 사진.
+      title: g.name ? `${g.name} 큐` : '이 감독 큐',
+      subtitle: `저장작 ${g.n}편`,
+      seed: g.seed.recommendation,
+      imageUrl: g.profile,
+    }));
 }
 
 /**

@@ -95,7 +95,7 @@ describe("GET /api/tmdb/related", () => {
       }
       if (url.includes("/movie/120/credits")) {
         return mockOk({
-          crew: [{ id: 578, name: "Peter Jackson", job: "Director", department: "Directing" }],
+          crew: [{ id: 578, name: "피터 잭슨", job: "Director", department: "Directing" }],
         });
       }
       if (url.includes("/collection/119")) {
@@ -146,7 +146,7 @@ describe("GET /api/tmdb/related", () => {
     expect(body.directorWorks).toHaveLength(2);
     expect(body.directorWorks[0]).toMatchObject({ id: 1001, title: "호빗", year: "2012" });
     expect(body.directorWorks[1]).toMatchObject({ id: 999, title: "킹콩", year: "2005" });
-    expect(body.directorName).toBe("Peter Jackson");
+    expect(body.directorName).toBe("피터 잭슨");
   });
 
   it("collection 없는 영화: collection=null + directorWorks 만", async () => {
@@ -240,7 +240,7 @@ describe("GET /api/tmdb/related", () => {
       }
       if (url.includes("/tv/77/credits")) {
         return mockOk({
-          crew: [{ id: 900, name: "Showrunner", job: "Director" }],
+          crew: [{ id: 900, name: "쇼러너", job: "Director" }],
         });
       }
       if (url.includes("/person/900/tv_credits")) {
@@ -471,7 +471,7 @@ describe("GET /api/tmdb/related", () => {
     const { eqCalls } = mockMirror({
       collection_id: 119,
       director_tmdb_id: 578,
-      director: "Peter Jackson",
+      director: "피터 잭슨",
       related_seeds_fetched_at: "2026-07-15T00:00:00Z",
     });
 
@@ -510,7 +510,7 @@ describe("GET /api/tmdb/related", () => {
     expect(body.directorWorks).toHaveLength(1);
     expect(body.directorWorks[0].id).toBe(999);
     // directorName 은 미러 `director` 컬럼에서
-    expect(body.directorName).toBe("Peter Jackson");
+    expect(body.directorName).toBe("피터 잭슨");
 
     // seeds 확보용 TMDB detail/credits 호출이 없어야 함 (왕복 2→1 의 실체)
     const calledUrls = fetchMock.mock.calls.map((c) => String(c[0]));
@@ -522,11 +522,26 @@ describe("GET /api/tmdb/related", () => {
     expect(eqCalls).toContainEqual(["tmdb_id", 120]);
   });
 
+  it("미러 director 가 한글이 아니면 directorName null (이름 숨김, 2026-12-21)", async () => {
+    mockMirror({
+      collection_id: null,
+      director_tmdb_id: 900,
+      director: "Osamu Dezaki",
+      related_seeds_fetched_at: "2026-07-15T00:00:00Z",
+    });
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes("/person/900/tv_credits") ? mockOk({ cast: [], crew: [] }) : url.includes("/recommendations") ? mockOk({ results: [] }) : mockFail(404),
+    );
+    const { GET } = await import("../route");
+    const body = await (await GET(makeReq("work_id=77&type=series"))).json();
+    expect(body.directorName).toBeNull();
+  });
+
   it("미러 hit (tv): collection NULL 정상 + director 만 사용, fallback 미발생", async () => {
     const { eqCalls } = mockMirror({
       collection_id: null, // TV 는 collection 미지원 — 마커 SET 이므로 확정 NULL (fallback 아님)
       director_tmdb_id: 900,
-      director: "Showrunner",
+      director: "쇼러너",
       related_seeds_fetched_at: "2026-07-15T00:00:00Z",
     });
 
@@ -553,7 +568,7 @@ describe("GET /api/tmdb/related", () => {
     expect(body.collection).toBeNull();
     expect(body.directorWorks).toHaveLength(1);
     expect(body.directorWorks[0]).toMatchObject({ id: 880, mediaType: "tv" });
-    expect(body.directorName).toBe("Showrunner");
+    expect(body.directorName).toBe("쇼러너");
 
     // seeds 용 /tv/77 detail·credits 미호출 (마커 SET → 확정값 신뢰, fallback 없음)
     const calledUrls = fetchMock.mock.calls.map((c) => String(c[0]));
@@ -635,7 +650,7 @@ describe("GET /api/tmdb/related", () => {
       seedsRow: {
         collection_id: null,
         director_tmdb_id: 578,
-        director: "Peter Jackson",
+        director: "피터 잭슨",
         related_seeds_fetched_at: "2026-07-21T00:00:00Z",
       },
       directorRows: [
@@ -665,7 +680,7 @@ describe("GET /api/tmdb/related", () => {
     expect(body.directorWorks[0]).toMatchObject({ id: 1001, title: "호빗", year: "2012", mediaType: "movie" });
     expect(body.directorWorks[1]).toMatchObject({ id: 999, title: "킹콩", year: "2005" });
     expect(body.directorWorks[0].posterUrl).toContain("w185");
-    expect(body.directorName).toBe("Peter Jackson");
+    expect(body.directorName).toBe("피터 잭슨");
 
     // 미러 hit → getPersonCredits(/person/578/movie_credits) 미호출
     const calledUrls = fetchMock.mock.calls.map((c) => String(c[0]));

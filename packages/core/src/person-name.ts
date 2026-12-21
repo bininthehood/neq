@@ -13,6 +13,11 @@
  *  5. 기본 이름 (원문)
  *
  * also_known_as 의 로마자는 쓰지 않는다 — 필명·별칭이 섞여 있어(出崎統 → 'Makura Saki') en 번역이 정확.
+ *
+ * 감독 표시 (2026-12-21 제임스 결정): ko 번역 → 한글 별칭 → 한글 음역(미러 `tmdb_person_names`,
+ * scripts/tmdb-backfill-person-names.ts 가 일괄 생성) → 그래도 한글이 없으면 이름을 숨기고
+ * "이 감독의 다른 작품"처럼 이름 없는 문구. 화면은 `koreanNameOrNull` 로 숨김을 판정한다.
+ * 출연은 위 1~5 그대로(숨기지 않음).
  */
 
 const HANGUL = /[\uAC00-\uD7A3]/;
@@ -34,16 +39,35 @@ export interface TmdbPersonNames {
   } | null;
 }
 
+/** 한글이 든 이름이면 그대로, 아니면 null — 감독 이름 숨김 판정. */
+export function koreanNameOrNull(name: string | null | undefined): string | null {
+  const n = name?.trim();
+  return n && HANGUL.test(n) ? n : null;
+}
+
+const translation = (p: TmdbPersonNames, lang: string) =>
+  p.translations?.translations
+    ?.find((t) => t.iso_639_1 === lang && t.data?.name?.trim())
+    ?.data?.name?.trim();
+
+/** 규칙 1~3 (ko 번역 → 한글 기본 이름 → 한글 별칭). 없으면 undefined — 음역 대상. */
+export function pickHangulName(p: TmdbPersonNames): { name: string; source: 'ko' | 'alias' } | undefined {
+  // ko 번역 칸에 로마자가 든 경우가 있다 (예: 2627660 'Yoo Hyeon-gi') — 한글일 때만.
+  const ko = koreanNameOrNull(translation(p, 'ko')) ?? koreanNameOrNull(p.name);
+  if (ko) return { name: ko, source: 'ko' };
+  const alias = p.also_known_as?.map((a) => a.trim()).find((a) => HANGUL.test(a));
+  return alias ? { name: alias, source: 'alias' } : undefined;
+}
+
+/** 음역 원문 — en 번역, 없으면 라틴 기본 이름. 로마자 이름이 없으면(한자만 등) undefined → 숨김. */
+export function pickRomanName(p: TmdbPersonNames): string | undefined {
+  const en = translation(p, 'en');
+  if (en && LATIN_ONLY.test(en)) return en;
+  const base = p.name?.trim();
+  return base && LATIN_ONLY.test(base) ? base : undefined;
+}
+
 export function pickKoreanName(p: TmdbPersonNames, fallback = ''): string {
-  const tr = p.translations?.translations ?? [];
-  const trName = (lang: string) =>
-    tr.find((t) => t.iso_639_1 === lang && t.data?.name?.trim())?.data?.name?.trim();
   const base = p.name?.trim() || fallback;
-  return (
-    trName('ko') ??
-    (HANGUL.test(base) ? base : undefined) ??
-    p.also_known_as?.map((a) => a.trim()).find((a) => HANGUL.test(a)) ??
-    trName('en') ??
-    base
-  );
+  return pickHangulName(p)?.name ?? translation(p, 'en') ?? base;
 }

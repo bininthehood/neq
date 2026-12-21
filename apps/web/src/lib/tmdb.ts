@@ -1,6 +1,7 @@
 import { getTmdbApiKey } from "./env";
 import { isSubscriptionProvider, OTT_OPTIONS } from "./discover-types";
-import { needsKoreanName, pickKoreanName } from "@neq/core";
+import { koreanNameOrNull, needsKoreanName, pickKoreanName } from "@neq/core";
+import { supabaseMirror } from "./supabase-admin";
 
 // 모듈 평가 시 1회만 평가. tmdb.ts 사용처는 모두 server-side
 // (API routes / Server Components) 라 안전.
@@ -332,18 +333,20 @@ export async function getCredits(
 
   // 한자·가나 등 원문 표기는 person 조회로 한글/영문 표기를 찾는다 (packages/core person-name 규칙).
   const castRaw: CastMemberRaw[] = (data.cast ?? []).slice(0, 4);
+  const people = [directorCrew, ...castRaw].filter((p): p is CastMemberRaw => !!p);
   const names = new Map<number, string>();
-  await Promise.all(
-    [directorCrew, ...castRaw].map(async (p) => {
-      if (p) names.set(p.id, await localizePersonName(p.id, p.name));
-    }),
-  );
+  // 감독만 미러 저장값(ko/별칭/음역 일괄 생성분)을 같이 조회 — TMDB 이름이 한글이면 조회 0.
+  const [stored] = await Promise.all([
+    directorCrew && !koreanNameOrNull(directorCrew.name) ? storedKoreanName(directorCrew.id) : null,
+    ...people.map(async (p) => names.set(p.id, await localizePersonName(p.id, p.name))),
+  ]);
   const nameOf = (p: { id: number; name: string }) => names.get(p.id) ?? p.name;
 
-  const director = directorCrew ? nameOf(directorCrew) : null;
-  const directorMember = directorCrew
+  // 감독은 한글이 없으면 숨긴다 (2026-12-21 제임스 결정). 출연은 영문·원문 그대로.
+  const director = directorCrew ? (koreanNameOrNull(nameOf(directorCrew)) ?? stored) : null;
+  const directorMember = directorCrew && director
     ? {
-        name: nameOf(directorCrew),
+        name: director,
         tmdbId: directorCrew.id,
         profileUrl: posterUrl(directorCrew.profile_path ?? null, "w185"),
       }
@@ -357,6 +360,28 @@ export async function getCredits(
   }));
 
   return { director, cast, directorMember, castMembers };
+}
+
+/**
+ * 미러 tmdb_person_names 의 감독 한글 이름 (scripts/tmdb-backfill-person-names.ts 가 일괄 생성).
+ * 요청 시 생성은 하지 않는다. 없거나 실패하면 null — 이름 숨김으로 떨어진다.
+ * 부가 조회라 상한을 짧게(1.5s) 둔다 — 미러가 멈춰도 credits·hydrate 가 끌려가지 않게.
+ */
+export async function storedKoreanName(personId: number): Promise<string | null> {
+  try {
+    const { data, error } = await supabaseMirror()
+      .from("tmdb_person_names")
+      .select("name_ko")
+      .eq("person_id", personId)
+      .abortSignal(AbortSignal.timeout(1500))
+      .maybeSingle();
+    // 표 없음(마이그레이션 전)·권한(mirror_reader 미부여)·스키마 캐시가 조용히 숨김이 되지 않게 남긴다.
+    if (error) console.warn(`[tmdb] tmdb_person_names 조회 실패 ${error.code ?? ""} ${error.message}`);
+    return koreanNameOrNull(data?.name_ko as string | undefined);
+  } catch (e) {
+    console.warn(`[tmdb] tmdb_person_names 조회 실패 ${e}`);
+    return null;
+  }
 }
 
 /** 원문 표기(한자·가나 등) 이름만 person 조회 — 한글이거나 라틴이면 호출 0. 실패 시 원래 이름. */

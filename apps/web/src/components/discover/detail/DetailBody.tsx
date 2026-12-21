@@ -8,6 +8,7 @@ import type {
   RelatedWorksResponse,
   CastMember,
 } from "@/lib/types";
+import { koreanNameOrNull } from "@neq/core";
 import { getOTTLink, getOTTIcon } from "@/lib/ott-links";
 import { track } from "@/lib/analytics";
 import { getPrimaryCountryName } from "@/lib/country-names";
@@ -286,7 +287,7 @@ export function DetailBody({
           위임 J #4: rec.directorMember/castMembers 가 있으면 실제 인물 사진 표시.
           위임 J #3: onSearchPerson 이 주어지면 클릭 시 SearchSheet 로 진입.
           두 신규 신호가 모두 미지정이어도 기존 이니셜 fallback 으로 동작 (회귀 0). */}
-      {(rec.director || rec.cast?.length > 0) && (
+      {(koreanNameOrNull(rec.director) || rec.cast?.length > 0) && (
         <section className="mt-5" aria-labelledby="d3-cast-heading">
           <ChapterMark id="d3-cast-heading" tone="muted">Cast · 출연</ChapterMark>
           <CastRow
@@ -404,7 +405,7 @@ export function DetailBody({
           label={
             related.directorName
               ? `${related.directorName} 감독의 다른 작품`
-              : "감독의 다른 작품"
+              : "이 감독의 다른 작품"
           }
           works={related.directorWorks}
           source="director"
@@ -454,14 +455,15 @@ function CastRow({
   const items: Item[] = [];
 
   // 1) Director — directorMember 우선, 없으면 director 문자열 fallback
-  if (directorMember) {
+  // 감독은 한글 이름이 있을 때만 (2026-12-21 제임스 결정 — 영문·원문은 숨김).
+  if (directorMember && koreanNameOrNull(directorMember.name)) {
     items.push({
       name: directorMember.name,
       role: "감독",
       profileUrl: directorMember.profileUrl,
       keyId: `d-${directorMember.tmdbId}`,
     });
-  } else if (director) {
+  } else if (director && koreanNameOrNull(director)) {
     items.push({
       name: director,
       role: "감독",

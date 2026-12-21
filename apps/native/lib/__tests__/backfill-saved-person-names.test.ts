@@ -15,21 +15,22 @@ const member = (name: string) => ({ name, tmdbId: 9, profileUrl: null });
 describe('backfillSavedPersonNames', () => {
   beforeEach(() => __resetStorage());
 
-  it('원문 표기 감독만 credits 로 교체하고 persist', async () => {
+  it('한글 아닌 감독(원문·영문)만 credits 로 교체하고 persist', async () => {
     await seed([
       { recommendation: rec(1, '坂本浩一'), savedAt: 1 },
       { recommendation: rec(2, '박찬욱'), savedAt: 2 },
+      { recommendation: rec(3, 'Osamu Dezaki'), savedAt: 3 },
     ]);
     const asked: number[] = [];
     const out = await backfillSavedPersonNames(async (id) => {
       asked.push(id);
-      return { directorMember: member('Koichi Sakamoto'), castMembers: [member('사카모토')] };
+      return { directorMember: member('사카모토 고이치'), castMembers: [member('사카모토')] };
     });
-    expect(asked).toEqual([1]);
-    expect(out![0].recommendation.director).toBe('Koichi Sakamoto');
+    expect(asked.sort()).toEqual([1, 3]);
+    expect(out![0].recommendation.director).toBe('사카모토 고이치');
     expect(out![0].recommendation.cast).toEqual(['사카모토']);
     expect(out![1].recommendation.director).toBe('박찬욱');
-    expect((await getSaved())[0].recommendation.director).toBe('Koichi Sakamoto');
+    expect((await getSaved())[0].recommendation.director).toBe('사카모토 고이치');
   });
 
   it('대상 없음·전부 실패·이름 그대로면 null (저장 목록 쓰기 없음)', async () => {
@@ -59,6 +60,21 @@ describe('backfillSavedPersonNames', () => {
     expect(asked).toEqual([1]); // 실패했던 1 만 재시도
   });
 
+  it('감독 이름 없이 응답받으면(음역 적용 전·숨김) 7일 뒤 재확인', async () => {
+    await seed([{ recommendation: rec(1, 'Osamu Dezaki'), savedAt: 1 }]);
+    const asked: number[] = [];
+    const f = async (id: number) => (asked.push(id), { directorMember: null, castMembers: [] });
+    const day = 24 * 60 * 60 * 1000;
+    await backfillSavedPersonNames(f, 0 + 10 * day);
+    await backfillSavedPersonNames(f, 0 + 16 * day); // 6일 뒤 — 건너뜀
+    expect(asked).toEqual([1]);
+    const out = await backfillSavedPersonNames(async () => ({ directorMember: member('데자키 오사무'), castMembers: [] }), 18 * day);
+    expect(out![0].recommendation.director).toBe('데자키 오사무');
+    asked.length = 0;
+    await backfillSavedPersonNames(f, 100 * day); // 한글 받은 뒤엔 다시 안 봄
+    expect(asked).toEqual([]);
+  });
+
   it('조회 중 저장·해제를 덮어쓰지 않음', async () => {
     await seed([{ recommendation: rec(1, '坂本浩一'), savedAt: 1 }]);
     const out = await backfillSavedPersonNames(async () => {
@@ -66,7 +82,7 @@ describe('backfillSavedPersonNames', () => {
         { recommendation: rec(1, '坂本浩一'), savedAt: 1 },
         { recommendation: rec(3, '봉준호'), savedAt: 3 }, // 조회 사이에 새로 저장
       ]);
-      return { directorMember: member('Koichi Sakamoto'), castMembers: [] };
+      return { directorMember: member('사카모토 고이치'), castMembers: [] };
     });
     expect(out!.map((s) => s.recommendation.tmdbId)).toEqual([1, 3]);
     expect((await getSaved())[1].recommendation.director).toBe('봉준호');
@@ -77,8 +93,8 @@ describe('backfillSavedPersonNames', () => {
       { recommendation: rec(1, '坂本浩一'), savedAt: 1 },
       { recommendation: { ...rec(1, '박찬욱'), type: 'series' }, savedAt: 2 },
     ]);
-    const out = await backfillSavedPersonNames(async () => ({ directorMember: member('Koichi Sakamoto'), castMembers: [] }));
-    expect(out![0].recommendation.director).toBe('Koichi Sakamoto');
+    const out = await backfillSavedPersonNames(async () => ({ directorMember: member('사카모토 고이치'), castMembers: [] }));
+    expect(out![0].recommendation.director).toBe('사카모토 고이치');
     expect(out![1].recommendation.director).toBe('박찬욱');
   });
 });
