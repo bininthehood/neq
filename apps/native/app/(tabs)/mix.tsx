@@ -11,8 +11,35 @@ import {
   buildRecentSavedThemes,
   buildGenreThemes,
   buildDirectorThemes,
+  buildStartTheme,
+  localDayIndex,
+  START_THEMES,
   type MixTheme,
 } from '../../lib/mix-themes';
+import { env } from '../../lib/env';
+import { withDeadline } from '../../lib/deadline';
+
+// 시작 테마는 하루 단위로 바뀌므로 그날 받은 결과를 재사용 (탭 focus 마다 3건 재요청 방지).
+// 빈 결과(실패·옛 서버)는 캐시하지 않고 다음 focus 에 다시 시도.
+let startCache: { day: number; themes: MixTheme[] } | null = null;
+
+function loadStartThemes(): Promise<MixTheme[]> {
+  const day = localDayIndex();
+  if (startCache?.day === day) return Promise.resolve(startCache.themes);
+  return Promise.all(
+    START_THEMES.map((def) =>
+      withDeadline(5000, new AbortController().signal, (signal) =>
+        fetch(`${env.API_BASE_URL}/api/trending?list=${def.list}`, { signal }).then((r) => (r.ok ? r.json() : null)),
+      )
+        .then((data) => buildStartTheme(def, data))
+        .catch(() => null),
+    ),
+  ).then((all) => {
+    const themes = all.filter((t): t is MixTheme => t !== null);
+    if (themes.length > 0) startCache = { day, themes };
+    return themes;
+  });
+}
 import type { SavedItem } from '../../lib/types';
 // 2026-08-12 — fontsV2 를 lib/tokens 경유로 통일 (saved/profile 정합). 값은 동일하게
 // @neq/design 재export 이지만, 헤더 3화면이 같은 출처를 보도록 맞춘다.
@@ -33,6 +60,9 @@ import { Button } from '../../components/Button';
 export default function MixScreen() {
   const [saved, setSaved] = useState<SavedItem[]>([]);
   const [loaded, setLoaded] = useState(false);
+  // 시작 테마 (2026-12-21) — 저장 0개여도 뜸. 실패·옛 서버 응답이면 그 테마만 숨김.
+  const [startThemes, setStartThemes] = useState<MixTheme[]>([]);
+  const [startLoaded, setStartLoaded] = useState(false);
 
   // 헤더 검색 버튼 → 자체 SearchSheet. profile.tsx 선례대로 visible/onClose 만으로 마운트 —
   // DetailSheet 은 붙이지 않는다 (마운트 추가 시 SearchSheet fetch race 회귀).
@@ -47,6 +77,11 @@ export default function MixScreen() {
         setLoaded(true);
         track('mix_tab_viewed', { saved_count: items.length });
       });
+      void loadStartThemes().then((themes) => {
+        if (cancelled) return;
+        setStartThemes(themes);
+        setStartLoaded(true);
+      });
       return () => {
         cancelled = true;
       };
@@ -56,7 +91,9 @@ export default function MixScreen() {
   const recentThemes = buildRecentSavedThemes(saved);
   const genreThemes = buildGenreThemes(saved);
   const directorThemes = buildDirectorThemes(saved);
-  const empty = loaded && recentThemes.length === 0;
+  // 저장 목록과 시작 테마가 둘 다 온 뒤에 그림 — 빈 화면 깜빡임·시작 줄이 뒤늦게 끼어드는 밀림 방지.
+  const ready = loaded && startLoaded;
+  const empty = ready && recentThemes.length === 0 && startThemes.length === 0;
 
   function handleThemePress(theme: MixTheme) {
     track('mix_theme_clicked', {
@@ -70,6 +107,7 @@ export default function MixScreen() {
       kind: theme.kind,
       title: theme.title,
       genreId: theme.genreId,
+      items: theme.items,
     });
     router.push('/');
   }
@@ -101,32 +139,30 @@ export default function MixScreen() {
           <Text style={styles.emptyHint}>작품을 저장하면 테마 큐를 제안해요</Text>
           <Button label="발견하러 가기" onPress={() => router.navigate('/')} containerStyle={styles.emptyCta} />
         </View>
-      ) : (
+      ) : !ready ? null : (
         <ScrollView contentContainerStyle={styles.scrollContent}>
+          {startThemes.length > 0 && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>오늘 시작하기</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.posterRow}>
+                {startThemes.map((t, i) => (
+                  <PosterTheme key={t.title} theme={t} testID={`mix-theme-start-${i}`} onPress={handleThemePress} />
+                ))}
+              </ScrollView>
+            </View>
+          )}
+
           {recentThemes.length > 0 && (
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>최근 저장작으로</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.posterRow}>
                 {recentThemes.map((t, i) => (
-                  <Pressable
+                  <PosterTheme
                     key={`${t.seed.type}:${t.seed.tmdbId}`}
-                    style={styles.posterCard}
-                    onPress={() => handleThemePress(t)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${t.title} 시작`}
+                    theme={t}
                     testID={`mix-theme-recent-${i}`}
-                  >
-                    {t.seed.posterUrl ? (
-                      <Image source={{ uri: t.seed.posterUrl }} style={styles.poster} contentFit="cover" transition={0} />
-                    ) : (
-                      <View style={[styles.poster, styles.posterFallback]}>
-                        <Text style={styles.posterFallbackText}>N</Text>
-                      </View>
-                    )}
-                    <Text style={styles.posterTitle} numberOfLines={1}>
-                      {t.title}
-                    </Text>
-                  </Pressable>
+                    onPress={handleThemePress}
+                  />
                 ))}
               </ScrollView>
             </View>
@@ -163,6 +199,38 @@ export default function MixScreen() {
         onClose={() => setSearchOpen(false)}
       />
     </SafeAreaView>
+  );
+}
+
+/** 포스터 가로줄 테마 카드 — 최근 저장작·시작 테마. */
+function PosterTheme({
+  theme,
+  testID,
+  onPress,
+}: {
+  theme: MixTheme;
+  testID: string;
+  onPress: (t: MixTheme) => void;
+}) {
+  return (
+    <Pressable
+      style={styles.posterCard}
+      onPress={() => onPress(theme)}
+      accessibilityRole="button"
+      accessibilityLabel={`${theme.title} 시작`}
+      testID={testID}
+    >
+      {theme.imageUrl ? (
+        <Image source={{ uri: theme.imageUrl }} style={styles.poster} contentFit="cover" transition={0} />
+      ) : (
+        <View style={[styles.poster, styles.posterFallback]}>
+          <Text style={styles.posterFallbackText}>N</Text>
+        </View>
+      )}
+      <Text style={styles.posterTitle} numberOfLines={1}>
+        {theme.title}
+      </Text>
+    </Pressable>
   );
 }
 

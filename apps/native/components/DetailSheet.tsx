@@ -118,6 +118,8 @@ interface Props {
   onHide?: (rec: Recommendation) => void;
   /** 1.1.0 — 상세에서 저장했을 때 (발견: 저장 표시 동기화 + 첫 저장 계측·제안). 저장 취소엔 안 부름. */
   onSaved?: (rec: Recommendation) => void;
+  /** 큐 진행 중 연 상세 — card_saved source 를 'que' 로 (백로그 1.2.0 #5). method 는 'detail' 유지. */
+  savedVia?: 'que';
 }
 
 function metaInfo(r: Recommendation): string {
@@ -142,6 +144,7 @@ export default function DetailSheet({
   onStartMix,
   onHide,
   onSaved,
+  savedVia,
 }: Props) {
   const t = useThemeColors(); // Animated.* · worklet · LinearGradient 색은 hex 만 (lib/tokens.ts Reanimated 규칙)
   const insets = useSafeAreaInsets();
@@ -697,11 +700,11 @@ export default function DetailSheet({
       });
       // 협의체 정의 — card_saved 에 method 'detail' (발견에서 연 상세만: onSaved 지정 화면)
       if (onSaved) {
-        track('card_saved', { tmdb_id: rec.tmdbId, title: rec.title, source: 'detail', method: 'detail' });
+        track('card_saved', { tmdb_id: rec.tmdbId, title: rec.title, source: savedVia ?? 'detail', method: 'detail' });
         onSaved(rec);
       }
     }
-  }, [rec, mode, onSaved]);
+  }, [rec, mode, onSaved, savedVia]);
 
   async function openProvider(providerName: string, watchLink: string | null) {
     if (!rec) return;

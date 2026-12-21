@@ -40,7 +40,8 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import GestureHint from '../../components/GestureHint';
 import SearchSheet from '../../components/SearchSheet';
 import ApertureBreathLoader from '../../components/feedback/ApertureBreathLoader';
-import { buildSeededMixItems, mergeGenreQueueItems, mixLabelOf } from '../../lib/mix-utils';
+import { buildSeededMixItems, mergeGenreQueueItems, mixLabelOf, MIX_MAX_ITEMS } from '../../lib/mix-utils';
+import { buildQueueExcludeKeys, excludeOrFallback } from '../../lib/mix-themes';
 import { prefetchRelated } from '../../lib/data-prefetch';
 import { prefetchPosters } from '../../lib/image-prefetch';
 import { blurPosterUrl, hintPlacement } from '../../lib/card-frame';
@@ -1119,7 +1120,7 @@ export default function DiscoverScreen() {
     let nowSaved: boolean;
     try {
       // 저장만(취소 없음) + 새로 저장됐을 때만 card_saved — lib/store saveCard.
-      nowSaved = await saveCard(rec, method);
+      nowSaved = await saveCard(rec, method, inMix ? 'que' : undefined);
     } catch {
       // save_failed 는 saveCard 가 발사. 카드 제자리 + 알림.
       toast.show('error', { ctx: { message: '저장하지 못했어요' } });
@@ -1407,14 +1408,18 @@ export default function DiscoverScreen() {
     dragY.value = 0;
 
     // DetailSheet 의 related fetch 패턴 재사용 — variety 는 TMDB TV(series) 매핑.
+    // 시작 테마(theme.items) 는 목록이 곧 큐 — related 조회 안 함.
     const type = seed.type === 'movie' ? 'movie' : 'series';
-    const relatedPromise: Promise<RelatedWork[]> = fetch(
-      `${env.API_BASE_URL}/api/tmdb/related?work_id=${seed.tmdbId}&type=${type}`,
-      { signal: controller.signal },
-    )
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: RelatedWorksResponse | null) => (data ? buildSeededMixItems(seed, data) : []))
-      .catch(() => []);
+    const themeItems = theme?.items;
+    const relatedPromise: Promise<RelatedWork[]> = themeItems
+      ? Promise.resolve(themeItems)
+      : fetch(`${env.API_BASE_URL}/api/tmdb/related?work_id=${seed.tmdbId}&type=${type}`, {
+          signal: controller.signal,
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          // 상한은 제외 뒤에 자른다 — 먼저 12편으로 자르면 다 본 뒤 전부 제외돼 같은 12편으로 되돌아감.
+          .then((data: RelatedWorksResponse | null) => (data ? buildSeededMixItems(seed, data, Infinity) : []))
+          .catch(() => []);
 
     // 3차 — 장르 큐 하이브리드: mirror 대표작(genre-top) + seed related 를
     // 2:1 교차 병합. mirror fetch 실패 시 mergeGenreQueueItems 가 자연히
@@ -1426,25 +1431,13 @@ export default function DiscoverScreen() {
       setMixCandidatesLoaded(true);
       setMixPump((p) => p + 1);
     };
-    // 제외 셋 — saved + recHistory 활성(7일) + seed 자신. 장르 큐(항상) 와
-    // 큐 재생성(refresh) 경로에서 사용. recHistory 활성 id 는 mediaType 미보유 →
-    // movie/tv 양쪽 키로 제외 (id 충돌 시 과잉 제외 가능하지만 희귀 — 재노출 방지 우선).
-    const needExclude = isGenreQueue || !!opts?.refresh;
+    // 제외 셋 — saved + recHistory 활성(7일) (+ seed 자신). 2026-12-21: 모든 테마 큐 시작과
+    // 큐 재생성(refresh) 에 적용 (전엔 장르 큐만 — 최근저장·감독 테마 재진입 시 본 카드 반복).
+    // 시작 테마는 seed 가 목록 첫 항목이라 seed 는 제외하지 않음.
+    const needExclude = !!theme || !!opts?.refresh;
     const excludePromise: Promise<Set<string>> = needExclude
       ? Promise.all([getSaved(), getActiveExcludeIds({ cooldownDays: 7 })])
-          .then(([saved, hist]) => {
-            const ex = new Set<string>();
-            for (const s of saved) {
-              const mt = s.recommendation.type === 'movie' ? 'movie' : 'tv';
-              ex.add(`${mt}:${s.recommendation.tmdbId}`);
-            }
-            for (const id of hist) {
-              ex.add(`movie:${id}`);
-              ex.add(`tv:${id}`);
-            }
-            ex.add(`${seed.type === 'movie' ? 'movie' : 'tv'}:${seed.tmdbId}`);
-            return ex;
-          })
+          .then(([saved, hist]) => buildQueueExcludeKeys(saved, hist, themeItems ? undefined : seed))
           .catch(() => new Set<string>())
       : Promise.resolve(new Set<string>());
     if (isGenreQueue) {
@@ -1459,18 +1452,13 @@ export default function DiscoverScreen() {
         ([mirror, rel, exclude]) => {
           const merged = mergeGenreQueueItems(mirror, rel, exclude);
           // 병합 결과가 전멸(전부 제외)이면 related 원본 fallback — 빈 큐 즉시 종료 방지.
-          finalize(merged.length > 0 ? merged : rel);
+          finalize(merged.length > 0 ? merged : rel.slice(0, MIX_MAX_ITEMS));
         },
       );
     } else {
+      // 이미 본(recHistory)/저장 항목 제외 뒤 12편 상한. 전멸 시 원본으로 처음부터.
       Promise.all([relatedPromise, excludePromise]).then(([rel, exclude]) => {
-        if (!opts?.refresh) {
-          finalize(rel);
-          return;
-        }
-        // 재생성 — 이미 본(recHistory)/저장 항목 제외. 전멸 시 원본으로 처음부터.
-        const filtered = rel.filter((w) => !exclude.has(`${w.mediaType}:${w.id}`));
-        finalize(filtered.length > 0 ? filtered : rel);
+        finalize(excludeOrFallback(rel, exclude).slice(0, MIX_MAX_ITEMS));
       });
     }
   }
@@ -2296,6 +2284,7 @@ export default function DiscoverScreen() {
       <DetailSheet
         // 2026-05-20 — 검색 결과 작품 탭 시 searchSelectedRec 우선, 아니면 stack 의 현재 카드.
         rec={searchSelectedRec ?? currentRec ?? null}
+        savedVia={inMix && !searchSelectedRec ? 'que' : undefined}
         visible={detailOpen}
         onClose={() => {
           setDetailOpen(false);

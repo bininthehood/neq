@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { posterUrl } from "@/lib/tmdb";
+import type { RelatedWork } from "@neq/core";
+import { getTrending, posterUrl } from "@/lib/tmdb";
 
 const TMDB_API_KEY = process.env.TMDB_API_KEY!;
 const BASE = "https://api.themoviedb.org/3";
@@ -39,7 +40,68 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-export async function GET() {
+/**
+ * 네이티브 큐 탭 "시작 테마" (2026-12-21) — `?list=week|short|top` → RelatedWork[] (mediaType 포함).
+ * 파라미터 없으면 아래 기존 응답 그대로 (온보딩·cold start 호환).
+ * short = TMDB TV type 2(미니시리즈), short/top 은 KR 구독(flatrate) 가용만.
+ */
+const LISTS: Record<string, { mediaType: "movie" | "tv"; query: string }> = {
+  short: { mediaType: "tv", query: "discover/tv?sort_by=popularity.desc&with_type=2&vote_count.gte=50" },
+  top: { mediaType: "movie", query: "discover/movie?sort_by=vote_average.desc&vote_count.gte=1000" },
+};
+const LIST_CACHE = { "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400" };
+
+function toWork(r: TMDBItem, mediaType: "movie" | "tv"): RelatedWork {
+  return {
+    id: r.id,
+    title: r.title ?? r.name ?? "",
+    posterUrl: posterUrl(r.poster_path ?? null, "w200"),
+    year: (r.release_date ?? r.first_air_date ?? "").slice(0, 4),
+    mediaType,
+  };
+}
+
+/** 두 페이지 중 하나라도 비면(실패·타임아웃) complete=false → CDN 캐시 안 함. */
+async function themeList(list: string): Promise<{ works: RelatedWork[]; complete: boolean } | null> {
+  if (list === "week") {
+    const pages = await Promise.all([getTrending("week", 1), getTrending("week", 2)]);
+    return {
+      works: pages.flat().filter((r) => r.poster_path).map((r) => toWork(r, r.media_type)),
+      complete: pages.every((p) => p.length > 0),
+    };
+  }
+  if (!Object.hasOwn(LISTS, list)) return null; // ?list=toString 같은 프로토타입 키 차단
+  const def = LISTS[list];
+  const pages = await Promise.all(
+    [1, 2].map(async (page) => {
+      const res = await fetch(
+        `${BASE}/${def.query}&api_key=${TMDB_API_KEY}&language=ko-KR&watch_region=KR&with_watch_monetization_types=flatrate&page=${page}`,
+        { signal: AbortSignal.timeout(5000) },
+      );
+      if (!res.ok) return [];
+      return ((await res.json()).results ?? []) as TMDBItem[];
+    }),
+  );
+  return {
+    works: pages.flat().filter((r) => r.poster_path).map((r) => toWork(r, def.mediaType)),
+    complete: pages.every((p) => p.length > 0),
+  };
+}
+
+export async function GET(req: Request) {
+  const list = new URL(req.url).searchParams.get("list");
+  if (list) {
+    try {
+      const result = await themeList(list);
+      if (!result) return NextResponse.json({ error: "unknown list" }, { status: 400 });
+      return NextResponse.json(result.works, {
+        headers: result.complete ? LIST_CACHE : { "Cache-Control": "no-store" },
+      });
+    } catch {
+      return NextResponse.json([], { headers: { "Cache-Control": "no-store" } });
+    }
+  }
+
   // 랜덤으로 6개 장르 풀 선택
   const pools = shuffle(GENRE_POOLS).slice(0, 6);
 

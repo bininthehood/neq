@@ -7,9 +7,10 @@
  * 장르 전용 후보 검색(디스커버리 API)은 범위 밖 후속 과제.
  */
 import { getGenreLabels, TMDB_GENRE_NAMES_KO } from '@neq/core';
-import type { Recommendation, SavedItem } from './types';
+import type { Recommendation, RelatedWork, SavedItem } from './types';
+import { dedupeMixItems } from './mix-utils';
 
-export type MixThemeKind = 'recent_saved' | 'genre' | 'director';
+export type MixThemeKind = 'recent_saved' | 'genre' | 'director' | 'start';
 
 export interface MixTheme {
   kind: MixThemeKind;
@@ -30,6 +31,20 @@ export interface MixTheme {
    * 감독: 프로필 사진 (없으면 null → 이니셜 fallback), 최근 저장작: poster.
    */
   imageUrl: string | null;
+  /** 시작 테마 전용 — 큐 후보 목록 (related 대신 이 목록을 그대로 큐로 씀). */
+  items?: RelatedWork[];
+}
+
+/** 로컬 날짜 번호 — 하루 안에서는 같고 자정(기기 시간대)에 1 증가. 회전 기준. */
+export function localDayIndex(now: number = Date.now()): number {
+  return Math.floor((now - new Date(now).getTimezoneOffset() * 60_000) / 86_400_000);
+}
+
+/** 날짜 기준 회전 — list 를 (day % len) 칸 돌린 사본. */
+export function rotateByDay<T>(list: T[], day: number): T[] {
+  if (list.length === 0) return [];
+  const k = ((day % list.length) + list.length) % list.length;
+  return [...list.slice(k), ...list.slice(0, k)];
 }
 
 export const MIX_THEME_RECENT_MAX = 6;
@@ -59,7 +74,13 @@ export function buildRecentSavedThemes(saved: SavedItem[], max = MIX_THEME_RECEN
  * tasteGenres(온보딩 취향 장르)는 slug 라 TMDB id 매핑이 없어 사용하지 않음 —
  * 저장작의 실제 genres(number[]) 만 사용 (미보유 저장분은 skip).
  */
-export function buildGenreThemes(saved: SavedItem[], max = MIX_THEME_GENRE_MAX): MixTheme[] {
+export function buildGenreThemes(
+  saved: SavedItem[],
+  max = MIX_THEME_GENRE_MAX,
+  now: number = Date.now(),
+): MixTheme[] {
+  // 2026-12-21 — seed 를 "최신 저장작 고정" 대신 그 장르 저장작 중 날짜로 회전 (하루 안에서는 같음).
+  const day = localDayIndex(now);
   const recent = byRecency(saved);
   const itemsByGenre = new Map<number, SavedItem[]>();
   for (const s of recent) {
@@ -77,10 +98,11 @@ export function buildGenreThemes(saved: SavedItem[], max = MIX_THEME_GENRE_MAX):
     .sort((a, b) => b[1].length - a[1].length)
     .slice(0, max)
     .map(([genreId, items]) => {
+      const rotated = rotateByDay(items, day);
       const seedItem =
-        items.find(
+        rotated.find(
           (s) => !usedSeeds.has(`${s.recommendation.type}:${s.recommendation.tmdbId}`),
-        ) ?? items[0];
+        ) ?? rotated[0];
       usedSeeds.add(`${seedItem.recommendation.type}:${seedItem.recommendation.tmdbId}`);
       return {
         kind: 'genre' as const,
@@ -121,4 +143,90 @@ export function buildDirectorThemes(saved: SavedItem[], max = MIX_THEME_DIRECTOR
         imageUrl: profileByDirector.get(director) ?? null,
       };
     });
+}
+
+/**
+ * 시작 테마 (2026-12-21, 백로그 1.2.0 #1) — 저장 0개여도 쓰는 테마. 목록은 /api/trending?list=.
+ * 목록을 날짜로 돌려 표지·큐 순서가 날마다 바뀜.
+ */
+export const START_THEMES = [
+  { list: 'week', title: '이번 주 인기 큐', subtitle: '이번 주 많이 본 작품' },
+  { list: 'short', title: '짧은 시리즈 큐', subtitle: '금방 끝나는 시리즈' },
+  { list: 'top', title: '평점 높은 영화 큐', subtitle: '평이 좋은 영화' },
+] as const;
+
+export function buildStartTheme(
+  def: (typeof START_THEMES)[number],
+  items: unknown,
+  now: number = Date.now(),
+): MixTheme | null {
+  if (!Array.isArray(items)) return null;
+  // mediaType 없는 항목(옛 서버 응답) 은 hydrate 가 틀리므로 버림 → 전부 없으면 테마 숨김.
+  // 서버가 TMDB 두 페이지를 붙여서 순위가 바뀌면 같은 작품이 두 번 올 수 있음 → dedupe.
+  const valid = dedupeMixItems(
+    (items as RelatedWork[]).filter(
+      (w) => w && typeof w.id === 'number' && (w.mediaType === 'movie' || w.mediaType === 'tv'),
+    ),
+  );
+  if (valid.length === 0) return null;
+  const rotated = rotateByDay(valid, localDayIndex(now));
+  const first = rotated[0];
+  return {
+    kind: 'start',
+    title: def.title,
+    subtitle: def.subtitle,
+    seed: workToSeed(first),
+    imageUrl: first.posterUrl,
+    items: rotated,
+  };
+}
+
+/** 시작 테마 seed — 계측·큐 상태용 최소 Recommendation (related 조회엔 안 씀). */
+function workToSeed(w: RelatedWork): Recommendation {
+  return {
+    title: w.title,
+    titleEn: w.title,
+    type: w.mediaType === 'movie' ? 'movie' : 'series',
+    reason: '',
+    tmdbId: w.id,
+    posterUrl: w.posterUrl,
+    rating: 0,
+    date: w.year,
+    overview: '',
+    providers: [],
+    watchLink: null,
+    director: null,
+    cast: [],
+    runtime: null,
+    seasons: null,
+    country: [],
+    backdrop: null,
+  };
+}
+
+/**
+ * 큐 시작 제외 키 — 저장작 + 최근 본 카드(recHistory 활성 id) (+ seed).
+ * recHistory id 는 mediaType 이 없어 movie/tv 양쪽 키로 넣음 (충돌 시 과잉 제외 — 재노출 방지 우선).
+ */
+export function buildQueueExcludeKeys(
+  saved: SavedItem[],
+  historyIds: Iterable<number>,
+  seed?: Recommendation,
+): Set<string> {
+  const ex = new Set<string>();
+  for (const s of saved) {
+    ex.add(`${s.recommendation.type === 'movie' ? 'movie' : 'tv'}:${s.recommendation.tmdbId}`);
+  }
+  for (const id of historyIds) {
+    ex.add(`movie:${id}`);
+    ex.add(`tv:${id}`);
+  }
+  if (seed) ex.add(`${seed.type === 'movie' ? 'movie' : 'tv'}:${seed.tmdbId}`);
+  return ex;
+}
+
+/** 제외 적용 — 전부 빠지면 원래 목록 (빈 큐 즉시 종료 방지). */
+export function excludeOrFallback(items: RelatedWork[], exclude: Set<string>): RelatedWork[] {
+  const filtered = items.filter((w) => !exclude.has(`${w.mediaType}:${w.id}`));
+  return filtered.length > 0 ? filtered : items;
 }

@@ -32,6 +32,13 @@ describe('saveCard — card_saved 는 저장 성공 뒤 1회', () => {
     ]);
   });
 
+  it('큐 경유 저장 → source:que, method 유지', async () => {
+    expect(await saveCard(rec(2), 'button', 'que')).toBe(true);
+    expect(saves()).toEqual([
+      { event: 'card_saved', props: { tmdb_id: 2, title: 't2', source: 'que', method: 'button' } },
+    ]);
+  });
+
   it('이미 저장된 카드 더블탭 → 0건, 저장 유지 (토글 취소 아님)', async () => {
     await saveCard(rec(1), 'button');
     tracked.length = 0;
