@@ -429,7 +429,9 @@ export async function getTrending(
 ): Promise<TMDBSimilarItem[]> {
   try {
     const res = await fetch(
-      `${BASE}/trending/all/${timeWindow}?api_key=${API_KEY}&language=ko-KR&page=${page}`
+      `${BASE}/trending/all/${timeWindow}?api_key=${API_KEY}&language=ko-KR&page=${page}`,
+      // TMDB 가 느려도 호출처(같이 고르기 방 만들기)가 함수 시간 한도까지 매달리지 않게. 넘으면 아래 catch → []
+      { signal: AbortSignal.timeout(5000) }
     );
     if (!res.ok) return [];
     const data = await res.json();
