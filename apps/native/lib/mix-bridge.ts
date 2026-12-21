@@ -13,7 +13,9 @@ import type { MixThemeKind } from './mix-themes';
 export type MixStartSource =
   | 'native_card_menu'
   | 'native_mix_tab'
-  | 'native_detail_sheet';
+  | 'native_detail_sheet'
+  // 2026-12-21 — 카드 왼쪽 스와이프로 드러난 '이 작품으로 큐 시작' 버튼
+  | 'native_card_swipe';
 
 /** 테마 큐 정보 — 큐 바 라벨(title) + 장르 큐 하이브리드 조회 키(genreId). */
 export interface MixThemeInfo {
