@@ -40,9 +40,11 @@ const HALF = `if(timestamp >= ${MID}, 'last', 'prev')`;
 
 // 쿼리에 문자열로 들어가므로 ID 형태만 통과시킨다.
 const idsFile = process.env.NEQ_INTERNAL_IDS_FILE;
-const internalIds = idsFile
-  ? readFileSync(idsFile, "utf8").split(/\s+/).filter((s) => /^[A-Za-z0-9_.:-]+$/.test(s))
-  : [];
+const idLines = idsFile ? readFileSync(idsFile, "utf8").split(/\s+/).filter(Boolean) : [];
+const internalIds = idLines.filter((s) => /^[A-Za-z0-9_.:-]+$/.test(s));
+if (internalIds.length < idLines.length) {
+  console.error(`[weekly-check] ID 형식이 아니라 뺀 줄 ${idLines.length - internalIds.length}개 — 그 기기는 제외되지 않아요`);
+}
 // 웹: 슈퍼 속성 is_internal(?internal=1) + person $internal_or_test_user. 네이티브 1.1.0+: is_internal_build(개발 빌드)·is_internal_device(딥링크 표시 기기)
 // + person is_internal. 그 이전 네이티브 내부 기기는 프로필이 없어 ID 목록으로만 뺄 수 있다.
 const INTERNAL = [
@@ -65,7 +67,7 @@ async function hogQL(label: string, query: string, attempt = 1): Promise<HogQLRe
   });
   if (!res.ok) {
     const text = await res.text();
-    if ((res.status === 504 || text.includes("query_timeout")) && attempt < 3) {
+    if ((res.status === 504 || res.status === 429 || text.includes("query_timeout")) && attempt < 3) {
       await new Promise((r) => setTimeout(r, attempt * 30_000));
       return hogQL(label, query, attempt + 1);
     }
@@ -77,7 +79,7 @@ async function hogQL(label: string, query: string, attempt = 1): Promise<HogQLRe
 const EVENTS = "('recommendation_loaded','card_saved','cold_start_v2','recommendation_failed')";
 
 const Q_DAILY = `
-SELECT toDate(timestamp) AS day,
+SELECT toDate(toTimeZone(timestamp, 'UTC')) AS day,
   countIf(event = 'recommendation_loaded') AS rec,
   countIf(event = 'card_saved') AS saved,
   countIf(event = 'recommendation_failed') AS failed,
