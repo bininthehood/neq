@@ -335,18 +335,15 @@ export async function getCredits(
   const castRaw: CastMemberRaw[] = (data.cast ?? []).slice(0, 4);
   const people = [directorCrew, ...castRaw].filter((p): p is CastMemberRaw => !!p);
   const names = new Map<number, string>();
+  // 감독만 미러 저장값(ko/별칭/음역 일괄 생성분)을 같이 조회 — TMDB 이름이 한글이면 조회 0.
   const [stored] = await Promise.all([
-    storedKoreanNames(people.filter((p) => !koreanNameOrNull(p.name)).map((p) => p.id)),
+    directorCrew && !koreanNameOrNull(directorCrew.name) ? storedKoreanName(directorCrew.id) : null,
     ...people.map(async (p) => names.set(p.id, await localizePersonName(p.id, p.name))),
   ]);
-  // 저장된 한글 이름(미러 tmdb_person_names — ko/별칭/음역 일괄 생성분)은 TMDB 응답이 한글이 아닐 때만.
-  const nameOf = (p: { id: number; name: string }) => {
-    const n = names.get(p.id) ?? p.name;
-    return koreanNameOrNull(n) ?? stored.get(p.id) ?? n;
-  };
+  const nameOf = (p: { id: number; name: string }) => names.get(p.id) ?? p.name;
 
   // 감독은 한글이 없으면 숨긴다 (2026-12-21 제임스 결정). 출연은 영문·원문 그대로.
-  const director = directorCrew ? koreanNameOrNull(nameOf(directorCrew)) : null;
+  const director = directorCrew ? (koreanNameOrNull(nameOf(directorCrew)) ?? stored) : null;
   const directorMember = directorCrew && director
     ? {
         name: director,
@@ -366,20 +363,24 @@ export async function getCredits(
 }
 
 /**
- * 미러 tmdb_person_names 에서 한글 이름 일괄 조회 (scripts/tmdb-backfill-person-names.ts 가 생성).
- * 요청 시 생성은 하지 않는다. 표가 없거나(마이그레이션 전) 실패하면 빈 Map — 이름 숨김으로 떨어진다.
+ * 미러 tmdb_person_names 의 감독 한글 이름 (scripts/tmdb-backfill-person-names.ts 가 일괄 생성).
+ * 요청 시 생성은 하지 않는다. 없거나 실패하면 null — 이름 숨김으로 떨어진다.
+ * 부가 조회라 상한을 짧게(1.5s) 둔다 — 미러가 멈춰도 credits·hydrate 가 끌려가지 않게.
  */
-async function storedKoreanNames(ids: number[]): Promise<Map<number, string>> {
-  if (ids.length === 0) return new Map();
+export async function storedKoreanName(personId: number): Promise<string | null> {
   try {
     const { data, error } = await supabaseMirror()
       .from("tmdb_person_names")
-      .select("person_id, name_ko")
-      .in("person_id", ids);
-    if (error) return new Map();
-    return new Map((data ?? []).map((r) => [r.person_id as number, r.name_ko as string]));
-  } catch {
-    return new Map();
+      .select("name_ko")
+      .eq("person_id", personId)
+      .abortSignal(AbortSignal.timeout(1500))
+      .maybeSingle();
+    // 표 없음(마이그레이션 전)·권한(mirror_reader 미부여)·스키마 캐시가 조용히 숨김이 되지 않게 남긴다.
+    if (error) console.warn(`[tmdb] tmdb_person_names 조회 실패 ${error.code ?? ""} ${error.message}`);
+    return koreanNameOrNull(data?.name_ko as string | undefined);
+  } catch (e) {
+    console.warn(`[tmdb] tmdb_person_names 조회 실패 ${e}`);
+    return null;
   }
 }
 

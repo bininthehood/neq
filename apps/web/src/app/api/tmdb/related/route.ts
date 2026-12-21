@@ -6,6 +6,7 @@ import {
   getRelatedSeeds,
   getTMDBRecommendations,
   posterUrl,
+  storedKoreanName,
 } from "@/lib/tmdb";
 import { supabaseMirror } from "@/lib/supabase-admin";
 import { parseEmbedding } from "@/lib/candidate-generation";
@@ -376,7 +377,10 @@ export async function GET(req: NextRequest) {
     recommendations,
     directorWorks,
     // 한글 이름이 없으면 숨김 → 화면은 '이 감독의 다른 작품' (2026-12-21 제임스 결정).
-    directorName: koreanNameOrNull(seeds.directorName),
+    // 미러 director 는 트리거가 저장값으로 맞추지만, TMDB 대체 경로(getRelatedSeeds)는 원본이라 저장값을 본다.
+    directorName:
+      koreanNameOrNull(seeds.directorName) ??
+      (seeds.directorName && seeds.directorId ? await storedKoreanName(seeds.directorId) : null),
   };
 
   return NextResponse.json(body);

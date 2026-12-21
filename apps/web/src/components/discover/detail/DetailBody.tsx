@@ -287,7 +287,7 @@ export function DetailBody({
           위임 J #4: rec.directorMember/castMembers 가 있으면 실제 인물 사진 표시.
           위임 J #3: onSearchPerson 이 주어지면 클릭 시 SearchSheet 로 진입.
           두 신규 신호가 모두 미지정이어도 기존 이니셜 fallback 으로 동작 (회귀 0). */}
-      {(rec.director || rec.cast?.length > 0) && (
+      {(koreanNameOrNull(rec.director) || rec.cast?.length > 0) && (
         <section className="mt-5" aria-labelledby="d3-cast-heading">
           <ChapterMark id="d3-cast-heading" tone="muted">Cast · 출연</ChapterMark>
           <CastRow

@@ -213,6 +213,15 @@ describe('buildDirectorThemes', () => {
     expect(themes.map((t) => t.title)).toEqual(['이 감독 큐', '이 감독 큐']);
   });
 
+  it('같은 감독 id 면 영문·한글 표기가 섞여도 한 테마, 제목은 한글', () => {
+    const m = { name: 'x', tmdbId: 525, profileUrl: null };
+    const themes = buildDirectorThemes([
+      item(1, 100, { director: 'Christopher Nolan', directorMember: { ...m, name: 'Christopher Nolan' } }),
+      item(2, 200, { director: '크리스토퍼 놀란', directorMember: { ...m, name: '크리스토퍼 놀란' } }),
+    ]);
+    expect(themes.map((t) => [t.title, t.subtitle])).toEqual([['크리스토퍼 놀란 큐', '저장작 2편']]);
+  });
+
   it('프로필 사진 — 최신작에 없어도 다른 저장작에서 확보, 전무하면 null', () => {
     const themes = buildDirectorThemes([
       // 옛 저장작만 profileUrl 보유 — 최신작(300) 은 미보유.

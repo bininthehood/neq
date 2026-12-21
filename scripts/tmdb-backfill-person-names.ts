@@ -73,18 +73,21 @@ async function main(): Promise<void> {
     }
     if ((data ?? []).length < PAGE) break;
   }
-  const done = new Set<number>();
+  const done = new Map<number, string>();
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await db.from("tmdb_person_names").select("person_id").range(from, from + PAGE - 1);
+    const { data, error } = await db.from("tmdb_person_names").select("person_id, name_ko").order("person_id").range(from, from + PAGE - 1);
     if (error) {
+      if (APPLY) throw new Error(`tmdb_person_names 조회 실패 — 마이그레이션 먼저: ${error.message}`);
       console.log(`[person-names] tmdb_person_names 없음/조회 실패 — 전부 대상 (${error.message})`);
       break;
     }
-    for (const r of data ?? []) done.add(r.person_id as number);
+    for (const r of data ?? []) done.set(r.person_id as number, r.name_ko as string);
     if ((data ?? []).length < PAGE) break;
   }
+  // 표에 있는데 director 가 아직 한글이 아닌 감독 = 지난 실행의 UPDATE 실패분 → 조회·LLM 없이 다시 맞춘다.
+  const reconcile: Resolved[] = [...pairs].filter(([id]) => done.has(id)).map(([id, names]) => ({ id, old: [...names], name_ko: done.get(id) }));
   let work = [...pairs].filter(([id]) => !done.has(id));
-  console.log(`[person-names] 한글 아닌 감독 ${pairs.size}명 · 처리됨 ${done.size} · 대상 ${work.length} apply=${APPLY}`);
+  console.log(`[person-names] 한글 아닌 감독 ${pairs.size}명 · 표에 있음 ${done.size}(재조정 ${reconcile.length}) · 대상 ${work.length} apply=${APPLY}`);
   if (SAMPLE) work = shuffle(work).slice(0, SAMPLE);
   work = work.slice(0, LIMIT);
 
@@ -111,7 +114,13 @@ async function main(): Promise<void> {
   // 3) 음역 — 캐시에 없는 것만 LLM.
   const cache = new Map<number, Cached>();
   if (existsSync(CACHE)) {
-    for (const line of readFileSync(CACHE, "utf8").split("\n")) if (line) { const c = JSON.parse(line) as Cached; cache.set(c.id, c); }
+    for (const line of readFileSync(CACHE, "utf8").split("\n")) {
+      try {
+        if (line) { const c = JSON.parse(line) as Cached; cache.set(c.id, c); }
+      } catch {
+        /* 중단으로 반쯤 쓰인 줄 — 건너뛰고 다시 생성 */
+      }
+    }
   }
   const todo = out.filter((r) => !r.name_ko && r.source_name && cache.get(r.id)?.roman !== r.source_name);
   const usage = { in: 0, out: 0 };
@@ -120,7 +129,7 @@ async function main(): Promise<void> {
     const chunk = todo.slice(i, i + CHUNK);
     const res = await transliterate(chunk, usage);
     for (const r of chunk) {
-      const ko = koreanNameOrNull(res.get(r.id));
+      const ko = validName(res.get(r.id));
       if (!ko) continue;
       const c: Cached = { id: r.id, model: MODEL, roman: r.source_name!, ko };
       cache.set(r.id, c);
@@ -157,8 +166,9 @@ async function main(): Promise<void> {
   }
   let updated = 0;
   let n = 0;
+  let failed = 0;
   await Promise.all(
-    out.filter((r) => r.name_ko).map(async (r) => {
+    [...out.filter((r) => r.name_ko), ...reconcile].map(async (r) => {
       await limiter.acquire(); // DB 동시 요청 상한 겸용
       const { count, error } = await db
         .from("tmdb_metadata")
@@ -166,12 +176,16 @@ async function main(): Promise<void> {
         .in("media_type", ["movie", "tv"]) // 인덱스 (media_type, director_tmdb_id)
         .eq("director_tmdb_id", r.id)
         .in("director", r.old);
-      if (error) console.warn(`update 실패 ${r.id}: ${error.message}`);
+      if (error) {
+        failed++;
+        console.warn(`update 실패 ${r.id}: ${error.message}`);
+      }
       updated += count ?? 0;
       if (++n % 1000 === 0) console.log(`  update ${n}/${rows.length}`);
     }),
   );
-  console.log(`[person-names] 저장 ${rows.length}명 · 행 ${updated}`);
+  console.log(`[person-names] 저장 ${rows.length}명 · 재조정 ${reconcile.length}명 · 행 ${updated} · 실패 ${failed}`);
+  if (failed) process.exitCode = 1; // 다음 실행이 재조정으로 다시 맞춘다
 }
 
 const PROMPT = `너는 한국 영화 매체의 인명 표기 담당이다. 감독 이름(로마자)을 한글로 옮긴다.
@@ -199,18 +213,33 @@ async function transliterate(chunk: Resolved[], usage: { in: number; out: number
           messages: [{ role: "system", content: PROMPT }, { role: "user", content: JSON.stringify(input) }],
         }),
       });
-      if (!res.ok) throw new Error(`OpenAI ${res.status}`);
+      if (!res.ok) {
+        // 429·5xx 만 재시도. 모델 없음·인증 같은 4xx 는 전체 중단 (빈 결과로 조용히 끝나지 않게).
+        if (res.status !== 429 && res.status < 500) {
+          console.error(`[person-names] OpenAI ${res.status} — 중단 (--model ${MODEL} 확인)`);
+          process.exit(1);
+        }
+        throw new Error(`OpenAI ${res.status}`);
+      }
       const j = (await res.json()) as { choices: { message: { content: string } }[]; usage: { prompt_tokens: number; completion_tokens: number } };
       usage.in += j.usage.prompt_tokens;
       usage.out += j.usage.completion_tokens;
       const parsed = JSON.parse(j.choices[0].message.content) as { results?: { id: number; ko: string }[] };
-      return new Map((parsed.results ?? []).map((x) => [Number(x.id), String(x.ko ?? "").trim()]));
+      // 입력에 없던 id 는 버린다 (다른 사람 이름이 섞이지 않게).
+      const ids = new Set(chunk.map((r) => r.id));
+      return new Map((parsed.results ?? []).filter((x) => ids.has(Number(x.id))).map((x) => [Number(x.id), String(x.ko ?? "").trim()]));
     } catch (e) {
       console.warn(`음역 재시도 ${attempt + 1}: ${e}`);
       await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
     }
   }
   return new Map();
+}
+
+/** 한글·공백·이니셜(로마자 대문자·점)·가운뎃점·하이픈만, 40자 이하 — 설명·괄호·한자가 섞인 응답은 버린다. */
+function validName(s: string | undefined): string | undefined {
+  const t = s?.trim();
+  return t && t.length <= 40 && /^[가-힣A-Z.\s·\-]+$/.test(t) && koreanNameOrNull(t) ? t : undefined;
 }
 
 /** 결정적 셔플 — 샘플 재현용. */

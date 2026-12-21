@@ -60,6 +60,21 @@ describe('backfillSavedPersonNames', () => {
     expect(asked).toEqual([1]); // 실패했던 1 만 재시도
   });
 
+  it('감독 이름 없이 응답받으면(음역 적용 전·숨김) 7일 뒤 재확인', async () => {
+    await seed([{ recommendation: rec(1, 'Osamu Dezaki'), savedAt: 1 }]);
+    const asked: number[] = [];
+    const f = async (id: number) => (asked.push(id), { directorMember: null, castMembers: [] });
+    const day = 24 * 60 * 60 * 1000;
+    await backfillSavedPersonNames(f, 0 + 10 * day);
+    await backfillSavedPersonNames(f, 0 + 16 * day); // 6일 뒤 — 건너뜀
+    expect(asked).toEqual([1]);
+    const out = await backfillSavedPersonNames(async () => ({ directorMember: member('데자키 오사무'), castMembers: [] }), 18 * day);
+    expect(out![0].recommendation.director).toBe('데자키 오사무');
+    asked.length = 0;
+    await backfillSavedPersonNames(f, 100 * day); // 한글 받은 뒤엔 다시 안 봄
+    expect(asked).toEqual([]);
+  });
+
   it('조회 중 저장·해제를 덮어쓰지 않음', async () => {
     await seed([{ recommendation: rec(1, '坂本浩一'), savedAt: 1 }]);
     const out = await backfillSavedPersonNames(async () => {

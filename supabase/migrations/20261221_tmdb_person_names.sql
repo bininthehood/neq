@@ -12,6 +12,8 @@
 -- ⚠️ 적용: 제임스 승인 후. 미러 두 곳 모두.
 --   로컬:  docker exec -i supabase_db_neko psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/migrations/20261221_tmdb_person_names.sql
 --          docker exec -i supabase_db_neko psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/local-mirror-reader.sql
+--          docker exec supabase_db_neko psql -U postgres -c "NOTIFY pgrst, 'reload schema'"
+--          (reader.sql 을 빼먹으면 서빙 PostgREST(mirror_reader)가 권한 오류 → 웹은 경고 로그 후 감독 이름 숨김)
 --   호스팅: Supabase SQL Editor 에 이 파일 실행.
 -- 멱등.
 
