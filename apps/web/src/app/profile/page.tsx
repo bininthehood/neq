@@ -187,7 +187,9 @@ export default function ProfilePage() {
             데이터 레이어 재사용 (account-prefs), 토글 즉시 저장. */}
         <SubscribedOttSection />
 
-        {/* 같이 고르기 (웹 프로토타입) — 링크로 친구와 같은 20편을 넘겨 겹친 작품만 */}
+        {/* 같이 고르기 (웹 프로토타입) — 링크로 친구와 같은 20편을 넘겨 겹친 작품만.
+            DB 테이블(20261221_cochoose.sql) 적용 전엔 방 만들기가 503 이라 env 로 켤 때만 노출. /together 직접 진입은 항상 가능. */}
+        {process.env.NEXT_PUBLIC_COCHOOSE_ENABLED === "true" && (
         <section className="px-5 mb-6">
           <Link
             href="/together?utm_source=profile"
@@ -202,6 +204,7 @@ export default function ProfilePage() {
             </div>
           </Link>
         </section>
+        )}
 
         {/* 설정 */}
         <section className="px-5 mb-6">

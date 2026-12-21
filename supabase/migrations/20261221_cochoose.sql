@@ -1,6 +1,6 @@
 -- 같이 고르기 (웹 프로토타입, 2026-12-21)
 -- 링크 하나로 두 사람이 같은 카드 묶음(방 만들 때 고정한 트렌딩 20편)을 넘기고, 둘 다 좋다고 한 것만 보여 준다.
--- 계정 없음: member_id = 브라우저 localStorage 의 익명 UUID(neq_device_id).
+-- 계정 없음: member_id = 방마다 브라우저가 새로 만드는 익명 UUID (기기 id neq_device_id 와 분리 — 프로필 연결 값이 로그·DB 에 남지 않게).
 --
 -- 접근: waitlist_signups 와 같은 방식. 클라이언트(anon·authenticated)는 읽기·쓰기 모두 불가.
 -- /api/cochoose 서버 라우트가 service_role 로만 다룬다 (rate limit·입력 검증을 우회하는 직접 insert 차단,
@@ -34,12 +34,16 @@ revoke all on public.cochoose_rooms from anon, authenticated;
 revoke all on public.cochoose_members from anon, authenticated;
 
 -- 최후 방어선: 방 5천 개 ≈ 15MB(멤버 포함). 프로토타입 검증 규모의 수십 배.
--- ponytail: 오래된 방 정리는 없음 — 상한에 닿으면 created_at 30일 지난 방 delete 를 크론으로.
+-- 상한에 닿으면 먼저 7일 지난 방을 지운다(멤버는 cascade) — 막힌 채로 남지 않게. 그래도 꽉 차면 거부.
+-- ponytail: count(*) 는 잠금 없이 세어 동시 insert 몇 건은 상한을 살짝 넘을 수 있음 — 용량 가드라 허용.
 create or replace function public.cochoose_rooms_cap() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = public as $$
 begin
   if (select count(*) from public.cochoose_rooms) >= 5000 then
-    raise exception 'cochoose_rooms cap reached' using errcode = 'P0001';
+    delete from public.cochoose_rooms where created_at < now() - interval '7 days';
+    if (select count(*) from public.cochoose_rooms) >= 5000 then
+      raise exception 'cochoose_rooms cap reached' using errcode = 'P0001';
+    end if;
   end if;
   return new;
 end $$;

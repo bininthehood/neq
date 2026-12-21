@@ -31,7 +31,7 @@ describe("cochoose", () => {
 
   it("상태: 둘 다 끝나기 전엔 겹친 작품을 안 내려보냄", () => {
     const s = toState(deck, [{ ...host, completed_at: "t" }, guest], "h");
-    expect(s).toMatchObject({ me: { role: "host", done: true }, full: true, partnerJoined: true, partnerDone: false, matches: null });
+    expect(s).toMatchObject({ me: { role: "host", done: true }, full: true, partnerJoined: true, matches: null });
   });
 
   it("상태: 둘 다 끝나면 겹친 작품", () => {

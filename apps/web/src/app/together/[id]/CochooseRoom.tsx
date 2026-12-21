@@ -3,6 +3,8 @@
 /**
  * 같이 고르기 방 — 초대 → 20장 넘기기 → (상대 기다림) → 둘 다 좋아한 작품.
  * 진행(몇 장째·좋아요)은 이 브라우저 localStorage 에만, 끝낼 때 한 번 서버로 보낸다.
+ * 참여자 id 는 방마다 새로 만든 UUID(기기 id 와 분리). 자리는 '고르기 시작'을 눌러야 차지한다 —
+ * 만든 사람이 카톡 안 브라우저 등에서 자기 링크를 열어 보기만 해도 친구 자리를 뺏지 않게.
  */
 import NextImage from "next/image";
 import Link from "next/link";
@@ -10,13 +12,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { IconClose, IconHeart, IconShare } from "@/components/Icons";
 import { track } from "@/lib/analytics";
 import { appCtaHref, normalizeCochooseSource, type CochooseState, type DeckItem } from "@/lib/cochoose";
-import { getDeviceId } from "@/lib/device-id";
 
 interface Progress {
   i: number;
   likes: string[];
   started: boolean;
   source: string;
+  member: string; // 이 방에서의 익명 참여자 id
 }
 
 const POLL_MS = 4000;
@@ -62,6 +64,8 @@ export default function CochooseRoom({ id }: { id: string }) {
   const [error, setError] = useState<"not-found" | "full" | "unavailable" | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [copied, setCopied] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendFailed, setSendFailed] = useState(false);
   const memberId = useRef("");
 
   const props = useCallback(
@@ -103,32 +107,39 @@ export default function CochooseRoom({ id }: { id: string }) {
     [id],
   );
 
-  // 첫 진입: 내 자리 확인 → 없으면 guest 로 들어감
+  // 첫 진입: 내 자리 확인만 (들어가는 건 '고르기 시작'에서)
   useEffect(() => {
-    memberId.current = getDeviceId();
-    const url = new URL(window.location.href);
     const stored = readProgress(id);
-    const p: Progress = stored ?? {
+    const p: Progress = {
       i: 0,
       likes: [],
       started: false,
-      source: normalizeCochooseSource(url.searchParams.get("utm_source")),
+      source: normalizeCochooseSource(new URL(window.location.href).searchParams.get("utm_source")),
+      ...stored,
+      member: stored?.member ?? crypto.randomUUID(),
     };
+    memberId.current = p.member;
     /* eslint-disable-next-line react-hooks/set-state-in-effect -- 마운트 1회 localStorage 읽기 */
-    setProgress(p);
-    (async () => {
+    save(p);
+    call().then(
+      (s) => (!s.me && s.full ? setError("full") : setState(s)),
+      (e) => setError(typeof e === "string" ? (e as "full") : "unavailable"),
+    );
+  }, [id, call, save]);
+
+  const start = async () => {
+    if (!state || !progress) return;
+    if (!state.me) {
       try {
-        let s = await call();
-        if (!s.me) {
-          s = await call({ action: "join", source: p.source });
-          track("cochoose_joined", { room_id: id, role: "guest", source: p.source });
-        }
-        setState(s);
+        setState(await call({ action: "join", source: progress.source }));
+        track("cochoose_joined", { room_id: id, role: "guest", source: progress.source });
       } catch (e) {
         setError(typeof e === "string" ? (e as "full") : "unavailable");
+        return;
       }
-    })();
-  }, [id, call]);
+    }
+    save({ ...progress, started: true });
+  };
 
   // 끝냈는데 상대를 기다리는 중 → 4초마다 확인
   const waiting = !!state?.me?.done && !state.matches;
@@ -161,12 +172,16 @@ export default function CochooseRoom({ id }: { id: string }) {
   };
 
   const finish = async (p: Progress) => {
+    setSending(true);
+    setSendFailed(false);
     try {
       const s = await call({ action: "finish", likes: p.likes });
       track("cochoose_completed", props({ liked_count: p.likes.length }));
       setState(s);
     } catch {
-      // 전송 실패 — '다 넘겼어요' 화면의 '결과 보내기'로 다시 시도
+      setSendFailed(true); // '다 넘겼어요' 화면의 '결과 보내기'로 다시 시도
+    } finally {
+      setSending(false);
     }
   };
 
@@ -183,7 +198,7 @@ export default function CochooseRoom({ id }: { id: string }) {
   if (error) return <ErrorScreen kind={error} />;
   if (!state || !progress) return <Shell><p style={{ color: "var(--text-secondary)" }}>방을 불러오는 중이에요</p></Shell>;
 
-  const role = state.me!.role;
+  const role = state.me?.role ?? "guest";
   const shareLabel = copied ? "링크를 복사했어요" : "링크 보내기";
 
   if (state.matches) {
@@ -200,7 +215,7 @@ export default function CochooseRoom({ id }: { id: string }) {
             <li key={m.key}>
               <Poster item={m} />
               <p className="mt-2 text-[15px] font-semibold leading-snug" style={{ color: "var(--text-primary)" }}>{m.title}</p>
-              <p className="text-[13px] tabular-nums" style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>{m.year}</p>
+              <p className="text-[13px] tabular-nums" style={{ color: "var(--text-muted)", fontFamily: "var(--font-data)" }}>{m.year}</p>
             </li>
           ))}
         </ul>
@@ -221,7 +236,7 @@ export default function CochooseRoom({ id }: { id: string }) {
     );
   }
 
-  if (state.me!.done) {
+  if (state.me?.done) {
     return (
       <Shell>
         <Title>다 골랐어요</Title>
@@ -255,7 +270,7 @@ export default function CochooseRoom({ id }: { id: string }) {
           )}
           <button
             type="button"
-            onClick={() => save({ ...progress, started: true })}
+            onClick={start}
             className={PRIMARY}
             style={role === "host" ? { background: "var(--surface-raised)", color: "var(--text-primary)" } : { background: "var(--accent)", color: "var(--text-inverse)" }}
           >
@@ -278,9 +293,20 @@ export default function CochooseRoom({ id }: { id: string }) {
       <Shell>
         <Title>다 넘겼어요</Title>
         <div className="mt-8">
-          <button type="button" onClick={() => finish(progress)} className={PRIMARY} style={{ background: "var(--accent)", color: "var(--text-inverse)" }}>
-            결과 보내기
+          <button
+            type="button"
+            onClick={() => finish(progress)}
+            disabled={sending}
+            className={`${PRIMARY} disabled:opacity-60`}
+            style={{ background: "var(--accent)", color: "var(--text-inverse)" }}
+          >
+            {sending ? "보내는 중" : "결과 보내기"}
           </button>
+          {sendFailed && (
+            <p role="alert" className="mt-3 text-[13px]" style={{ color: "var(--danger)" }}>
+              결과를 보내지 못했어요. 잠시 뒤 다시 눌러 주세요.
+            </p>
+          )}
         </div>
       </Shell>
     );
@@ -310,7 +336,7 @@ function SwipeView({ card, index, total, onSwipe }: { card: DeckItem; index: num
 
   return (
     <div className="flex-1 flex flex-col px-5 pt-6 pb-8 max-w-[480px] w-full mx-auto">
-      <p className="text-[13px] tabular-nums" style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+      <p className="text-[13px] tabular-nums" style={{ color: "var(--text-muted)", fontFamily: "var(--font-data)" }}>
         {index + 1} / {total}
       </p>
       <div
@@ -330,7 +356,7 @@ function SwipeView({ card, index, total, onSwipe }: { card: DeckItem; index: num
       <p className="mt-4 text-[22px] font-extrabold leading-tight tracking-[-0.03em]" style={{ color: "var(--text-primary)" }}>
         {card.title}
       </p>
-      <p className="text-[13px] tabular-nums" style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>{card.year}</p>
+      <p className="text-[13px] tabular-nums" style={{ color: "var(--text-muted)", fontFamily: "var(--font-data)" }}>{card.year}</p>
       <div className="mt-5 grid grid-cols-2 gap-3">
         <button type="button" onClick={() => onSwipe(false)} className={PRIMARY} style={{ background: "var(--surface-raised)", color: "var(--text-primary)" }}>
           <IconClose size={18} /> 넘기기
@@ -348,7 +374,7 @@ function Poster({ item, fill }: { item: DeckItem; fill?: boolean }) {
   return (
     <div className={`${box} rounded-xl overflow-hidden`} style={{ background: "var(--surface)" }}>
       {item.poster && (
-        <NextImage src={item.poster} alt={item.title} fill priority={fill} sizes="(max-width: 480px) 100vw, 480px" className="object-cover pointer-events-none" draggable={false} />
+        <NextImage src={item.poster} alt="" fill priority={fill} sizes="(max-width: 480px) 100vw, 480px" className="object-cover pointer-events-none" draggable={false} />
       )}
     </div>
   );

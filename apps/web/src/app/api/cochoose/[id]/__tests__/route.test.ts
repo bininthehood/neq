@@ -37,7 +37,8 @@ function from(table: string) {
   return q;
 }
 vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: true, remaining: 1 }) }));
-vi.mock("@/lib/supabase-admin", () => ({ supabaseAdmin: () => ({ from }) }));
+const admin = vi.fn(() => ({ from }));
+vi.mock("@/lib/supabase-admin", () => ({ supabaseAdmin: () => admin() }));
 
 const { GET, POST } = await import("../route");
 const ROOM = "AbCdEf2345";
@@ -69,7 +70,7 @@ describe("/api/cochoose/:id", () => {
   it("한쪽만 끝 → 대기, 둘 다 끝 → 겹친 작품만", async () => {
     await post({ memberId: G, action: "join" });
     const a = await (await post({ memberId: H, action: "finish", likes: ["movie:1", "tv:1"] })).json();
-    expect(a).toMatchObject({ partnerDone: false, matches: null });
+    expect(a).toMatchObject({ partnerJoined: true, matches: null });
     const b = await (await post({ memberId: G, action: "finish", likes: ["tv:1", "movie:2", "movie:9"] })).json();
     expect(b.matches.map((d: { key: string }) => d.key)).toEqual(["tv:1"]);
     expect((await (await get(H)).json()).matches).toHaveLength(1);
@@ -79,6 +80,37 @@ describe("/api/cochoose/:id", () => {
     expect((await post({ memberId: X, action: "finish", likes: [] })).status).toBe(403);
     expect((await post({ memberId: "nope", action: "join" })).status).toBe(400);
     expect((await GET(new NextRequest("http://x"), { params: Promise.resolve({ id: "bad" }) })).status).toBe(404);
+  });
+
+  it("두 번째 finish 는 처음 결과를 덮지 않음", async () => {
+    await post({ memberId: G, action: "join" });
+    await post({ memberId: H, action: "finish", likes: ["movie:1"] });
+    await post({ memberId: H, action: "finish", likes: ["tv:1"] });
+    const b = await (await post({ memberId: G, action: "finish", likes: ["movie:1", "tv:1"] })).json();
+    expect(b.matches.map((d: { key: string }) => d.key)).toEqual(["movie:1"]);
+  });
+
+  it("동시 참여: 자리 확인 뒤 다른 사람이 먼저 들어오면(23505) 409", async () => {
+    // 첫 load 는 host 만 보이고, insert 직전에 다른 guest 가 들어온 상황
+    const realFrom = from;
+    let raced = false;
+    vi.mocked(admin).mockImplementation(() => ({
+      from: (t: string) => {
+        if (t === "cochoose_members" && !raced) {
+          const q = realFrom(t);
+          const insert = q.insert;
+          q.insert = async (row: Row) => {
+            raced = true;
+            members.push({ room_id: ROOM, member_id: G, role: "guest", likes: [], completed_at: null });
+            return insert(row);
+          };
+          return q;
+        }
+        return realFrom(t);
+      },
+    }));
+    expect((await post({ memberId: X, action: "join" })).status).toBe(409);
+    vi.mocked(admin).mockImplementation(() => ({ from }));
   });
 
   it("상대 member_id 는 응답에 없음", async () => {

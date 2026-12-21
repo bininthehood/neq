@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { track } from "@/lib/analytics";
 import { normalizeCochooseSource } from "@/lib/cochoose";
-import { getDeviceId } from "@/lib/device-id";
 
 export default function TogetherStart() {
   const router = useRouter();
@@ -16,18 +15,20 @@ export default function TogetherStart() {
     setBusy(true);
     setFailed(false);
     const source = normalizeCochooseSource(new URLSearchParams(window.location.search).get("utm_source"));
+    const member = crypto.randomUUID(); // 이 방 전용 익명 id (기기 id 와 분리)
     try {
       const res = await fetch("/api/cochoose", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memberId: getDeviceId(), source }),
+        body: JSON.stringify({ memberId: member, source }),
       });
       if (!res.ok) throw new Error(String(res.status));
       const { roomId } = (await res.json()) as { roomId: string };
       try {
-        localStorage.setItem(`neq:cochoose:${roomId}`, JSON.stringify({ i: 0, likes: [], started: false, source }));
+        localStorage.setItem(`neq:cochoose:${roomId}`, JSON.stringify({ i: 0, likes: [], started: false, source, member }));
       } catch {
-        // 없으면 방 화면이 direct 로 시작
+        // 저장이 막힌 브라우저 — 방 화면에서 새 id 가 생겨 내 방에 들어갈 수 없다
+        throw new Error("storage");
       }
       track("cochoose_created", { room_id: roomId, role: "host", source });
       router.push(`/together/${roomId}`);

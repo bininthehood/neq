@@ -49,7 +49,10 @@ export async function POST(req: NextRequest) {
     const host = await db
       .from("cochoose_members")
       .insert({ room_id: id, member_id: body.memberId, role: "host", source });
-    if (host.error) throw host.error;
+    if (host.error) {
+      await db.from("cochoose_rooms").delete().eq("id", id); // 주인 없는 방이 상한을 차지하지 않게
+      throw host.error;
+    }
   } catch (err) {
     const e = err as { code?: string; message?: string };
     console.error("[cochoose] create failed:", e.code, e.message ?? String(err));

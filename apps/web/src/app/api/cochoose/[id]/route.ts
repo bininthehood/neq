@@ -20,7 +20,7 @@ import {
   type DeckItem,
 } from "@/lib/cochoose";
 
-// 대기 화면이 4초마다 묻는다 → 분당 15회. 두 탭·재시도 여유.
+// 대기 화면이 4초마다 묻는다(분당 15회). 같은 IP 뒤 여러 사람(통신사 NAT)·두 탭 여유로 60.
 const LIMIT = { prefix: "ccr", max: 60, windowSeconds: 60 };
 
 type Params = { params: Promise<{ id: string }> };
@@ -66,8 +66,15 @@ export async function GET(req: NextRequest, { params }: Params) {
 export async function POST(req: NextRequest, { params }: Params) {
   const id = await guard(req, params);
   if (typeof id !== "string") return id;
-  if (Number(req.headers.get("content-length") ?? 0) > 4096) return json({ error: "invalid" }, 413);
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  // 정상 본문은 1KB 안팎. content-length 없는(chunked) 요청도 막도록 읽은 길이로 본다.
+  const raw = await req.text().catch(() => "");
+  if (raw.length > 4096) return json({ error: "invalid" }, 413);
+  let body: Record<string, unknown> | null = null;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    // body null → 400
+  }
   const memberId = body?.memberId;
   if (!isMemberId(memberId) || (body?.action !== "join" && body?.action !== "finish")) {
     return json({ error: "invalid" }, 400);

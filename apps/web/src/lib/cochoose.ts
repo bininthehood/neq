@@ -14,7 +14,6 @@ export interface CochooseState {
   me: { role: CochooseRole; done: boolean } | null;
   full: boolean; // 두 사람 다 들어옴 (내가 멤버가 아니면 못 들어감)
   partnerJoined: boolean;
-  partnerDone: boolean;
   matches: DeckItem[] | null; // 둘 다 끝났을 때만
 }
 
@@ -80,7 +79,6 @@ export function toState(deck: DeckItem[], members: CochooseMember[], memberId: s
     me: me ? { role: me.role, done: !!me.completed_at } : null,
     full: members.length >= 2,
     partnerJoined: !!partner,
-    partnerDone: !!partner?.completed_at,
     matches: bothDone ? computeMatches(deck, me!.likes, partner!.likes) : null,
   };
 }
