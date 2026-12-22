@@ -60,3 +60,24 @@ describe('페르소나 게이트 제거 — 비-첫 페르소나 활성 사용�
     expect(server.writes.filter((w) => w.op === 'delete')).toEqual([]);
   });
 });
+
+describe("'3편 고르기' 답 서버 반영", () => {
+  const rec = (id: number) => ({ tmdbId: id, title: `t${id}`, posterUrl: `/p${id}`, type: 'movie' }) as never;
+  const prefsBody = () =>
+    server.writes.find((w) => w.table === 'profiles' && w.op === 'update')?.body as Record<string, unknown>;
+
+  it('시드한 작품을 onboarding_picks 로 올린다', async () => {
+    const { seedPickedFavorites } = await import('../store');
+    await seedPickedFavorites([rec(10), rec(20)]);
+    await syncAll();
+    expect(prefsBody().onboarding_picks).toEqual([
+      { id: 10, title: 't10', posterUrl: '/p10' },
+      { id: 20, title: 't20', posterUrl: '/p20' },
+    ]);
+  });
+
+  it('답이 없으면 onboarding_picks 를 건드리지 않는다', async () => {
+    await syncAll();
+    expect(prefsBody()).not.toHaveProperty('onboarding_picks');
+  });
+});

@@ -1020,6 +1020,11 @@ export default function DiscoverScreen() {
     revealXSV.value = reducedMotion ? 0 : withTiming(0, { duration: 250, easing: PAGE_EASING });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentCardKey, inMix, detailOpen, cardMenuOpen]);
+  // card_swiped.dwell_ms — 맨 위 카드가 바뀐 시각부터 넘길 때까지. ponytail: 앱이 백그라운드에 있던 시간도 포함된다 — 쓸 때 상한으로 자를 것.
+  const cardShownAtRef = useRef(Date.now());
+  useEffect(() => {
+    cardShownAtRef.current = Date.now();
+  }, [currentCardKey]);
   const revealOpen = revealKey !== null && revealKey === currentCardKey && !inMix && !detailOpen && !cardMenuOpen;
   // B' 바탕 블러 — 새로고침·필터 변경으로 덱이 잠깐 비어도 마지막 포스터를 유지 (단색으로 꺼졌다 켜지지 않게)
   const [bgPoster, setBgPoster] = useState<string | null>(null);
@@ -1101,7 +1106,7 @@ export default function DiscoverScreen() {
     const rec = activeDeck[activeTopIdx];
     if (rec) {
       // 협의체 정의: direction 물리 방향 그대로 — 'up'=다음, 'down'=이전 (1.0.x down=저장과 뜻이 다름, gesture_scheme 으로 구분)
-      track('card_swiped', { direction: action === 'next' ? 'up' : 'down', tmdb_id: rec.tmdbId, title: rec.title });
+      track('card_swiped', { direction: action === 'next' ? 'up' : 'down', tmdb_id: rec.tmdbId, title: rec.title, dwell_ms: Date.now() - cardShownAtRef.current });
     }
     if (action === 'next') completeHint('swipe_up_next');
   }

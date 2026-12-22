@@ -9,6 +9,7 @@ import {
   addWatchReport,
   getDeviceId,
   getAccountPrefs,
+  getOnboardingPicks,
   setAccountPrefs,
   defaultAccountPrefs,
   isDefaultPersonaBucket,
@@ -191,12 +192,12 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
       else pushed += rows.length;
     }
 
-    // account_prefs (Onboarding V2)
+    // account_prefs (Onboarding V2) + '3편 고르기' 답(onboarding_picks — 주간 추천 크론의 1차 favorites). 답이 없으면 서버 값을 건드리지 않는다.
     {
-      const accountPrefs = await getAccountPrefs();
+      const [accountPrefs, picks] = await Promise.all([getAccountPrefs(), getOnboardingPicks()]);
       const { error } = await supabase
         .from('profiles')
-        .update({ account_prefs: accountPrefs })
+        .update(picks.length > 0 ? { account_prefs: accountPrefs, onboarding_picks: picks } : { account_prefs: accountPrefs })
         .eq('id', profileId);
 
       if (reportSyncError('profiles', 'update', error)) failed = true;
