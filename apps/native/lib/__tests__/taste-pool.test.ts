@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { addAnswer, addVibeSignal, axisStates, emptyPool, interleave, pulledForward, resetAxis, scoreVibe, sortByPool, HALF_LIFE_DAYS } from '../taste-pool';
+import { addAnswer, addVibeSignal, axisStates, emptyPool, interleave, pulledForward, quoteFor, resetAxis, scoreVibe, sortByPool, HALF_LIFE_DAYS } from '../taste-pool';
 
 const slowLingering = { v: [-2, 0, 1, 2, 2, 0], c: [3, 3, 3, 3, 3, 3] };
 const fastClosed = { v: [2, 0, -1, -2, -2, 0], c: [3, 3, 3, 3, 3, 3] };
@@ -77,5 +77,25 @@ describe('pulledForward (큐 pool_applied)', () => {
   it('정렬로 앞당겨진 항목만', () => {
     expect([...pulledForward(['a', 'b', 'c', 'd'], ['c', 'a', 'b', 'd'])]).toEqual(['c']);
     expect(pulledForward(['a', 'b'], ['a', 'b']).size).toBe(0);
+  });
+});
+
+describe('quoteFor', () => {
+  const lingering = { v: [0, 0, 0, 0, 2, 0], c: [1, 1, 1, 1, 3, 1] };
+  const sure = (axis: number, pos: number) =>
+    Array.from({ length: 6 }, (_, i) => (i === axis ? { pos, conf: 0.8 } : { pos: 0, conf: 0 }));
+
+  it('같은 결로 저장한 작품을 인용', () => {
+    const q = quoteFor(sure(4, 0.9), lingering, [{ title: '기생충', vibe: lingering }], []);
+    expect(q).toEqual({ axis: 4, source: 'save', text: '「기생충」을 저장했죠\n여운이 남는 결이에요' });
+  });
+  it('답이 있으면 답을 먼저', () => {
+    expect(quoteFor(sure(4, 0.9), lingering, [{ title: '기생충', vibe: lingering }], [{ axis: 4, target: 1 }])?.source).toBe('answer');
+  });
+  it('확신 낮거나 결이 반대거나 근거가 없으면 인용 안 함', () => {
+    const weak = sure(4, 0.9).map((a, i) => (i === 4 ? { ...a, conf: 0.2 } : a));
+    expect(quoteFor(weak, lingering, [{ title: '기생충', vibe: lingering }], [])).toBeNull();
+    expect(quoteFor(sure(4, -0.9), lingering, [{ title: '기생충', vibe: lingering }], [])).toBeNull();
+    expect(quoteFor(sure(4, 0.9), lingering, [], [])).toBeNull();
   });
 });

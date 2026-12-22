@@ -156,6 +156,14 @@ export function importTaste(backup: unknown, firstPull = false): Promise<boolean
   });
 }
 
+export async function getAnswers(): Promise<Answer[]> {
+  try {
+    return JSON.parse((await AsyncStorage.getItem(ANSWERS_KEY)) ?? '[]') as Answer[];
+  } catch {
+    return [];
+  }
+}
+
 /** 한 번 탭 질문 답을 풀에 반영하고 답 목록에 남긴다. */
 export function recordAnswer(axis: number, target: number): Promise<TastePool> {
   return serial(async () => {

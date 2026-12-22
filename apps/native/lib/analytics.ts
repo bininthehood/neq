@@ -236,6 +236,7 @@ export type NekoEvent =
   | 'tap_question_shown'
   | 'tap_question_answered'
   | 'tap_question_skipped'
+  | 'pool_reason_shown'
   // 알림 인프라
   | 'notification_subscribed'
   | 'notification_blocked'

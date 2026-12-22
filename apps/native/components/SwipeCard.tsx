@@ -47,6 +47,8 @@ interface Props {
   onInfoHeight?: (tmdbId: number, height: number) => void;
   /** 1.2.0 — 첫 실행 그리드에서 고른 작품 제목. 있으면 "○○를 좋아하셔서" 한 줄. */
   pickReason?: string | null;
+  /** 취향 풀 인용 — "「○○」을 저장했죠 · ~ 결이에요" (항목 258 E). pickReason 이 있으면 그쪽이 먼저. */
+  poolReason?: string | null;
   /** 왼쪽으로 밀어 '큐 시작' 노출 — top 카드 x 오프셋 (0 ~ -화면폭×REVEAL_RATIO) */
   revealX?: SharedValue<number>;
 }
@@ -99,6 +101,7 @@ export default function SwipeCard({
   frame,
   stretchSV,
   pickReason,
+  poolReason,
   onInfoHeight,
   revealX,
 }: Props) {
@@ -171,7 +174,7 @@ export default function SwipeCard({
       // refresh-race-2026-06-06 spec 의 카드 시그니처 정확 매칭용
       testID={`swipe-card-${rec.tmdbId}`}
     >
-      <CardInner rec={rec} immersive={immersive} memoStyle={memoStyle} pickReason={pickReason} onInfoHeight={onInfoHeight} />
+      <CardInner rec={rec} immersive={immersive} memoStyle={memoStyle} pickReason={pickReason} poolReason={poolReason} onInfoHeight={onInfoHeight} />
       <Animated.View pointerEvents="none" style={[styles.peekDim, peekDimStyle]} />
       {isTop ? <SinkDim tmdbId={rec.tmdbId} sinkCardIdSV={sinkCardIdSV} sinkP={sinkP} /> : null}
     </Animated.View>
@@ -232,11 +235,13 @@ export const CardInner = memo(function CardInner({
   immersive,
   memoStyle,
   pickReason,
+  poolReason,
   onInfoHeight,
 }: {
   rec: Recommendation;
   immersive: boolean;
   pickReason?: string | null;
+  poolReason?: string | null;
   onInfoHeight?: (tmdbId: number, height: number) => void;
   /** 친구 메모 칩 투명도 (엿보는 카드에서 숨김) */
   memoStyle?: ReturnType<typeof useAnimatedStyle>;
@@ -332,6 +337,10 @@ export const CardInner = memo(function CardInner({
                 </Text>
                 <Text style={styles.pickReason}>{koreanParticle(pickReason, '을/를')} 좋아하셔서</Text>
               </View>
+            ) : poolReason ? (
+              <Text style={[styles.pickReason, styles.poolReason]} numberOfLines={2} lineBreakStrategyIOS="hangul-word" testID="pool-reason">
+                {poolReason}
+              </Text>
             ) : null}
             <Text style={styles.reason} numberOfLines={3}>
               {rec.reason}
@@ -433,6 +442,7 @@ const styles = StyleSheet.create({
     color: ON_INK.aquaText,
   },
   pickReasonTitle: { flexShrink: 1 },
+  poolReason: { marginBottom: 4, maxWidth: '88%' },
   reason: {
     fontFamily: fontsV2.body,
     fontSize: 14,

@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Recommendation } from '../lib/types';
-import { axisStates, interleave, poolSummary, scoreVibe, type Team } from '../lib/taste-pool';
-import { cachedVibe, fetchVibes, loadPool, recordAnswer, recordSignal } from '../lib/taste-pool-store';
+import { axisStates, interleave, poolSummary, quoteFor, scoreVibe, type PoolQuote, type Team } from '../lib/taste-pool';
+import {
+  cachedVibe,
+  fetchVibes,
+  getAnswers,
+  getEvidence,
+  loadPool,
+  recordAnswer,
+  recordSignal,
+  type Answer,
+  type Evidence,
+} from '../lib/taste-pool-store';
 
 const keyOf = (r: Recommendation) => `${r.type}:${r.tmdbId}`;
 /** 오래 머묾 신호 구간 — 4초 이상, 60초 이하(그 이상은 화면을 두고 자리를 비운 것으로 본다). */
@@ -22,25 +32,37 @@ export function useTastePool() {
   /** 카드를 처음 본 순서 — 인터리빙의 base 순위는 늘 서버가 준 원래 순서여야 한다 (섞인 순서를 다시 base 로 쓰면 팀이 오염된다). */
   const seqRef = useRef(new Map<string, number>());
 
+  // 이유 인용 재료 — 최근 저장·거름 근거와 탭 답. 근거 작품의 결도 미리 받아 둔다.
+  const evidenceRef = useRef<Evidence[]>([]);
+  const answersRef = useRef<Answer[]>([]);
+  const refreshQuotes = useCallback(async () => {
+    const [ev, ans] = await Promise.all([getEvidence(), getAnswers()]);
+    await fetchVibes(ev.map((e) => e.tmdbId));
+    evidenceRef.current = ev;
+    answersRef.current = ans;
+  }, []);
+
   useEffect(() => {
-    void loadPool().then((p) => {
+    void Promise.all([loadPool(), refreshQuotes()]).then(([p]) => {
       statesRef.current = axisStates(p);
       setVersion((v) => v + 1);
     });
-  }, []);
+  }, [refreshQuotes]);
 
   const apply = useCallback(async (rec: Recommendation, kind: 'save' | 'hide' | 'dwell') => {
     const pool = await recordSignal(rec, kind);
     if (!pool) return;
     statesRef.current = axisStates(pool);
+    if (kind !== 'dwell') await refreshQuotes();
     setVersion((v) => v + 1);
-  }, []);
+  }, [refreshQuotes]);
 
   /** 한 번 탭 질문 답 — 바로 풀에 반영해 다음 재배치부터 쓴다. */
   const answer = useCallback(async (axis: number, target: number) => {
     statesRef.current = axisStates(await recordAnswer(axis, target));
+    await refreshQuotes();
     setVersion((v) => v + 1);
-  }, []);
+  }, [refreshQuotes]);
 
   const onDwell = useCallback(
     (rec: Recommendation, ms: number) => {
@@ -92,5 +114,17 @@ export function useTastePool() {
 
   const summary = useCallback(() => poolSummary(statesRef.current), []);
 
-  return { version, apply, answer, onDwell, arrange, prefetch, poolProps, markQueue, summary, statesRef };
+  /** 제안 이유 인용 — 풀 팀이 뽑아 온 영화만 (풀 때문에 온 카드라야 인용이 정직하다). */
+  const quote = useCallback((rec: Recommendation): PoolQuote | null => {
+    if (rec.type !== 'movie' || teamRef.current.get(keyOf(rec)) !== 'pool') return null;
+    const vibe = cachedVibe(rec.tmdbId);
+    if (!vibe) return null;
+    const saves = evidenceRef.current.flatMap((e) => {
+      const v = e.kind === 'save' && e.tmdbId !== rec.tmdbId ? cachedVibe(e.tmdbId) : undefined;
+      return v ? [{ title: e.title, vibe: v }] : [];
+    });
+    return quoteFor(statesRef.current, vibe, saves, answersRef.current);
+  }, []);
+
+  return { version, apply, answer, onDwell, arrange, prefetch, poolProps, markQueue, summary, quote, statesRef };
 }
