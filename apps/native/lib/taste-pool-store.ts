@@ -5,7 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Vibe } from '@neq/core';
 import { env } from './env';
-import { addAnswer, addVibeSignal, emptyPool, type SignalKind, type TastePool } from './taste-pool';
+import { addAnswer, addVibeSignal, emptyPool, resetAxis, type SignalKind, type TastePool } from './taste-pool';
 
 const POOL_KEY = 'neq_taste_pool';
 /** 최근 신호 근거 — 제안 이유 인용("~를 저장했죠")·취향 노트 근거 작품. */
@@ -173,6 +173,19 @@ export function recordAnswer(axis: number, target: number): Promise<TastePool> {
     try {
       const prev = JSON.parse((await AsyncStorage.getItem(ANSWERS_KEY)) ?? '[]') as Answer[];
       await AsyncStorage.setItem(ANSWERS_KEY, JSON.stringify([{ axis, target, at: now }, ...prev].slice(0, ANSWERS_MAX)));
+    } catch {}
+    return pool;
+  });
+}
+
+/** 취향 노트 '아니에요' — 그 축을 처음부터 다시 배우고, 그 축 답도 지운다(이유 인용에 다시 쓰지 않게). */
+export function resetPoolAxis(axis: number): Promise<TastePool> {
+  return serial(async () => {
+    const pool = resetAxis(await loadPool(), axis, Date.now());
+    await savePool(pool);
+    const left = (await getAnswers()).filter((a) => a.axis !== axis);
+    try {
+      await AsyncStorage.setItem(ANSWERS_KEY, JSON.stringify(left));
     } catch {}
     return pool;
   });

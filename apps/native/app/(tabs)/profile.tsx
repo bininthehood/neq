@@ -63,6 +63,7 @@ import { isInternalDevice } from '../../lib/internal-device';
 import { Button } from '../../components/Button';
 import { GlassSurface } from '../../components/GlassSurface';
 import { TmdbLogo } from '../../components/TmdbLogo';
+import { TasteNote } from '../../components/TasteNote';
 import OnboardingStepOTT from '../../components/onboarding/OnboardingStepOTT';
 
 interface Stats {
@@ -382,6 +383,8 @@ export default function ProfileScreen() {
             옛 페르소나·설문 데이터는 지우지 않고 읽지도 않는다. */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>취향</Text>
+          {/* 항목 258 F — 취향 노트: 기기 안 취향 풀에서 확신 있는 결 3줄 + 맞아요/아니에요 */}
+          <TasteNote />
           <Pressable
             style={linkRowStyle}
             accessibilityRole="button"

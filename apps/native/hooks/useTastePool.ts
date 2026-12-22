@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import type { Recommendation } from '../lib/types';
 import { axisStates, interleave, poolSummary, quoteFor, scoreVibe, type PoolQuote, type Team } from '../lib/taste-pool';
 import {
@@ -42,12 +43,15 @@ export function useTastePool() {
     answersRef.current = ans;
   }, []);
 
-  useEffect(() => {
-    void Promise.all([loadPool(), refreshQuotes()]).then(([p]) => {
-      statesRef.current = axisStates(p);
-      setVersion((v) => v + 1);
-    });
-  }, [refreshQuotes]);
+  // 화면에 올 때마다 기기 풀을 다시 읽는다 — 프로필 취향 노트 '아니에요'·데이터 초기화가 바로 반영되게.
+  useFocusEffect(
+    useCallback(() => {
+      void Promise.all([loadPool(), refreshQuotes()]).then(([p]) => {
+        statesRef.current = axisStates(p);
+        setVersion((v) => v + 1);
+      });
+    }, [refreshQuotes]),
+  );
 
   const apply = useCallback(async (rec: Recommendation, kind: 'save' | 'hide' | 'dwell') => {
     const pool = await recordSignal(rec, kind);
