@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { addAnswer, addVibeSignal, axisStates, emptyPool, interleave, resetAxis, scoreVibe, sortByPool, HALF_LIFE_DAYS } from '../taste-pool';
+import { addAnswer, addVibeSignal, axisStates, emptyPool, interleave, pulledForward, resetAxis, scoreVibe, sortByPool, HALF_LIFE_DAYS } from '../taste-pool';
 
 const slowLingering = { v: [-2, 0, 1, 2, 2, 0], c: [3, 3, 3, 3, 3, 3] };
 const fastClosed = { v: [2, 0, -1, -2, -2, 0], c: [3, 3, 3, 3, 3, 3] };
@@ -70,5 +70,12 @@ describe('sortByPool', () => {
   });
   it('점수 매긴 게 2개 미만이면 그대로', () => {
     expect(sortByPool(['a', 'b'], (x) => (x === 'a' ? 1 : null))).toEqual(['a', 'b']);
+  });
+});
+
+describe('pulledForward (큐 pool_applied)', () => {
+  it('정렬로 앞당겨진 항목만', () => {
+    expect([...pulledForward(['a', 'b', 'c', 'd'], ['c', 'a', 'b', 'd'])]).toEqual(['c']);
+    expect(pulledForward(['a', 'b'], ['a', 'b']).size).toBe(0);
   });
 });

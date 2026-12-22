@@ -11,7 +11,7 @@ const DWELL_MAX_MS = 60_000;
 /**
  * 발견 덱에 기기 안 취향 풀을 붙인다 (항목 258 C).
  * - 저장·거름·오래 머묾을 풀에 쌓고, 바뀔 때마다 아직 안 보인 카드(lockFrom 부터)를 인터리빙으로 다시 줄 세운다.
- * - 카드별 팀(pool/base)을 기억해 이벤트에 pool_applied 로 싣는다.
+ * - 카드별 팀(pool/base)을 기억해 이벤트에 pool_applied 로 싣는다. 큐(감독·테마·스와이프)는 정렬로 앞당겨진 카드가 pool.
  * - 풀 요약 문장을 추천 요청 tasteSummary 로 보낸다(서버 저장 없음).
  */
 export function useTastePool() {
@@ -79,7 +79,12 @@ export function useTastePool() {
     [],
   );
 
+  /** 큐 정렬 결과를 이벤트에 싣는다 — 앞당겨진 영화는 pool, 나머지는 base (key = `movie:<id>`). */
+  const markQueue = useCallback((movieIds: number[], pulled: Set<number>) => {
+    for (const id of movieIds) teamRef.current.set(`movie:${id}`, pulled.has(id) ? 'pool' : 'base');
+  }, []);
+
   const summary = useCallback(() => poolSummary(statesRef.current), []);
 
-  return { version, apply, onDwell, arrange, prefetch, poolProps, summary, statesRef };
+  return { version, apply, onDwell, arrange, prefetch, poolProps, markQueue, summary, statesRef };
 }

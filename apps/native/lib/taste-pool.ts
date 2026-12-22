@@ -140,6 +140,11 @@ export function sortByPool<T>(items: T[], score: (t: T) => number | null): T[] {
   return scored.sort((a, b) => (b.s ?? 0) - (a.s ?? 0) || a.i - b.i).map((x) => x.t);
 }
 
+/** 정렬로 원래 자리보다 앞당겨진 항목 — 큐 카드 이벤트의 pool_applied (풀이 이 자리에 데려온 카드). */
+export function pulledForward<T>(before: T[], after: T[]): Set<T> {
+  return new Set(after.filter((t, i) => i < before.indexOf(t)));
+}
+
 /** 확신도 높은 축부터 최대 n개 — 취향 노트·요청 요약·이유 인용이 같이 쓴다. */
 export function strongAxes(states: AxisState[], n = 3): { axis: number; pos: number; conf: number }[] {
   return states

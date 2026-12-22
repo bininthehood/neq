@@ -113,7 +113,7 @@ import { useOnlineAgain } from '../../components/OfflineBanner';
 import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
 import { useTastePool } from '../../hooks/useTastePool';
 import { cachedVibe, fetchVibes } from '../../lib/taste-pool-store';
-import { scoreVibe, sortByPool } from '../../lib/taste-pool';
+import { pulledForward, scoreVibe, sortByPool } from '../../lib/taste-pool';
 import type {
   Recommendation,
   RecommendFilter,
@@ -1493,10 +1493,11 @@ export default function DiscoverScreen() {
       ]).then(() => {
         if (controller.signal.aborted) return;
         const states = tastePool.statesRef.current;
-        mixQueueRef.current = [
-          ...items.slice(0, keep),
-          ...sortByPool(items.slice(keep), (w) => (w.mediaType === 'movie' ? scoreVibe(states, cachedVibe(w.id)) : null)),
-        ];
+        const rest = items.slice(keep);
+        const sorted = sortByPool(rest, (w) => (w.mediaType === 'movie' ? scoreVibe(states, cachedVibe(w.id)) : null));
+        const movies = (ws: RelatedWork[]) => ws.filter((w) => w.mediaType === 'movie').map((w) => w.id);
+        tastePool.markQueue(movies(items), new Set(movies([...pulledForward(rest, sorted)])));
+        mixQueueRef.current = [...items.slice(0, keep), ...sorted];
         setMixCandidatesLoaded(true);
         setMixPump((p) => p + 1);
       });
@@ -1684,6 +1685,7 @@ export default function DiscoverScreen() {
       total_loaded: activeDeck.length,
       providers_count: currentRec.providers.length,
       saved: savedIds.has(currentRec.tmdbId),
+      ...tastePool.poolProps(currentRec),
     });
     setCardsSeen((n) => n + 1);
     // 온보딩 A안 — 설치 후 첫 카드 순간 1회 (A안 신규만, 기존 사용자의 "첫 카드"는 이미 지났다)
