@@ -1,6 +1,6 @@
 /**
  * 취향 풀 I/O — 기기 저장(AsyncStorage) + 작품 결 조회(/api/tmdb/vibe) 캐시. 계산은 taste-pool.ts.
- * 서버·계정에는 저장하지 않는다 (재설치 시 사라짐 — 이번 분기 결정으로 감수).
+ * 서버 사본은 lib/sync.ts 가 profiles.taste_pool 로 주고받는다 (TASTE_POOL_KEYS 묶음).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Vibe } from '@neq/core';
@@ -14,6 +14,8 @@ const EVIDENCE_MAX = 30;
 /** 한 번 탭 질문 답 — 제안 이유 인용("~라고 답했죠")용. */
 const ANSWERS_KEY = 'neq_taste_answers';
 const ANSWERS_MAX = 10;
+/** 취향 노트 '맞아요' 누른 축 → 그때 방향(-1/1). 방향이 바뀌면 다시 묻는다. */
+const CONFIRMED_KEY = 'neq_taste_note_confirmed';
 
 export interface Answer {
   axis: number;
@@ -178,7 +180,31 @@ export function recordAnswer(axis: number, target: number): Promise<TastePool> {
   });
 }
 
-/** 취향 노트 '아니에요' — 그 축을 처음부터 다시 배우고, 그 축 답도 지운다(이유 인용에 다시 쓰지 않게). */
+export async function getConfirmed(): Promise<Record<number, number>> {
+  try {
+    return JSON.parse((await AsyncStorage.getItem(CONFIRMED_KEY)) ?? '{}') as Record<number, number>;
+  } catch {
+    return {};
+  }
+}
+
+async function setConfirmed(axis: number, target: number | null): Promise<void> {
+  const c = await getConfirmed();
+  if (target === null) delete c[axis];
+  else c[axis] = target;
+  try {
+    await AsyncStorage.setItem(CONFIRMED_KEY, JSON.stringify(c));
+  } catch {}
+}
+
+/** 취향 노트 '맞아요' — 탭 답과 같은 무게로 그 축을 굳히고, 접힘을 기억한다. */
+export async function confirmPoolAxis(axis: number, target: number): Promise<TastePool> {
+  const pool = await recordAnswer(axis, target);
+  await serial(() => setConfirmed(axis, target));
+  return pool;
+}
+
+/** 취향 노트 '아니에요' — 그 축을 처음부터 다시 배우고, 그 축 답·맞아요도 지운다(이유 인용에 다시 쓰지 않게). */
 export function resetPoolAxis(axis: number): Promise<TastePool> {
   return serial(async () => {
     const pool = resetAxis(await loadPool(), axis, Date.now());
@@ -187,6 +213,7 @@ export function resetPoolAxis(axis: number): Promise<TastePool> {
     try {
       await AsyncStorage.setItem(ANSWERS_KEY, JSON.stringify(left));
     } catch {}
+    await setConfirmed(axis, null);
     return pool;
   });
 }
@@ -196,4 +223,4 @@ export function __resetVibeCache(): void {
   vibeCache.clear();
 }
 
-export const TASTE_POOL_KEYS: string[] = [POOL_KEY, EVIDENCE_KEY, ANSWERS_KEY];
+export const TASTE_POOL_KEYS: string[] = [POOL_KEY, EVIDENCE_KEY, ANSWERS_KEY, CONFIRMED_KEY];

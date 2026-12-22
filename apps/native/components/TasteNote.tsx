@@ -5,29 +5,32 @@ import { koreanParticle, VIBE_AXES } from '@neq/core';
 import { Text } from './Text';
 import { track } from '../lib/analytics';
 import { axisStates, strongAxes } from '../lib/taste-pool';
-import { loadPool, resetPoolAxis } from '../lib/taste-pool-store';
+import { confirmPoolAxis, getConfirmed, loadPool, resetPoolAxis } from '../lib/taste-pool-store';
 import { colors, fontsV2, spacing } from '../lib/tokens';
 
-type Line = { axis: number; text: string };
+type Line = { axis: number; target: number; text: string };
 
 function noteLines(pool: Parameters<typeof axisStates>[0]): Line[] {
   return strongAxes(axisStates(pool), 3).map(({ axis, pos }) => {
     const { label, low, high } = VIBE_AXES[axis];
-    return { axis, text: `${label}${koreanParticle(label, '은/는')} ${pos < 0 ? low : high} 쪽이 끌려요` };
+    return { axis, target: pos < 0 ? -1 : 1, text: `${label}${koreanParticle(label, '은/는')} ${pos < 0 ? low : high} 쪽이 끌려요` };
   });
 }
 
 /**
  * 취향 노트 (항목 258 F) — 기기 안 취향 풀에서 확신 있는 결 최대 3줄. 줄마다 [맞아요]/[아니에요].
- * 아니에요 = 그 축을 처음부터 다시 배운다(줄이 사라짐). 맞아요 = 기록만 하고 버튼을 접는다.
+ * 아니에요 = 그 축을 처음부터 다시 배운다(줄이 사라짐). 맞아요 = 탭 답과 같은 무게로 굳히고 버튼을 접는다(기억됨).
  */
 export function TasteNote() {
   const [lines, setLines] = useState<Line[] | null>(null);
-  const [confirmed, setConfirmed] = useState<Set<number>>(() => new Set());
+  const [confirmed, setConfirmed] = useState<Record<number, number>>({});
 
   useFocusEffect(
     useCallback(() => {
-      void loadPool().then((p) => setLines(noteLines(p)));
+      void Promise.all([loadPool(), getConfirmed()]).then(([p, c]) => {
+        setConfirmed(c);
+        setLines(noteLines(p));
+      });
     }, []),
   );
 
@@ -43,7 +46,7 @@ export function TasteNote() {
           <Text style={styles.text} lineBreakStrategyIOS="hangul-word">
             {l.text}
           </Text>
-          {!confirmed.has(l.axis) && (
+          {confirmed[l.axis] !== l.target && (
             <View style={styles.actions}>
               <Pressable
                 style={styles.act}
@@ -52,7 +55,8 @@ export function TasteNote() {
                 accessibilityLabel={`${l.text}, 맞아요`}
                 onPress={() => {
                   track('taste_note_corrected', { axis: l.axis, verdict: 'right' });
-                  setConfirmed((s) => new Set(s).add(l.axis));
+                  setConfirmed((c) => ({ ...c, [l.axis]: l.target }));
+                  void confirmPoolAxis(l.axis, l.target).then((p) => setLines(noteLines(p)));
                 }}
               >
                 <Text style={styles.actText}>맞아요</Text>
