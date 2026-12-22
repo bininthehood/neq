@@ -169,6 +169,10 @@ export type NekoEvent =
   | "tutorial_step_shown"
   | "tutorial_completed"
   | "tutorial_skipped"
+  // 한 번 탭 질문 (항목 258 D, 네이티브만)
+  | "tap_question_shown"
+  | "tap_question_answered"
+  | "tap_question_skipped"
   // Onboarding V2 (Day 24, P0-4): 알림 인프라
   | "notification_subscribed"
   | "notification_blocked"

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Recommendation } from '../lib/types';
 import { axisStates, interleave, poolSummary, scoreVibe, type Team } from '../lib/taste-pool';
-import { cachedVibe, fetchVibes, loadPool, recordSignal } from '../lib/taste-pool-store';
+import { cachedVibe, fetchVibes, loadPool, recordAnswer, recordSignal } from '../lib/taste-pool-store';
 
 const keyOf = (r: Recommendation) => `${r.type}:${r.tmdbId}`;
 /** 오래 머묾 신호 구간 — 4초 이상, 60초 이하(그 이상은 화면을 두고 자리를 비운 것으로 본다). */
@@ -33,6 +33,12 @@ export function useTastePool() {
     const pool = await recordSignal(rec, kind);
     if (!pool) return;
     statesRef.current = axisStates(pool);
+    setVersion((v) => v + 1);
+  }, []);
+
+  /** 한 번 탭 질문 답 — 바로 풀에 반영해 다음 재배치부터 쓴다. */
+  const answer = useCallback(async (axis: number, target: number) => {
+    statesRef.current = axisStates(await recordAnswer(axis, target));
     setVersion((v) => v + 1);
   }, []);
 
@@ -86,5 +92,5 @@ export function useTastePool() {
 
   const summary = useCallback(() => poolSummary(statesRef.current), []);
 
-  return { version, apply, onDwell, arrange, prefetch, poolProps, markQueue, summary, statesRef };
+  return { version, apply, answer, onDwell, arrange, prefetch, poolProps, markQueue, summary, statesRef };
 }

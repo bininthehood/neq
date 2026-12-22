@@ -112,6 +112,8 @@ import { useToast } from '../../contexts/ToastContext';
 import { useOnlineAgain } from '../../components/OfflineBanner';
 import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
 import { useTastePool } from '../../hooks/useTastePool';
+import { useTapQuestion } from '../../hooks/useTapQuestion';
+import { TapQuestionCard, TapQuestionReaction } from '../../components/TapQuestionCard';
 import { cachedVibe, fetchVibes } from '../../lib/taste-pool-store';
 import { pulledForward, scoreVibe, sortByPool } from '../../lib/taste-pool';
 import type {
@@ -1141,6 +1143,20 @@ export default function DiscoverScreen() {
     hintsDone && (state === 'ready' || inMix) && currentRec && !detailOpen && !searchOpen && !cardMenuOpen && !savePrompt
       ? nextHint(hintsDone, cardsSeen)
       : null;
+  // 항목 258 D — 한 번 탭 질문. 시트·메뉴·힌트·큐 시작 버튼이 떠 있으면 묻지 않는다.
+  const tapQ = useTapQuestion({
+    cardsSeen,
+    blocked:
+      state !== 'ready' || !frame || !!savePrompt || detailOpen || searchOpen || cardMenuOpen || !!activeHint || revealKey !== null,
+    inMix,
+    states: () => tastePool.statesRef.current,
+    candidates: () =>
+      activeDeck.slice(activeTopIdx + 1).flatMap((r) => {
+        const vibe = r.type === 'movie' ? cachedVibe(r.tmdbId) : undefined;
+        return vibe ? [{ item: r, vibe }] : [];
+      }),
+    onAnswer: (axis, target) => void tastePool.answer(axis, target),
+  });
   const shownHintRef = useRef<HintStep | null>(null);
   useEffect(() => {
     if (!activeHint || shownHintRef.current === activeHint) return;
@@ -1182,6 +1198,7 @@ export default function DiscoverScreen() {
     }
     if (!nowSaved) return;
     void tastePool.apply(rec, 'save');
+    tapQ.noteSave(rec.title);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setSavedIds((prev) => new Set(prev).add(rec.tmdbId));
     setSaveFlash(true);
@@ -2200,6 +2217,18 @@ export default function DiscoverScreen() {
             <Text style={styles.revealBtnText}>{'이 작품으로\n큐 시작'}</Text>
           </AnimatedPressable>
         )}
+
+        {/* 항목 258 D — 한 번 탭 질문: 맨 위 카드 자리에 한 장처럼 얹힘 (케밥·큐 버튼보다 위). */}
+        {tapQ.question && frame && (
+          <TapQuestionCard
+            q={tapQ.question}
+            // 칩 줄이 접혀 있으면 카드가 위로 늘어난 상태 — SkeletonCard 와 같은 보정
+            frame={barOpen ? frame : { ...frame, top: frame.top - stretchMax, height: frame.height + stretchMax }}
+            onAnswer={tapQ.answer}
+            onSkip={tapQ.skip}
+          />
+        )}
+        {tapQ.reaction && frame && <TapQuestionReaction {...tapQ.reaction} frame={frame} />}
 
         {cardMenuOpen && currentRec && (
           <>

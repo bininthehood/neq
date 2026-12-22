@@ -5,12 +5,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Vibe } from '@neq/core';
 import { env } from './env';
-import { addVibeSignal, emptyPool, type SignalKind, type TastePool } from './taste-pool';
+import { addAnswer, addVibeSignal, emptyPool, type SignalKind, type TastePool } from './taste-pool';
 
 const POOL_KEY = 'neq_taste_pool';
 /** 최근 신호 근거 — 제안 이유 인용("~를 저장했죠")·취향 노트 근거 작품. */
 const EVIDENCE_KEY = 'neq_taste_evidence';
 const EVIDENCE_MAX = 30;
+/** 한 번 탭 질문 답 — 제안 이유 인용("~라고 답했죠")용. */
+const ANSWERS_KEY = 'neq_taste_answers';
+const ANSWERS_MAX = 10;
+
+export interface Answer {
+  axis: number;
+  /** -1 = low 쪽, 1 = high 쪽 (VIBE_AXES) */
+  target: number;
+  at: number;
+}
 
 export interface Evidence {
   tmdbId: number;
@@ -146,9 +156,23 @@ export function importTaste(backup: unknown, firstPull = false): Promise<boolean
   });
 }
 
+/** 한 번 탭 질문 답을 풀에 반영하고 답 목록에 남긴다. */
+export function recordAnswer(axis: number, target: number): Promise<TastePool> {
+  return serial(async () => {
+    const now = Date.now();
+    const pool = addAnswer(await loadPool(), axis, target, now);
+    await savePool(pool);
+    try {
+      const prev = JSON.parse((await AsyncStorage.getItem(ANSWERS_KEY)) ?? '[]') as Answer[];
+      await AsyncStorage.setItem(ANSWERS_KEY, JSON.stringify([{ axis, target, at: now }, ...prev].slice(0, ANSWERS_MAX)));
+    } catch {}
+    return pool;
+  });
+}
+
 /** 테스트·초기화용. */
 export function __resetVibeCache(): void {
   vibeCache.clear();
 }
 
-export const TASTE_POOL_KEYS: string[] = [POOL_KEY, EVIDENCE_KEY];
+export const TASTE_POOL_KEYS: string[] = [POOL_KEY, EVIDENCE_KEY, ANSWERS_KEY];
