@@ -37,8 +37,13 @@ describe('pickQuestion', () => {
     expect(pickQuestion(newSession(false), fresh, '헤어질 결심', cands)).toMatchObject({ type: 'saved', title: '헤어질 결심' });
   });
   it('결이 갈리는 두 편이 있으면 pair (낮은 쪽 = -1)', () => {
-    const q = pickQuestion(newSession(false), fresh, null, cands);
+    const q = pickQuestion(newSession(false), fresh, null, cands, () => 0);
     expect(q).toMatchObject({ type: 'pair', axis: 0, a: { item: 'slow', target: -1 }, b: { item: 'fast', target: 1 } });
+    // 좌우 무작위 — 반대로 뽑혀도 각 작품의 방향은 그대로
+    expect(pickQuestion(newSession(false), fresh, null, cands, () => 0.9)).toMatchObject({
+      a: { item: 'fast', target: 1 },
+      b: { item: 'slow', target: -1 },
+    });
   });
   it('짝이 없으면 결말, 결말 확신이 높거나 직전에 물었으면 null', () => {
     expect(pickQuestion(newSession(false), fresh, null, [])).toMatchObject({ type: 'ending' });

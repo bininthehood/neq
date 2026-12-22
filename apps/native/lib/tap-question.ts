@@ -66,6 +66,7 @@ export function pickQuestion<T>(
   states: AxisState[],
   recentSaveTitle: string | null,
   candidates: { item: T; vibe: Vibe }[],
+  rand: () => number = Math.random,
 ): Question<T> | null {
   if (recentSaveTitle && s.lastType !== 'saved') return { type: 'saved', axis: AXIS_FOCUS, title: recentSaveTitle };
   if (s.lastType !== 'pair') {
@@ -75,7 +76,10 @@ export function pickQuestion<T>(
       const lo = sure.reduce<(typeof sure)[number] | null>((m, c) => (!m || c.vibe.v[i] < m.vibe.v[i] ? c : m), null);
       const hi = sure.reduce<(typeof sure)[number] | null>((m, c) => (!m || c.vibe.v[i] > m.vibe.v[i] ? c : m), null);
       if (lo && hi && lo !== hi && hi.vibe.v[i] - lo.vibe.v[i] >= 3) {
-        return { type: 'pair', axis: i, a: { item: lo.item, target: -1 }, b: { item: hi.item, target: 1 } };
+        const low = { item: lo.item, target: -1 };
+        const high = { item: hi.item, target: 1 };
+        // 좌우는 무작위 — 늘 같은 쪽이 왼쪽이면 위치 편향이 답에 섞인다.
+        return rand() < 0.5 ? { type: 'pair', axis: i, a: low, b: high } : { type: 'pair', axis: i, a: high, b: low };
       }
     }
   }
