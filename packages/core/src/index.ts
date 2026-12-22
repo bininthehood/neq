@@ -10,3 +10,4 @@ export * from './fallback-favorites';
 export * from './genres';
 export * from './memo';
 export * from './person-name';
+export * from './vibe';
