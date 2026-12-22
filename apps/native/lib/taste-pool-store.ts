@@ -107,9 +107,44 @@ async function recordSignalNow(
   return pool;
 }
 
+/** '3편 고르기' 답을 풀 씨앗으로 — 결을 아는 영화만. 근거 목록에도 남아 이유 인용 재료가 된다. */
+export async function seedPool(recs: { tmdbId: number; type: string; title: string; posterUrl: string | null }[]): Promise<void> {
+  await fetchVibes(recs.filter((r) => r.type === 'movie').map((r) => r.tmdbId));
+  for (const r of recs) await recordSignal(r, 'seed');
+}
+
+/**
+ * 서버 사본(profiles.taste_pool) — 취향 풀 키 묶음 그대로. 풀이 비어 있으면 null(빈 값으로 서버를 덮지 않게).
+ */
+export async function exportTaste(): Promise<Record<string, unknown> | null> {
+  const out: Record<string, unknown> = {};
+  try {
+    for (const k of TASTE_POOL_KEYS) {
+      const v = await AsyncStorage.getItem(k);
+      if (v) out[k] = JSON.parse(v);
+    }
+  } catch {
+    return null;
+  }
+  const pool = out[POOL_KEY] as TastePool | undefined;
+  return pool?.updatedAt ? out : null;
+}
+
+/** 서버 사본이 기기 풀보다 새것이면 기기에 덮는다(재설치 복원). 덮었으면 true. */
+export function importTaste(backup: unknown): Promise<boolean> {
+  return serial(async () => {
+    if (!backup || typeof backup !== 'object') return false;
+    const b = backup as Record<string, unknown>;
+    const remote = b[POOL_KEY] as TastePool | undefined;
+    if (!remote || !Array.isArray(remote.s) || remote.s.length !== 6 || !(remote.updatedAt > (await loadPool()).updatedAt)) return false;
+    for (const k of TASTE_POOL_KEYS) if (b[k] !== undefined) await AsyncStorage.setItem(k, JSON.stringify(b[k]));
+    return true;
+  });
+}
+
 /** 테스트·초기화용. */
 export function __resetVibeCache(): void {
   vibeCache.clear();
 }
 
-export const TASTE_POOL_KEYS = [POOL_KEY, EVIDENCE_KEY];
+export const TASTE_POOL_KEYS: string[] = [POOL_KEY, EVIDENCE_KEY];

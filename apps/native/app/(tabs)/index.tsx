@@ -112,6 +112,8 @@ import { useToast } from '../../contexts/ToastContext';
 import { useOnlineAgain } from '../../components/OfflineBanner';
 import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
 import { useTastePool } from '../../hooks/useTastePool';
+import { cachedVibe, fetchVibes } from '../../lib/taste-pool-store';
+import { scoreVibe, sortByPool } from '../../lib/taste-pool';
 import type {
   Recommendation,
   RecommendFilter,
@@ -1480,11 +1482,20 @@ export default function DiscoverScreen() {
     // 2:1 교차 병합. mirror fetch 실패 시 mergeGenreQueueItems 가 자연히
     // related-only 로 동작 (Discover 흐름 무손상 fallback).
     const isGenreQueue = theme?.kind === 'genre' && theme.genreId != null;
+    // 큐 안 순서는 취향 풀로 (2026-12-22 제임스 결정) — 목록(주제)은 그대로, 순서만. 시작 테마는 첫 항목(시작 카드 포스터 작품)을 맨 앞에 둔다.
     const finalize = (items: RelatedWork[]) => {
       if (controller.signal.aborted) return;
-      mixQueueRef.current = items;
-      setMixCandidatesLoaded(true);
-      setMixPump((p) => p + 1);
+      const keep = themeItems ? 1 : 0;
+      void fetchVibes(items.filter((w) => w.mediaType === 'movie').map((w) => w.id)).then(() => {
+        if (controller.signal.aborted) return;
+        const states = tastePool.statesRef.current;
+        mixQueueRef.current = [
+          ...items.slice(0, keep),
+          ...sortByPool(items.slice(keep), (w) => (w.mediaType === 'movie' ? scoreVibe(states, cachedVibe(w.id)) : null)),
+        ];
+        setMixCandidatesLoaded(true);
+        setMixPump((p) => p + 1);
+      });
     };
     // 제외 셋 — saved + recHistory 활성(7일) (+ seed 자신). 2026-12-21: 모든 테마 큐 시작과
     // 큐 재생성(refresh) 에 적용 (전엔 장르 큐만 — 최근저장·감독 테마 재진입 시 본 카드 반복).

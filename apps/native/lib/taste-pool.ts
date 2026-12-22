@@ -17,6 +17,8 @@ export const CONF_MIN = 0.35;
 
 export const SIGNAL_WEIGHT = {
   answer: 2.5,
+  /** 첫 실행 '3편 고르기' — 직접 고른 작품이라 저장보다 세고, 탭 답보다 약하게 (제안값, 반감기로 실제 행동에 자리를 넘긴다). */
+  seed: 1.5,
   save: 1,
   hide: 0.6,
   dwell: 0.25,
@@ -126,6 +128,16 @@ export function interleave<T>(
     }
   }
   return { order, team };
+}
+
+/**
+ * 큐 순서 정렬 (감독·테마·카드 스와이프 큐, 2026-12-22 제임스 결정) — 큐 주제(목록)는 그대로, 순서만 풀 점수 높은 순.
+ * 점수 없는 작품(시리즈·미태깅)은 0 으로 두고, 같은 점수는 원래 순서. 점수 매긴 게 2개 미만이면 그대로.
+ */
+export function sortByPool<T>(items: T[], score: (t: T) => number | null): T[] {
+  const scored = items.map((t, i) => ({ t, i, s: score(t) }));
+  if (scored.filter((x) => x.s !== null).length < 2) return items;
+  return scored.sort((a, b) => (b.s ?? 0) - (a.s ?? 0) || a.i - b.i).map((x) => x.t);
 }
 
 /** 확신도 높은 축부터 최대 n개 — 취향 노트·요청 요약·이유 인용이 같이 쓴다. */

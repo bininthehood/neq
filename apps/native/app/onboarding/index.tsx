@@ -12,6 +12,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { deleteCloudSaved } from '../../lib/sync';
 import { env } from '../../lib/env';
 import { markPickGridDone, seedPickedFavorites } from '../../lib/store';
+import { seedPool } from '../../lib/taste-pool-store';
 import { setPickSeeds } from '../../lib/onboarding';
 import type { Recommendation } from '../../lib/types';
 
@@ -82,6 +83,7 @@ export default function OnboardingScreen() {
       if (recs.length > 0) {
         removed = await seedPickedFavorites(recs);
         void deleteCloudSaved(removed);
+        void seedPool(recs);
       }
       seeded = recs.length;
     } catch {
@@ -102,6 +104,7 @@ export default function OnboardingScreen() {
     try {
       const recs = await hydrate(items);
       await seedPickedFavorites(recs);
+      void seedPool(recs); // 취향 풀 씨앗 (항목 258, 2026-12-22 제임스 결정)
       await setPickSeeds(recs.map((r) => ({ title: r.title, genres: r.genres ?? [] })));
       seeded = recs.length;
     } catch {

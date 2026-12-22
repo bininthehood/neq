@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { addAnswer, addVibeSignal, axisStates, emptyPool, interleave, resetAxis, scoreVibe, HALF_LIFE_DAYS } from '../taste-pool';
+import { addAnswer, addVibeSignal, axisStates, emptyPool, interleave, resetAxis, scoreVibe, sortByPool, HALF_LIFE_DAYS } from '../taste-pool';
 
 const slowLingering = { v: [-2, 0, 1, 2, 2, 0], c: [3, 3, 3, 3, 3, 3] };
 const fastClosed = { v: [2, 0, -1, -2, -2, 0], c: [3, 3, 3, 3, 3, 3] };
@@ -60,5 +60,15 @@ describe('poolSummary', () => {
     const s = poolSummary(axisStates(addAnswer(addAnswer(emptyPool(), 4, 1, 1), 0, -1, 1)));
     expect(s).toContain('여운이 남는 쪽');
     expect(s).toContain('느긋하게 쌓이는 쪽');
+  });
+});
+
+describe('sortByPool', () => {
+  it('점수 높은 순, 점수 없는 건 0, 같은 점수는 원래 순서', () => {
+    const sc: Record<string, number | null> = { a: -1, b: null, c: 2, d: 0.5 };
+    expect(sortByPool(['a', 'b', 'c', 'd'], (x) => sc[x])).toEqual(['c', 'd', 'b', 'a']);
+  });
+  it('점수 매긴 게 2개 미만이면 그대로', () => {
+    expect(sortByPool(['a', 'b'], (x) => (x === 'a' ? 1 : null))).toEqual(['a', 'b']);
   });
 });
