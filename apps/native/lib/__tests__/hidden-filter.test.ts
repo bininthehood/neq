@@ -26,7 +26,6 @@ describe('앱 숨김 필터 (X2)', () => {
   });
 
   it('인기작 대체(/api/trending) 카드도 걸림', () => {
-    // api.ts trendingItemToRecommendation 은 type 정보가 없어 'movie' 로 채운다 (expo/fetch 의존이라 직접 import 불가)
     const trending = [rec('movie', 11), rec('movie', 12)];
     expect(filterHidden(trending, new Set(['movie:11'])).map((r) => r.tmdbId)).toEqual([12]);
   });

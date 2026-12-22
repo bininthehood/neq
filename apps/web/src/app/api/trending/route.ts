@@ -42,7 +42,7 @@ function shuffle<T>(arr: T[]): T[] {
 
 /**
  * 네이티브 큐 탭 "시작 테마" (2026-12-21) — `?list=week|short|top` → RelatedWork[] (mediaType 포함).
- * 파라미터 없으면 아래 기존 응답 그대로 (온보딩·cold start 호환).
+ * 파라미터 없으면 아래 장르 풀 응답 (온보딩·cold start). 이쪽도 mediaType 포함.
  * short = TMDB TV type 2(미니시리즈), short/top 은 KR 구독(flatrate) 가용만.
  */
 const LISTS: Record<string, { mediaType: "movie" | "tv"; query: string }> = {
@@ -122,6 +122,7 @@ export async function GET(req: Request) {
       title: r.title ?? r.name,
       posterUrl: posterUrl(r.poster_path ?? null, "w200"),
       year: (r.release_date ?? r.first_air_date ?? "").slice(0, 4),
+      mediaType: pool.type, // 앱 cold start 카드가 TV 를 movie 로 잘못 링크하지 않도록
     }));
   });
 
