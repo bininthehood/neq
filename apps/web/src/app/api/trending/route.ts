@@ -16,7 +16,7 @@ interface TMDBItem {
 }
 
 // 장르 ID → 다양한 취향 커버
-const GENRE_POOLS = [
+const GENRE_POOLS: { type: "movie" | "tv"; genre: number; label: string }[] = [
   { type: "movie", genre: 28, label: "액션" },
   { type: "movie", genre: 35, label: "코미디" },
   { type: "movie", genre: 18, label: "드라마" },
