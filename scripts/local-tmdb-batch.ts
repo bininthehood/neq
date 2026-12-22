@@ -9,6 +9,7 @@ const scripts: Record<string, string> = {
   "refresh-providers": "scripts/tmdb-refresh-providers.ts",
   embed: "scripts/tmdb-embed-sync.ts",
   "person-names": "scripts/tmdb-backfill-person-names.ts",
+  "hosted-sync": "scripts/tmdb-hosted-sync.ts",
 };
 
 const [name, ...args] = process.argv.slice(2);
