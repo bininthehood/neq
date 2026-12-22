@@ -6,7 +6,8 @@
  *   3. 갱신 — 180일 지난 메타·30일 지난 제공처를 큐에 넣고 bulk 로 다시 가져온다.
  *      PostgREST 가 한 번에 1000행만 돌려주므로 큐가 빌 때까지 반복 (최대 5시간)
  *   4. 임베딩 — 새로 들어오거나 바뀐 작품만 (OpenAI)
- *   5. PostHog 게이트 리포트 — 비공개 로컬 폴더에만 쓴다 (실패해도 배치는 성공 유지)
+ *   5. 호스팅 대체 사본 소량 동기화 (hosted-sync) — best-effort, 실패해도 배치는 성공 유지
+ *   6. PostHog 게이트 리포트 — 비공개 로컬 폴더에만 쓴다 (실패해도 배치는 성공 유지)
  *
  * launchd 에서는 셸이 외장 볼륨을 읽지 못한다(macOS 권한). 그래서 권한을 받은
  * /opt/homebrew/bin/node 로 직접 실행한다. 하루 한 번만 성공 처리하며, 실패하면
@@ -152,6 +153,20 @@ async function refresh(): Promise<boolean> {
   }
 }
 
+/** 호스팅 대체 사본 동기화. SUPABASE_DB_URL 이 .env.local 에 있어 따로 읽는다. 실패·상한 도달(exit 3)도 배치 성공을 막지 않는다. */
+function hostedSync(): void {
+  try {
+    const r = spawnSync(
+      process.execPath,
+      ["--env-file-if-exists=apps/web/.env.local", "--import", "tsx", "scripts/local-tmdb-batch.ts", "hosted-sync"],
+      { cwd: repo, stdio: "inherit", env: process.env, timeout: 2 * 3600 * 1000 },
+    );
+    log(`hosted-sync exit ${r.status}${r.error ? ` ${r.error.message}` : ""}`);
+  } catch (err) {
+    log(`hosted-sync failed ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 /** 공개 repo Actions 로그·이슈 대신 로컬에만 남긴다. 키는 apps/web/.env.local 의 POSTHOG_PAT. */
 function posthogReport(): void {
   try {
@@ -197,6 +212,7 @@ async function main() {
   let ok = batch("catalog", { TMDB_DAILY_INGEST: "300" });
   ok = (await refresh()) && ok;
   ok = batch("embed") && ok;
+  hostedSync();
   posthogReport();
 
   if (ok) {

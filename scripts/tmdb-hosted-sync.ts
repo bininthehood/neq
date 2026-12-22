@@ -14,7 +14,7 @@
  * 배치(HOSTED_SYNC_BATCH, 기본 1000행)는 한 트랜잭션이고, 배치마다 VACUUM 으로 옛 행 버전을
  * 치워 non-HOT UPDATE 의 dead tuple 이 쌓이지 않게 한다. pg_database_size 를 매번 다시 재서
  * 상한(HOSTED_SYNC_CAP_MB, 기본 460 = db-guard 전면 중단선)에 닿기 전에 멈춘다(exit 3).
- * ponytail: 동시 실행 락 없음 — 수동 실행과 일일 배치를 겹쳐 돌리지 말 것.
+ * 동시 실행은 로컬 락 파일(pid)로 막는다. 이미 돌고 있으면 아무것도 안 하고 exit 0.
  *
  * 연결: psql 이 로컬 Supabase 컨테이너 안에만 있어 docker exec 로 쓴다.
  * 호스팅은 SUPABASE_DB_URL(apps/web/.env.local) — 값은 컨테이너 env 로만 넘기고 출력하지 않는다.
@@ -23,6 +23,9 @@
  *     scripts/local-tmdb-batch.ts hosted-sync [--dry-run]
  */
 import { spawnSync } from "node:child_process";
+import { openSync, readFileSync, rmSync, writeSync, closeSync } from "node:fs";
+import { homedir } from "node:os";
+import path from "node:path";
 import { checkHostedUrl, diffRows, keyValues, parseRows, positiveNumber, sqlText, type Row } from "./lib/hosted-sync";
 
 const MB = 1024 * 1024;
@@ -89,7 +92,37 @@ function runBatches(label: string, table: string, rows: Row[], write: (chunk: Ro
   return true;
 }
 
+// launchd 와 터미널은 TMPDIR 이 달라 홈 아래 고정 경로를 쓴다.
+const LOCK = path.join(homedir(), ".neq-hosted-sync.lock");
+
+/** 락을 잡으면 true. 주인 pid 가 죽은 락(비정상 종료 잔재)은 치우고 다시 잡는다. */
+function acquireLock(): boolean {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const fd = openSync(LOCK, "wx");
+      writeSync(fd, String(process.pid));
+      closeSync(fd);
+      process.on("exit", () => rmSync(LOCK, { force: true }));
+      return true;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+      const pid = Number(readFileSync(LOCK, "utf8"));
+      try {
+        process.kill(pid, 0); // 살아 있음 → 다른 실행 중
+        return false;
+      } catch {
+        rmSync(LOCK, { force: true });
+      }
+    }
+  }
+  return false;
+}
+
 function main(): void {
+  if (!acquireLock()) {
+    console.log(`[hosted-sync] 다른 실행이 진행 중 (${LOCK}) — 건너뜀`);
+    return;
+  }
   if (!process.env.SUPABASE_DB_URL) throw new Error("SUPABASE_DB_URL is required (apps/web/.env.local)");
   checkHostedUrl(process.env.SUPABASE_DB_URL, process.env.NEXT_PUBLIC_SUPABASE_URL);
   const cols = columns();
