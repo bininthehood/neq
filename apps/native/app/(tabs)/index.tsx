@@ -111,6 +111,9 @@ import { track } from '../../lib/analytics';
 import { useToast } from '../../contexts/ToastContext';
 import { useOnlineAgain } from '../../components/OfflineBanner';
 import { useAfterSheetDismiss } from '../../hooks/useAfterSheetDismiss';
+import { useTastePool } from '../../hooks/useTastePool';
+import { cachedVibe, fetchVibes } from '../../lib/taste-pool-store';
+import { pulledForward, scoreVibe, sortByPool } from '../../lib/taste-pool';
 import type {
   Recommendation,
   RecommendFilter,
@@ -165,6 +168,8 @@ export default function DiscoverScreen() {
   // 1.1.0 온보딩 A안 (2026-11-27) — 첫 실행 강제 온보딩 진입 제거. 신규도 바로 이 화면(트렌딩 콜드 스타트).
   // 기존 10단계 화면은 프로필(취향 추가·OTT)과 저장 뒤 제안에서 재사용한다.
   const reducedMotion = useReducedMotion();
+  // 항목 258 C — 기기 안 취향 풀 (저장·거름·머묾 → 안 보인 카드 재정렬 + 요청 tasteSummary)
+  const tastePool = useTastePool();
   // B' 화면 바탕 블러 — 투명도 줄이기·대비 증가가 켜지면 단색 바탕 (유리 대체 면과 같은 규칙)
   const [solidBg, setSolidBg] = useState(false);
   useEffect(() => {
@@ -553,6 +558,7 @@ export default function DiscoverScreen() {
             hiddenKeys: hidden,
             savedTmdbIds,
             feedback,
+            tasteSummary: tastePool.summary(),
             ...v2.body,
           },
           {
@@ -647,6 +653,7 @@ export default function DiscoverScreen() {
               hiddenKeys: hidden,
               savedTmdbIds,
               feedback,
+              tasteSummary: tastePool.summary(),
               ...v2.body,
             }, signal, { trendingFallback: !!pickSeeds, onTrendingFallback: () => { fromTrending = true; } }),
           );
@@ -781,6 +788,7 @@ export default function DiscoverScreen() {
             hiddenKeys: hidden,
             savedTmdbIds,
             feedback,
+            tasteSummary: tastePool.summary(),
             ...v2.body,
           });
           const cached = consumePrefetchedRecommendations(
@@ -1025,6 +1033,21 @@ export default function DiscoverScreen() {
   useEffect(() => {
     cardShownAtRef.current = Date.now();
   }, [currentCardKey]);
+  // 취향 풀 재정렬 — 일반 덱만, 지금 카드 + 밑에 깔린 카드 두 장은 그대로 두고 그 뒤만 (보이는 카드가 바뀌지 않게).
+  useEffect(() => {
+    if (state !== 'ready' || recs.length === 0) return;
+    void tastePool.prefetch(recs);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recs, state]);
+  useEffect(() => {
+    if (state !== 'ready') return;
+    const top = filteredRecs[topIdx];
+    const lockFrom = Math.max(0, top ? recs.indexOf(top) : 0) + 3;
+    // 같은 풀 버전·카드 묶음이면 arrange 가 같은 배열을 돌려줘 렌더가 이어지지 않는다.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRecs((prev) => tastePool.arrange(prev, lockFrom));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tastePool.version, recs, topIdx, state]);
   const revealOpen = revealKey !== null && revealKey === currentCardKey && !inMix && !detailOpen && !cardMenuOpen;
   // B' 바탕 블러 — 새로고침·필터 변경으로 덱이 잠깐 비어도 마지막 포스터를 유지 (단색으로 꺼졌다 켜지지 않게)
   const [bgPoster, setBgPoster] = useState<string | null>(null);
@@ -1106,7 +1129,9 @@ export default function DiscoverScreen() {
     const rec = activeDeck[activeTopIdx];
     if (rec) {
       // 협의체 정의: direction 물리 방향 그대로 — 'up'=다음, 'down'=이전 (1.0.x down=저장과 뜻이 다름, gesture_scheme 으로 구분)
-      track('card_swiped', { direction: action === 'next' ? 'up' : 'down', tmdb_id: rec.tmdbId, title: rec.title, dwell_ms: Date.now() - cardShownAtRef.current });
+      const dwellMs = Date.now() - cardShownAtRef.current;
+      track('card_swiped', { direction: action === 'next' ? 'up' : 'down', tmdb_id: rec.tmdbId, title: rec.title, dwell_ms: dwellMs, ...tastePool.poolProps(rec) });
+      tastePool.onDwell(rec, dwellMs);
     }
     if (action === 'next') completeHint('swipe_up_next');
   }
@@ -1149,13 +1174,14 @@ export default function DiscoverScreen() {
     let nowSaved: boolean;
     try {
       // 저장만(취소 없음) + 새로 저장됐을 때만 card_saved — lib/store saveCard.
-      nowSaved = await saveCard(rec, method, inMix ? 'que' : undefined);
+      nowSaved = await saveCard(rec, method, inMix ? 'que' : undefined, tastePool.poolProps(rec));
     } catch {
       // save_failed 는 saveCard 가 발사. 카드 제자리 + 알림.
       toast.show('error', { ctx: { message: '저장하지 못했어요' } });
       return;
     }
     if (!nowSaved) return;
+    void tastePool.apply(rec, 'save');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setSavedIds((prev) => new Set(prev).add(rec.tmdbId));
     setSaveFlash(true);
@@ -1456,11 +1482,25 @@ export default function DiscoverScreen() {
     // 2:1 교차 병합. mirror fetch 실패 시 mergeGenreQueueItems 가 자연히
     // related-only 로 동작 (Discover 흐름 무손상 fallback).
     const isGenreQueue = theme?.kind === 'genre' && theme.genreId != null;
+    // 큐 안 순서는 취향 풀로 (2026-12-22 제임스 결정) — 목록(주제)은 그대로, 순서만. 시작 테마는 첫 항목(시작 카드 포스터 작품)을 맨 앞에 둔다.
     const finalize = (items: RelatedWork[]) => {
       if (controller.signal.aborted) return;
-      mixQueueRef.current = items;
-      setMixCandidatesLoaded(true);
-      setMixPump((p) => p + 1);
+      const keep = themeItems ? 1 : 0;
+      // 결 조회가 늦어도 큐 시작을 붙잡지 않게 1.5초까지만 기다린다(못 받은 작품은 점수 없음 = 원래 순서).
+      void Promise.race([
+        fetchVibes(items.filter((w) => w.mediaType === 'movie').map((w) => w.id)),
+        new Promise((r) => setTimeout(r, 1500)),
+      ]).then(() => {
+        if (controller.signal.aborted) return;
+        const states = tastePool.statesRef.current;
+        const rest = items.slice(keep);
+        const sorted = sortByPool(rest, (w) => (w.mediaType === 'movie' ? scoreVibe(states, cachedVibe(w.id)) : null));
+        const movies = (ws: RelatedWork[]) => ws.filter((w) => w.mediaType === 'movie').map((w) => w.id);
+        tastePool.markQueue(movies(items), new Set(movies([...pulledForward(rest, sorted)])));
+        mixQueueRef.current = [...items.slice(0, keep), ...sorted];
+        setMixCandidatesLoaded(true);
+        setMixPump((p) => p + 1);
+      });
     };
     // 제외 셋 — saved + recHistory 활성(7일) (+ seed 자신). 2026-12-21: 모든 테마 큐 시작과
     // 큐 재생성(refresh) 에 적용 (전엔 장르 큐만 — 최근저장·감독 테마 재진입 시 본 카드 반복).
@@ -1645,6 +1685,7 @@ export default function DiscoverScreen() {
       total_loaded: activeDeck.length,
       providers_count: currentRec.providers.length,
       saved: savedIds.has(currentRec.tmdbId),
+      ...tastePool.poolProps(currentRec),
     });
     setCardsSeen((n) => n + 1);
     // 온보딩 A안 — 설치 후 첫 카드 순간 1회 (A안 신규만, 기존 사용자의 "첫 카드"는 이미 지났다)
@@ -1669,12 +1710,15 @@ export default function DiscoverScreen() {
     }
     setHiddenKeys((prev) => new Set(prev).add(key));
     void addHiddenKey(key);
+    // ponytail: 되돌리기(undoHide)는 풀 신호를 빼지 않는다 — 약한 신호(0.6)라 감수, 문제 되면 반대 신호로 상쇄.
+    void tastePool.apply(rec, 'hide');
     track('not_interested', {
       tmdb_id: rec.tmdbId,
       media_type: rec.type === 'movie' ? 'movie' : 'tv',
       title: rec.title,
       source,
       action: 'hide',
+      ...tastePool.poolProps(rec),
     });
     toast.show('hide', { ctx: { title: rec.title }, onAction: () => undoHide(rec, source) });
   }

@@ -99,7 +99,12 @@ const savingIds = new Set<number>();
  * 빠른 연속 더블탭이 toggleSaved 로 들어가 저장이 조용히 취소되던 경합 차단).
  * 쓰기 실패는 save_failed 발사 후 throw.
  */
-export async function saveCard(rec: Recommendation, method: SaveMethod, via?: 'que'): Promise<boolean> {
+export async function saveCard(
+  rec: Recommendation,
+  method: SaveMethod,
+  via?: 'que',
+  extra?: Record<string, boolean>,
+): Promise<boolean> {
   if (savingIds.has(rec.tmdbId)) return false;
   savingIds.add(rec.tmdbId);
   try {
@@ -107,7 +112,7 @@ export async function saveCard(rec: Recommendation, method: SaveMethod, via?: 'q
     await addSavedOrReport(rec);
     // 이름·기존 속성 유지(주지표 연속성) + method. source 값은 1.0.x swipe_down 대신 method 값.
     // 2026-12-21 — 큐 경유 저장은 source:'que' (백로그 1.2.0 #5). 방법은 method 로 그대로 남음.
-    track('card_saved', { tmdb_id: rec.tmdbId, title: rec.title, source: via ?? method, method });
+    track('card_saved', { tmdb_id: rec.tmdbId, title: rec.title, source: via ?? method, method, ...extra });
     return true;
   } finally {
     savingIds.delete(rec.tmdbId);
@@ -823,6 +828,9 @@ export async function clearAllUserData(): Promise<void> {
     PERSONAS_KEY,
     ACTIVE_PERSONA_KEY,
     HIDDEN_KEY,
+    // 취향 풀 (lib/taste-pool-store.ts — 순환 import 피하려 키 문자열을 여기 둔다)
+    'neq_taste_pool',
+    'neq_taste_evidence',
   ]);
   // 옛 취향 설문 진행 상태 (neq_taste_survey_progress:*) — 설문은 지웠지만 '모든 데이터 초기화'는 지금처럼 함께 지운다.
   const surveyKeys = (await AsyncStorage.getAllKeys().catch(() => [] as readonly string[])).filter((k) =>
