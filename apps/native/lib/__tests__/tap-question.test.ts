@@ -3,6 +3,11 @@ import { newSession, pickQuestion, shouldAsk, AXIS_ENDING } from '../tap-questio
 import { axisStates, emptyPool, addAnswer } from '../taste-pool';
 
 describe('shouldAsk', () => {
+  it('하루 최대 2번 — 세션 규칙을 만족해도 오늘 2번 물었으면 안 묻는다', () => {
+    const s = newSession(false);
+    expect(shouldAsk(s, 10, false, 1)).toBe(true);
+    expect(shouldAsk(s, 10, false, 2)).toBe(false);
+  });
   it('첫 세션은 첫 저장 뒤 1번만', () => {
     const s = newSession(true);
     expect(shouldAsk(s, 10, false)).toBe(false);

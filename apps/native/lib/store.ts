@@ -833,6 +833,7 @@ export async function clearAllUserData(): Promise<void> {
     'neq_taste_evidence',
     'neq_taste_answers',
     'neq_tq_sessions',
+    'neq_tq_daily',
   ]);
   // 옛 취향 설문 진행 상태 (neq_taste_survey_progress:*) — 설문은 지웠지만 '모든 데이터 초기화'는 지금처럼 함께 지운다.
   const surveyKeys = (await AsyncStorage.getAllKeys().catch(() => [] as readonly string[])).filter((k) =>

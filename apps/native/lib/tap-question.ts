@@ -3,7 +3,7 @@
  *
  * 빈도 (제임스 확정):
  *   첫 세션: 첫 저장 뒤 1번만 · 이후 세션: 최대 2번 · 질문 사이 최소 15장 · 세션 시작 5장 전에는 안 물음
- *   2번 연속 건너뛰면 그 세션에서는 더 묻지 않음 · 큐 진행 중엔 안 물음
+ *   2번 연속 건너뛰면 그 세션에서는 더 묻지 않음 · 큐 진행 중엔 안 물음 · 하루 최대 2번(세션 합산)
  * 질문 3종: pair(둘 중 지금) · saved(방금 저장한 이유) · ending(결말 취향).
  * 답하면 풀에 바로 반영 → 발견 덱이 다음 카드부터 재정렬 (useTastePool).
  */
@@ -13,6 +13,8 @@ import type { AxisState } from './taste-pool';
 export const MIN_GAP_CARDS = 15;
 export const MIN_CARDS_BEFORE_FIRST = 5;
 export const MAX_SKIPS_IN_ROW = 2;
+/** 하루 최대 질문 수 — 세션이 앱 실행 기준이라 자주 여는 사람에게 몰리지 않게 (2026-12-22 제임스 결정). */
+export const MAX_PER_DAY = 2;
 /** 저장 뒤 이 장 수 안에 넘기면 '방금 저장한 이유'를 묻는다. */
 export const SAVED_RECENT_CARDS = 2;
 
@@ -37,8 +39,8 @@ export const newSession = (firstSession: boolean): SessionState => ({
   lastType: null,
 });
 
-export function shouldAsk(s: SessionState, cardsSeen: number, inMix: boolean): boolean {
-  if (inMix || s.skipsInRow >= MAX_SKIPS_IN_ROW) return false;
+export function shouldAsk(s: SessionState, cardsSeen: number, inMix: boolean, askedToday = 0): boolean {
+  if (inMix || s.skipsInRow >= MAX_SKIPS_IN_ROW || askedToday >= MAX_PER_DAY) return false;
   if (cardsSeen < MIN_CARDS_BEFORE_FIRST || cardsSeen - s.lastAskCard < MIN_GAP_CARDS) return false;
   if (s.firstSession) return s.savedInSession && s.asked < 1;
   return s.asked < 2;

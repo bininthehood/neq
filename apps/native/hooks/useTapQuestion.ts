@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Vibe } from '@neq/core';
 import { track } from '../lib/analytics';
+import { localDayIndex } from '../lib/mix-themes';
 import type { AxisState } from '../lib/taste-pool';
 import {
   newSession,
@@ -22,6 +23,23 @@ const SESSION_GAP_MS = 30 * 60_000;
 const REACTION_MS = 800;
 
 export type TapQuestion = Question<Recommendation>;
+
+/** 오늘 물은 수 — 하루 상한(MAX_PER_DAY)용. 날짜가 바뀌면 0부터. */
+const DAILY_KEY = 'neq_tq_daily';
+let daily = { day: -1, n: 0 };
+const today = () => localDayIndex();
+async function loadDaily(): Promise<void> {
+  try {
+    const d = JSON.parse((await AsyncStorage.getItem(DAILY_KEY)) ?? 'null') as typeof daily | null;
+    daily = d && d.day === today() ? d : { day: today(), n: 0 };
+  } catch {
+    daily = { day: today(), n: 0 };
+  }
+}
+function countAskToday(): void {
+  daily = daily.day === today() ? { day: daily.day, n: daily.n + 1 } : { day: today(), n: 1 };
+  void AsyncStorage.setItem(DAILY_KEY, JSON.stringify(daily)).catch(() => {});
+}
 
 /** 세션 하나를 센다 → 첫 세션인지. 화면 재마운트로 다시 세지 않게 JS 런타임당 하나를 공유한다. */
 let runtimeSession: Promise<boolean> | null = null;
@@ -64,7 +82,7 @@ export function useTapQuestion({ cardsSeen, blocked, inMix, states, candidates, 
 
   const beginSession = useCallback((fresh: boolean) => {
     if (fresh || !runtimeSession) runtimeSession = countSession();
-    void runtimeSession.then((first) => {
+    void Promise.all([runtimeSession, loadDaily()]).then(([first]) => {
       sessionRef.current = newSession(first);
       startRef.current = cardsRef.current;
       lastSaveRef.current = null;
@@ -85,12 +103,13 @@ export function useTapQuestion({ cardsSeen, blocked, inMix, states, candidates, 
     const s = sessionRef.current;
     if (!s || question || reaction || blocked) return;
     const seen = cardsSeen - startRef.current;
-    if (!shouldAsk(s, seen, inMix)) return;
+    if (!shouldAsk(s, seen, inMix, daily.day === today() ? daily.n : 0)) return;
     const save = lastSaveRef.current;
     const recentTitle = save && seen - save.card <= SAVED_RECENT_CARDS ? save.title : null;
     const q = pickQuestion(s, states(), recentTitle, candidates());
     if (!q) return;
     s.asked += 1;
+    countAskToday();
     s.lastAskCard = seen;
     s.lastType = q.type;
     setQuestion(q);
