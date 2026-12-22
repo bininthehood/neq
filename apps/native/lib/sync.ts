@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase, ensureAuth, getAuthUid } from './supabase';
 import { env } from './env';
+import { track, registerSuperProps } from './analytics';
 import {
   getSaved,
   getWatchReports,
@@ -40,6 +41,37 @@ async function wipeSettled(): Promise<boolean> {
   return (await wipeCloudData()).success;
 }
 
+// 2026-12-22 — 동기화 오류를 삼키지 않고 sync_failed 로 남긴다 (전엔 upsert 실패도 success=true).
+// 같은 (table, op, code) 는 세션당 1번, 전체 SYNC_FAILED_MAX 번까지 — 포그라운드 복귀마다 반복돼도 폭주하지 않게.
+const SYNC_FAILED_MAX = 5;
+const reportedSyncErrors = new Set<string>();
+
+type SyncError = { code?: string | null; message?: string | null } | null | undefined;
+
+/** 오류가 있으면 이벤트로 남기고 true. 메시지는 80자, UUID·긴 숫자는 지운다 (details·hint 는 행 값이 들어갈 수 있어 안 보냄). */
+export function reportSyncError(table: string, op: string, error: SyncError): boolean {
+  if (!error) return false;
+  const code = error.code || 'unknown';
+  const key = `${table}:${op}:${code}`;
+  if (!reportedSyncErrors.has(key) && reportedSyncErrors.size < SYNC_FAILED_MAX) {
+    reportedSyncErrors.add(key);
+    const message = String(error.message ?? '')
+      .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>')
+      .replace(/\d{3,}/g, '#')
+      .slice(0, 80);
+    track('sync_failed', { table, op, code, message });
+  }
+  return true;
+}
+
+/** 테스트용 — 세션 상한 초기화. */
+export function __resetSyncErrorReports(): void {
+  reportedSyncErrors.clear();
+}
+
+// PGRST116 = .single() 에 행 없음 — 프로필 첫 생성 전 정상 경로라 오류로 치지 않는다.
+const NO_ROWS = 'PGRST116';
+
 function isConfigured(): boolean {
   return !!env.SUPABASE_URL && !!env.SUPABASE_ANON_KEY;
 }
@@ -47,29 +79,38 @@ function isConfigured(): boolean {
 async function getOrCreateProfile(): Promise<string | null> {
   await ensureAuth();
   const uid = await getAuthUid();
-  if (!uid) return null;
+  if (!uid) {
+    reportSyncError('auth', 'uid', { code: 'no_uid' });
+    return null;
+  }
+  // 2026-12-22 — PostHog 이벤트에 Supabase auth uid (익명 포함). identify 가 아니라 슈퍼 속성 —
+  // distinct_id·사람 병합을 건드리지 않는다. SDK 가 기기에 저장해 다음 실행부터 첫 이벤트에도 붙는다.
+  registerSuperProps({ auth_uid: uid });
 
-  const { data: byUid } = await supabase
+  const { data: byUid, error: byUidError } = await supabase
     .from('profiles')
     .select('id')
     .eq('user_id', uid)
     .single();
+  if (byUidError?.code !== NO_ROWS) reportSyncError('profiles', 'select', byUidError);
 
   if (byUid) return byUid.id;
 
   const deviceId = await getDeviceId();
 
-  const { data: byDevice } = await supabase
+  const { data: byDevice, error: byDeviceError } = await supabase
     .from('profiles')
     .select('id, user_id')
     .eq('device_id', deviceId)
     .single();
+  if (byDeviceError?.code !== NO_ROWS) reportSyncError('profiles', 'select', byDeviceError);
 
   if (byDevice && !byDevice.user_id) {
-    await supabase
+    const { error: linkError } = await supabase
       .from('profiles')
       .update({ user_id: uid })
       .eq('id', byDevice.id);
+    reportSyncError('profiles', 'update', linkError);
     return byDevice.id;
   }
 
@@ -81,6 +122,7 @@ async function getOrCreateProfile(): Promise<string | null> {
 
   if (error) {
     console.error('[sync] profile creation failed:', error.message);
+    reportSyncError('profiles', 'insert', error);
     return null;
   }
 
@@ -97,6 +139,7 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
   // 2026-12-21 — 페르소나 게이트 제거. 시청 리포트·account_prefs 는 로컬에 키 하나(페르소나별 아님)라
   // 게이트는 동기화를 끄기만 했다. 전환 UI 가 없어진 뒤 비-첫 페르소나 사용자가 영영 동기화 꺼짐으로 남지 않게 항상 올린다.
   let pushed = 0;
+  let failed = false;
 
   try {
     const saved = await getSaved();
@@ -127,7 +170,8 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
         .from('saved_items')
         .upsert(rows, { onConflict: 'profile_id,tmdb_id' });
 
-      if (!error) pushed += rows.length;
+      if (reportSyncError('saved_items', 'upsert', error)) failed = true;
+      else pushed += rows.length;
     }
 
     const reports = await getWatchReports();
@@ -143,7 +187,8 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
         .from('watch_reports')
         .upsert(rows, { onConflict: 'profile_id,tmdb_id' });
 
-      if (!error) pushed += rows.length;
+      if (reportSyncError('watch_reports', 'upsert', error)) failed = true;
+      else pushed += rows.length;
     }
 
     // account_prefs (Onboarding V2)
@@ -154,13 +199,16 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
         .update({ account_prefs: accountPrefs })
         .eq('id', profileId);
 
-      if (!error) pushed += 1;
+      if (reportSyncError('profiles', 'update', error)) failed = true;
+      else pushed += 1;
     }
 
     if (__DEV__) console.log(`[sync] pushed ${pushed} items to server`);
-    return { success: true, pushed };
+    // 실패가 있으면 false — useSync 가 마지막 동기화 시각을 남기지 않아 다음 포그라운드에 다시 시도한다.
+    return { success: !failed, pushed };
   } catch (err) {
     console.error('[sync] push failed:', err);
+    reportSyncError('push', 'exception', { code: 'exception', message: (err as Error)?.name });
     return { success: false, pushed };
   }
 }
@@ -178,12 +226,14 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
   if (!profileId) return { success: false, pulled: 0 };
 
   let pulled = 0;
+  let failed = false;
 
   try {
-    const { data: serverSaved } = await supabase
+    const { data: serverSaved, error: savedError } = await supabase
       .from('saved_items')
       .select('*')
       .eq('profile_id', profileId);
+    if (reportSyncError('saved_items', 'select', savedError)) failed = true;
     // 읽는 사이 초기화가 시작됐으면 로컬에 쓰지 않는다 (아래 두 곳도 같음).
     if (await isWipePending()) return { success: false, pulled };
 
@@ -217,10 +267,11 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
       }
     }
 
-    const { data: serverReports } = await supabase
+    const { data: serverReports, error: reportsError } = await supabase
       .from('watch_reports')
       .select('*')
       .eq('profile_id', profileId);
+    if (reportSyncError('watch_reports', 'select', reportsError)) failed = true;
     if (await isWipePending()) return { success: false, pulled };
 
     if (serverReports && serverReports.length > 0) {
@@ -242,11 +293,12 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
     //   Fix: 필드 단위로 "비어있지 않은 쪽을 보존" — 서버 빈 + 로컬 채움 → 로컬 보존.
     //   notificationPrefs 는 server override 우선 (사용자가 다른 디바이스에서 변경 가능).
     if (!localPrefsWin) {
-      const { data: profileRow } = await supabase
+      const { data: profileRow, error: prefsError } = await supabase
         .from('profiles')
         .select('account_prefs')
         .eq('id', profileId)
         .single();
+      if (reportSyncError('profiles', 'select', prefsError)) failed = true;
       if (await isWipePending()) return { success: false, pulled };
 
       const row = profileRow as { account_prefs?: AccountPrefs | null } | null;
@@ -274,9 +326,10 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
     }
 
     if (__DEV__) console.log(`[sync] pulled ${pulled} items from server`);
-    return { success: true, pulled };
+    return { success: !failed, pulled };
   } catch (err) {
     console.error('[sync] pull failed:', err);
+    reportSyncError('pull', 'exception', { code: 'exception', message: (err as Error)?.name });
     return { success: false, pulled };
   }
 }

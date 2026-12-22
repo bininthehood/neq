@@ -155,6 +155,8 @@ export type NekoEvent =
   | 'not_interested'
   // 2026-11-27 — 저장 실패 (reason, error_name, tmdb_id) · 설치 후 첫 실행 (app_open 과 별개)
   | 'save_failed'
+  // 2026-12-22 — 저장함 서버 동기화 실패 (lib/sync). props: table, op, code, message(짧게·식별값 제거). 세션당 상한.
+  | 'sync_failed'
   | 'first_open'
   // 1.1.0 온보딩 A안 (네이티브, 협의체 정의 2026-11-27)
   | 'first_card_viewed'
