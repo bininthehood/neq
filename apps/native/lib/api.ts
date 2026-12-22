@@ -391,6 +391,8 @@ interface TrendingItem {
   title: string;
   posterUrl: string | null;
   year: string;
+  /** 구버전 서버 응답엔 없음 → movie 로 간주 */
+  mediaType?: 'movie' | 'tv';
 }
 
 /**
@@ -399,15 +401,14 @@ interface TrendingItem {
  * trending endpoint 는 cold start 시 LLM 호출 없이 빠르게 카드를 채우는 안전망이라
  * reason/cast/director/runtime 등 LLM/enrich 산출물은 빈 값/null 로 둔다.
  *
- * - type: 응답에 정보 없음 → 'movie' 로 기본값 (web /api/trending 은 movie/tv 혼합이지만
- *   필드가 노출되지 않음). 향후 trending 응답 schema 를 확장하면 정확화 가능.
+ * - type: 응답 mediaType 'tv' → 'series', 그 외(구버전 응답 포함) 'movie'.
  * - rating/overview: TMDB 원본 미노출 → 0/'' 로 두고 UI 에서 fallback 처리.
  */
 function trendingItemToRecommendation(item: TrendingItem): Recommendation {
   return {
     title: item.title,
     titleEn: item.title,
-    type: 'movie',
+    type: item.mediaType === 'tv' ? 'series' : 'movie',
     reason: '',
     tmdbId: item.id,
     posterUrl: item.posterUrl,

@@ -50,3 +50,15 @@ describe("GET /api/trending?list=", () => {
     expect((await get("?list=constructor")).status).toBe(400);
   });
 });
+
+describe("GET /api/trending (기본 응답)", () => {
+  it("각 항목에 장르 풀의 mediaType 포함 — tv 가 movie 로 새지 않음", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      const tv = String(u).includes("discover/tv");
+      return Response.json({ results: [{ id: tv ? 2 : 1, title: "x", poster_path: "/p", vote_count: 500 }] });
+    }));
+    const items = (await (await get("")).json()) as { id: number; mediaType: string }[];
+    expect(items.length).toBeGreaterThan(0);
+    for (const it of items) expect(it.mediaType).toBe(it.id === 2 ? "tv" : "movie");
+  });
+});
