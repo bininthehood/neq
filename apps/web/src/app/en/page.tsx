@@ -83,7 +83,7 @@ export default function EnWaitlistPage() {
         </section>
 
         <footer className={s.foot}>
-          Posters and availability (Dec 2026) from TMDB. This product uses the TMDB API but is not endorsed or
+          Posters from TMDB; availability data (Dec 2026) from JustWatch via TMDB. This product uses the TMDB API but is not endorsed or
           certified by TMDB.
         </footer>
       </div>

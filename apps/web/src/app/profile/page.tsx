@@ -242,10 +242,17 @@ export default function ProfilePage() {
               </span>
             </div>
           </div>
-          <p className="mt-4 pt-3 border-t border-border text-[11px] leading-relaxed text-muted">
-            This product uses TMDB and the TMDB APIs but is not endorsed,
-            certified, or otherwise approved by TMDB.
-          </p>
+          <div className="mt-4 pt-3 border-t border-border space-y-1 text-[11px] leading-relaxed text-muted">
+            <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" className="inline-block mb-1">
+              {/* eslint-disable-next-line @next/next/no-img-element -- TMDB 승인 로고 원본 SVG, 색·비율 변경 금지 */}
+              <img src="/brand/tmdb-blue-short.svg" alt="TMDB" className="h-2.5 w-auto" />
+            </a>
+            <p>
+              This product uses TMDB and the TMDB APIs but is not endorsed,
+              certified, or otherwise approved by TMDB.
+            </p>
+            <p>OTT 제공처 정보: JustWatch</p>
+          </div>
         </section>
       </div>
 

@@ -49,7 +49,7 @@ export default function TermsOfServicePage() {
             TMDB 의 데이터 라이선스 (CC BY-SA 4.0 / TMDB API Terms of Use) 를 준수해요.
           </li>
           <li>
-            OTT 가용성 정보는 JustWatch 등 외부 데이터 제공자로부터 TMDB 를 거쳐
+            OTT 가용성 정보는 JustWatch 로부터 TMDB 를 거쳐
             수집된 것으로, 실제 OTT 서비스의 콘텐츠 변경과 시차가 있을 수 있어요.
           </li>
         </ul>
