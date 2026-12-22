@@ -146,7 +146,7 @@ export type NekoEvent =
   | 'cold_start_v2'
   // 카드 인터랙션
   | 'card_viewed'
-  | 'card_swiped'
+  | 'card_swiped' // props: direction, tmdb_id, title, dwell_ms(맨 위에 머문 ms, 2026-12-22~)
   | 'card_tapped'
   | 'card_saved'
   | 'card_unsaved'

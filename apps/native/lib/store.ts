@@ -6,6 +6,7 @@ import { track } from './analytics';
 import type {
   AccountPrefs,
   CastMember,
+  FavoriteMeta,
   NekoPushSubscriptionJSON,
   NotificationPrefs,
   Persona,
@@ -736,6 +737,18 @@ export async function seedPickedFavorites(recs: Recommendation[]): Promise<numbe
   }
   await AsyncStorage.setItem(PICK_SEED_IDS_KEY, JSON.stringify(nextIds));
   return removed;
+}
+
+/**
+ * 서버 profiles.onboarding_picks 에 올릴 '3편 고르기' 답 — 시드 중 아직 저장에 남은 것만 (초기화·다시 고르기 반영).
+ * ponytail: 이미 직접 저장해 둔 작품을 고른 경우는 시드로 기록되지 않아 빠진다. 필요하면 고른 id 를 따로 남길 것.
+ */
+export async function getOnboardingPicks(): Promise<FavoriteMeta[]> {
+  const [ids, saved] = await Promise.all([safeGet<number[]>(PICK_SEED_IDS_KEY, []), getSaved()]);
+  return ids.flatMap((id) => {
+    const r = saved.find((s) => s.recommendation.tmdbId === id)?.recommendation;
+    return r ? [{ id, title: r.title, posterUrl: r.posterUrl }] : [];
+  });
 }
 
 // ---------- hidden ("관심 없음") ----------
