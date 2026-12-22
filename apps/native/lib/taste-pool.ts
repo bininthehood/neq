@@ -175,7 +175,7 @@ export interface PoolQuote {
 export function quoteFor(
   states: AxisState[],
   vibe: Vibe,
-  saves: { title: string; vibe: Vibe }[],
+  saves: { title: string; vibe: Vibe; picked?: boolean }[],
   answers: { axis: number; target: number }[],
 ): PoolQuote | null {
   for (const { axis, pos } of strongAxes(states)) {
@@ -187,7 +187,9 @@ export function quoteFor(
     }
     const save = saves.find((x) => (x.vibe.c[axis] ?? 0) >= 2 && Math.sign(x.vibe.v[axis]) === side);
     if (save) {
-      return { axis, source: 'save', text: `「${save.title}」${koreanParticle(save.title, '을/를')} 저장했죠\n${feel} 결이에요` };
+      // picked = 첫 실행 '3편 고르기'로 고른 작품
+      const did = save.picked ? '골랐죠' : '저장했죠';
+      return { axis, source: 'save', text: `「${save.title}」${koreanParticle(save.title, '을/를')} ${did}\n${feel} 결이에요` };
     }
   }
   return null;

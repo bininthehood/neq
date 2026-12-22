@@ -120,8 +120,8 @@ export function useTastePool() {
     const vibe = cachedVibe(rec.tmdbId);
     if (!vibe) return null;
     const saves = evidenceRef.current.flatMap((e) => {
-      const v = e.kind === 'save' && e.tmdbId !== rec.tmdbId ? cachedVibe(e.tmdbId) : undefined;
-      return v ? [{ title: e.title, vibe: v }] : [];
+      const v = e.kind !== 'hide' && e.tmdbId !== rec.tmdbId ? cachedVibe(e.tmdbId) : undefined;
+      return v ? [{ title: e.title, vibe: v, picked: e.kind === 'seed' }] : [];
     });
     return quoteFor(statesRef.current, vibe, saves, answersRef.current);
   }, []);

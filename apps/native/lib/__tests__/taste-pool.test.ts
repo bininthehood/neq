@@ -89,6 +89,11 @@ describe('quoteFor', () => {
     const q = quoteFor(sure(4, 0.9), lingering, [{ title: '기생충', vibe: lingering }], []);
     expect(q).toEqual({ axis: 4, source: 'save', text: '「기생충」을 저장했죠\n여운이 남는 결이에요' });
   });
+  it("'3편 고르기'로 고른 작품은 '골랐죠'", () => {
+    expect(quoteFor(sure(4, 0.9), lingering, [{ title: '기생충', vibe: lingering, picked: true }], [])?.text).toBe(
+      '「기생충」을 골랐죠\n여운이 남는 결이에요',
+    );
+  });
   it('답이 있으면 답을 먼저', () => {
     expect(quoteFor(sure(4, 0.9), lingering, [{ title: '기생충', vibe: lingering }], [{ axis: 4, target: 1 }])?.source).toBe('answer');
   });
