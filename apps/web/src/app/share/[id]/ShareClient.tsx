@@ -189,14 +189,14 @@ export default function ShareClient({ work }: { work: Work }) {
         </div>
         {/* 공개 페이지 출처 표기 — TMDB 고지 + JustWatch (watch/providers 이용 조건) */}
         <p className="mt-3 text-center text-[11px] leading-relaxed text-muted">
-          작품 정보 <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" className="underline">TMDB</a>
+          작품 정보 <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" className="inline-block py-2 -my-2 underline">TMDB</a>
           {" · "}
           OTT 제공처 정보{" "}
           <a
             href={`https://www.themoviedb.org/${work.type === "movie" ? "movie" : "tv"}/${work.tmdbId}/watch?locale=KR`}
             target="_blank"
             rel="noopener noreferrer"
-            className="underline"
+            className="inline-block py-2 -my-2 underline"
           >
             JustWatch
           </a>

@@ -362,7 +362,7 @@ export function DetailBody({
           href={rec.watchLink ?? `https://www.themoviedb.org/${rec.type === "movie" ? "movie" : "tv"}/${rec.tmdbId}/watch?locale=KR`}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-2 inline-block text-[11px] text-muted"
+          className="mt-2 inline-flex min-h-[44px] items-center text-[11px] text-muted"
         >
           제공처 정보: JustWatch
         </a>

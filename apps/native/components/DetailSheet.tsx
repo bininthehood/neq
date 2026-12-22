@@ -973,7 +973,7 @@ export default function DetailSheet({
                     ).catch(() => {})
                   }
                   accessibilityRole="link"
-                  hitSlop={8}
+                  hitSlop={{ top: 8, bottom: 15, left: 8, right: 8 }}
                   style={styles.providerSource}
                 >
                   <Text style={styles.providerSourceText}>제공처 정보: JustWatch</Text>

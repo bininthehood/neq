@@ -715,6 +715,8 @@ export default function ProfileScreen() {
             <Pressable
               onPress={() => openLink('https://www.themoviedb.org')}
               accessibilityRole="link"
+              accessibilityLabel="TMDB 웹사이트 열기"
+              hitSlop={{ top: 17, bottom: 17, left: 8, right: 8 }}
               style={styles.attributionLogo}
             >
               <TmdbLogo height={10} />

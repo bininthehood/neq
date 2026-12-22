@@ -243,7 +243,7 @@ export default function ProfilePage() {
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-border space-y-1 text-[11px] leading-relaxed text-muted">
-            <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" className="inline-block mb-1">
+            <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" className="inline-block py-2 -my-2 mb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-sm">
               {/* eslint-disable-next-line @next/next/no-img-element -- TMDB 승인 로고 원본 SVG, 색·비율 변경 금지 */}
               <img src="/brand/tmdb-blue-short.svg" alt="TMDB" className="h-2.5 w-auto" />
             </a>
