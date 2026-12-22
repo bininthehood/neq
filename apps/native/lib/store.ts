@@ -832,6 +832,7 @@ export async function clearAllUserData(): Promise<void> {
     'neq_taste_pool',
     'neq_taste_evidence',
     'neq_taste_answers',
+    'neq_taste_note_confirmed',
     'neq_tq_sessions',
     'neq_tq_daily',
   ]);
