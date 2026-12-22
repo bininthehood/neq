@@ -106,6 +106,8 @@ export type NekoEvent =
   // Night Pool 5단계 (2026-11-27) — 네이티브 관심 없음 (웹은 6단계에서 연결)
   | "not_interested"
   | "save_failed"
+  // 네이티브 전용 (apps/native/lib/sync) — 타입만 동기화
+  | "sync_failed"
   | "first_open"
   // 1.1.0 온보딩 A안 (네이티브, 협의체 정의 2026-11-27)
   | "first_card_viewed"
