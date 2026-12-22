@@ -39,6 +39,11 @@ export interface RecommendRequest {
    * 서버는 NEXT_PUBLIC_OTT_WEAK_SIGNAL flag OFF 시 무시한다.
    */
   subscribedOtt?: number[];
+  /**
+   * 취향 요약 한 줄 — 서버가 LLM 프롬프트 [취향 요약] 블록에 넣는다 (route.ts 검증, 저장 없음).
+   * 앱: 기기 안 취향 풀의 확신 있는 결 (2026-12-22 항목 258).
+   */
+  tasteSummary?: string;
 }
 
 export function createApiClient(baseUrl: string) {
