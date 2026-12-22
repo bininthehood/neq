@@ -357,6 +357,15 @@ export function DetailBody({
             })}
           </div>
         )}
+        {/* JustWatch 출처 — TMDB watch/providers 이용 조건 (제공처 0개여도 표기) */}
+        <a
+          href={rec.watchLink ?? `https://www.themoviedb.org/${rec.type === "movie" ? "movie" : "tv"}/${rec.tmdbId}/watch?locale=KR`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 inline-flex min-h-[44px] items-center text-[11px] text-muted"
+        >
+          제공처 정보: JustWatch
+        </a>
       </section>
       {/* 관련 작품 — 시리즈 컬렉션 + 감독 다른 작품. F3 spec.
           - related === null + relatedLoading : 아직 로딩 (skeleton)

@@ -964,6 +964,20 @@ export default function DetailSheet({
                     })}
                   </View>
                 )}
+                {/* JustWatch 출처 — TMDB watch/providers 이용 조건 (제공처 0개여도 표기) */}
+                <Pressable
+                  onPress={() =>
+                    Linking.openURL(
+                      rec.watchLink ??
+                        `https://www.themoviedb.org/${rec.type === 'movie' ? 'movie' : 'tv'}/${rec.tmdbId}/watch?locale=KR`,
+                    ).catch(() => {})
+                  }
+                  accessibilityRole="link"
+                  hitSlop={{ top: 8, bottom: 15, left: 8, right: 8 }}
+                  style={styles.providerSource}
+                >
+                  <Text style={styles.providerSourceText}>제공처 정보: JustWatch</Text>
+                </Pressable>
               </View>
 
               {/* 관련 작품 — F3 spec.
@@ -2024,6 +2038,14 @@ const styles = StyleSheet.create({
     color: colors.textMeta,
     fontSize: 14,
     paddingVertical: spacing.sm,
+  },
+  providerSource: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.sm,
+  },
+  providerSourceText: {
+    color: colors.textMeta,
+    fontSize: 11,
   },
   // 2026-06-04 — detail/share 통합 OTT 칩(pill). 이전 큰 list 스타일
   // (providerList/providerRow/providerIcon/providerName/providerOpen) 은 mode 분기 제거 (옵션 A)

@@ -66,9 +66,14 @@ export default function LicensesPage() {
 
       <section className="mb-8">
         <h2 className="mb-2 text-lg font-semibold">작품 정보</h2>
+        <a href="https://www.themoviedb.org" className="mb-2 inline-block">
+          {/* eslint-disable-next-line @next/next/no-img-element -- TMDB 승인 로고 원본 SVG, 색·비율 변경 금지 */}
+          <img src="/brand/tmdb-blue-short.svg" alt="TMDB" className="h-3 w-auto" />
+        </a>
         <p className="text-neutral-300">
           This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
         </p>
+        <p className="text-neutral-300">OTT 제공처 정보: JustWatch</p>
       </section>
     </main>
   );

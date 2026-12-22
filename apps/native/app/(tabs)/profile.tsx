@@ -62,6 +62,7 @@ import { track } from '../../lib/analytics';
 import { isInternalDevice } from '../../lib/internal-device';
 import { Button } from '../../components/Button';
 import { GlassSurface } from '../../components/GlassSurface';
+import { TmdbLogo } from '../../components/TmdbLogo';
 import OnboardingStepOTT from '../../components/onboarding/OnboardingStepOTT';
 
 interface Stats {
@@ -710,10 +711,22 @@ export default function ProfileScreen() {
           </Pressable>
           {/* TMDB attribution — TMDB 라이선스 의무 (앱 내 표기 필수).
               web profile/page.tsx:198-201 문구 그대로. */}
-          <Text style={styles.attribution}>
-            This product uses TMDB and the TMDB APIs but is not endorsed,
-            certified, or otherwise approved by TMDB.
-          </Text>
+          <View style={styles.attribution}>
+            <Pressable
+              onPress={() => openLink('https://www.themoviedb.org')}
+              accessibilityRole="link"
+              accessibilityLabel="TMDB 웹사이트 열기"
+              hitSlop={{ top: 17, bottom: 17, left: 8, right: 8 }}
+              style={styles.attributionLogo}
+            >
+              <TmdbLogo height={10} />
+            </Pressable>
+            <Text style={styles.attributionText}>
+              This product uses TMDB and the TMDB APIs but is not endorsed,
+              certified, or otherwise approved by TMDB.
+            </Text>
+            <Text style={styles.attributionText}>OTT 제공처 정보: JustWatch</Text>
+          </View>
         </View>
       </ScrollView>
 
@@ -1060,12 +1073,19 @@ const styles = StyleSheet.create({
   repickHint: { color: colors.textMeta, fontSize: 12 },
   // TMDB attribution — web profile/page.tsx:198 의 mt-4 pt-3 border-t 정합.
   attribution: {
-    color: colors.textMeta,
-    fontSize: 11,
-    lineHeight: 16,
     marginTop: spacing.md,
     paddingTop: spacing.sm + 4,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+    gap: spacing.xs,
+  },
+  attributionLogo: {
+    alignSelf: 'flex-start',
+    marginBottom: 2,
+  },
+  attributionText: {
+    color: colors.textMeta,
+    fontSize: 11,
+    lineHeight: 16,
   },
 });
