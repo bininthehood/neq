@@ -31,7 +31,7 @@ vi.mock('../supabase', () => ({
 }));
 vi.mock('../env', () => ({ env: { SUPABASE_URL: 'x', SUPABASE_ANON_KEY: 'y', API_BASE_URL: 'http://t' } }));
 
-const { syncAll, wipeCloudData } = await import('../sync');
+const { pushToServer, syncAll, wipeCloudData } = await import('../sync');
 const { loadPool } = await import('../taste-pool-store');
 
 const pool = (updatedAt: number) => ({ s: [1, 0, 0, 0, 0, 0], n: [2, 0, 0, 0, 0, 0], updatedAt });
@@ -63,11 +63,26 @@ describe('취향 풀 서버 사본 (profiles.taste_pool)', () => {
     expect(tasteWrite()?.taste_pool?.neq_taste_pool).toEqual(pool(200));
   });
 
-  it('기기 풀이 더 새것이면 서버 사본으로 덮지 않는다', async () => {
+  it('기기 풀이 더 새것이면 서버 사본으로 덮지 않는다 (첫 확인 뒤)', async () => {
+    await AsyncStorage.setItem('neq_taste_pulled', '1');
     await AsyncStorage.setItem('neq_taste_pool', JSON.stringify(pool(300)));
     server.taste = { neq_taste_pool: pool(200) };
     await syncAll();
     expect((await loadPool()).updatedAt).toBe(300);
+  });
+
+  it('재설치 첫 확인 — 복원 전에 생긴 씨앗 풀보다 서버 사본이 이긴다', async () => {
+    await AsyncStorage.setItem('neq_taste_pool', JSON.stringify(pool(300)));
+    server.taste = { neq_taste_pool: pool(200) };
+    await syncAll();
+    expect((await loadPool()).updatedAt).toBe(200);
+  });
+
+  it('이 설치에서 서버 사본을 확인하기 전(복원 전)에는 올리지 않는다', async () => {
+    server.taste = { neq_taste_pool: pool(200) };
+    await AsyncStorage.setItem('neq_taste_pool', JSON.stringify(pool(300))); // 재설치 직후 씨앗만 든 풀
+    await pushToServer();
+    expect(tasteWrite()).toBeUndefined();
   });
 
   it('모든 데이터 초기화 — 서버 칸을 비운다', async () => {

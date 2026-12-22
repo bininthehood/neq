@@ -18,6 +18,9 @@ import type { AccountPrefs, SavedItem, WatchReport } from './types';
 import { exportTaste, importTaste } from './taste-pool-store';
 
 const LAST_SYNC_KEY = 'neq_last_sync';
+// 이 설치에서 서버 취향 풀 사본을 한 번이라도 확인했는지 — 그 전엔 올리지 않는다.
+// 재설치 직후 복원(pull) 전에 백그라운드 push 나 '3편 고르기' 씨앗이 서버 사본을 덮는 것을 막는다.
+const TASTE_PULLED_KEY = 'neq_taste_pulled';
 // '모든 데이터 초기화'의 서버 삭제가 아직 안 끝났다는 표시. 남아 있는 동안 pull/push 를 막고
 // 다음 동기화 때 삭제부터 다시 시도한다 (pull 이 지운 데이터를 되살리는 것 방지).
 const WIPE_PENDING_KEY = 'neq_cloud_wipe_pending';
@@ -213,7 +216,7 @@ export async function pushToServer(): Promise<{ success: boolean; pushed: number
     // 취향 풀 서버 사본(taste_pool, 2026-12-22 제임스 결정) — 따로 올린다: 칸이 아직 없는 DB(마이그레이션 전)에서도
     // account_prefs 동기화가 같이 실패하지 않게. 풀이 비어 있으면 안 올린다(재설치 직후 서버 사본 덮어쓰기 방지).
     {
-      const taste = await exportTaste();
+      const taste = (await AsyncStorage.getItem(TASTE_PULLED_KEY)) ? await exportTaste() : null;
       if (taste) {
         const { error } = await supabase.from('profiles').update({ taste_pool: taste }).eq('id', profileId);
         if (!isMissingColumn(error) && reportSyncError('profiles', 'update_taste', error)) failed = true;
@@ -347,7 +350,11 @@ export async function pullFromServer(): Promise<{ success: boolean; pulled: numb
     {
       const { data, error } = await supabase.from('profiles').select('taste_pool').eq('id', profileId).single();
       if (!isMissingColumn(error) && reportSyncError('profiles', 'select_taste', error)) failed = true;
-      else if (!(await isWipePending()) && (await importTaste((data as { taste_pool?: unknown } | null)?.taste_pool))) pulled += 1;
+      else if (!error && !(await isWipePending())) {
+        const firstPull = !(await AsyncStorage.getItem(TASTE_PULLED_KEY));
+        if (await importTaste((data as { taste_pool?: unknown } | null)?.taste_pool, firstPull)) pulled += 1;
+        await AsyncStorage.setItem(TASTE_PULLED_KEY, '1');
+      }
     }
 
     if (__DEV__) console.log(`[sync] pulled ${pulled} items from server`);

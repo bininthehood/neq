@@ -1486,7 +1486,11 @@ export default function DiscoverScreen() {
     const finalize = (items: RelatedWork[]) => {
       if (controller.signal.aborted) return;
       const keep = themeItems ? 1 : 0;
-      void fetchVibes(items.filter((w) => w.mediaType === 'movie').map((w) => w.id)).then(() => {
+      // 결 조회가 늦어도 큐 시작을 붙잡지 않게 1.5초까지만 기다린다(못 받은 작품은 점수 없음 = 원래 순서).
+      void Promise.race([
+        fetchVibes(items.filter((w) => w.mediaType === 'movie').map((w) => w.id)),
+        new Promise((r) => setTimeout(r, 1500)),
+      ]).then(() => {
         if (controller.signal.aborted) return;
         const states = tastePool.statesRef.current;
         mixQueueRef.current = [

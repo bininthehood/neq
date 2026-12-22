@@ -130,13 +130,17 @@ export async function exportTaste(): Promise<Record<string, unknown> | null> {
   return pool?.updatedAt ? out : null;
 }
 
-/** 서버 사본이 기기 풀보다 새것이면 기기에 덮는다(재설치 복원). 덮었으면 true. */
-export function importTaste(backup: unknown): Promise<boolean> {
+/**
+ * 서버 사본이 기기 풀보다 새것이면 기기에 덮는다. 덮었으면 true.
+ * firstPull = 이 설치에서 처음 확인 — 재설치 복원이라 새것 비교 없이 서버 사본이 이긴다(복원 전 '3편 고르기' 씨앗보다 쌓인 기록이 귀하다).
+ */
+export function importTaste(backup: unknown, firstPull = false): Promise<boolean> {
   return serial(async () => {
     if (!backup || typeof backup !== 'object') return false;
     const b = backup as Record<string, unknown>;
     const remote = b[POOL_KEY] as TastePool | undefined;
-    if (!remote || !Array.isArray(remote.s) || remote.s.length !== 6 || !(remote.updatedAt > (await loadPool()).updatedAt)) return false;
+    if (!remote || !Array.isArray(remote.s) || remote.s.length !== 6) return false;
+    if (!firstPull && !(remote.updatedAt > (await loadPool()).updatedAt)) return false;
     for (const k of TASTE_POOL_KEYS) if (b[k] !== undefined) await AsyncStorage.setItem(k, JSON.stringify(b[k]));
     return true;
   });
