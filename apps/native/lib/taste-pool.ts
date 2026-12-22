@@ -7,7 +7,7 @@
  * 신호 무게: 탭 답 > 저장 > 거름(반대쪽) > 오래 머묾.
  * 받은 덱 재정렬은 팀드래프트 인터리빙 — 원래 순서 팀과 풀 순서 팀이 번갈아 뽑아, 같은 사람 안에서 두 순서를 비교한다.
  */
-import { VIBE_AXES, type Vibe } from '@neq/core';
+import { koreanParticle, VIBE_AXES, type Vibe } from '@neq/core';
 
 export const AXES = 6;
 export const HALF_LIFE_DAYS = 21;
@@ -159,4 +159,38 @@ export function poolSummary(states: AxisState[]): string | undefined {
   const axes = strongAxes(states);
   if (axes.length === 0) return undefined;
   return `끌리는 결(저장·답 기반): ${axes.map((a) => `${a.pos > 0 ? VIBE_AXES[a.axis].high : VIBE_AXES[a.axis].low} 쪽`).join(', ')}`;
+}
+
+export interface PoolQuote {
+  axis: number;
+  source: 'answer' | 'save';
+  text: string;
+}
+
+/**
+ * 제안 이유 인용 (항목 258 E) — 사용자가 한 행동을 그대로 인용하고 이 작품의 결을 붙인다.
+ * 확신 있는 축(strongAxes)이 이 작품에서도 같은 쪽으로 뚜렷할 때만. 답이 있으면 답을, 없으면 같은 결로 저장한 작품을 인용.
+ * 인용할 근거가 없거나 확신이 낮으면 null (지어내지 않는다).
+ */
+export function quoteFor(
+  states: AxisState[],
+  vibe: Vibe,
+  saves: { title: string; vibe: Vibe; picked?: boolean }[],
+  answers: { axis: number; target: number }[],
+): PoolQuote | null {
+  for (const { axis, pos } of strongAxes(states)) {
+    const side = Math.sign(pos);
+    if ((vibe.c[axis] ?? 0) < 2 || Math.sign(vibe.v[axis]) !== side) continue;
+    const feel = VIBE_AXES[axis][side < 0 ? 'low' : 'high'];
+    if (answers.some((a) => a.axis === axis && Math.sign(a.target) === side)) {
+      return { axis, source: 'answer', text: `'${feel}' 쪽이라고 답했죠\n이 작품도 그래요` };
+    }
+    const save = saves.find((x) => (x.vibe.c[axis] ?? 0) >= 2 && Math.sign(x.vibe.v[axis]) === side);
+    if (save) {
+      // picked = 첫 실행 '3편 고르기'로 고른 작품
+      const did = save.picked ? '골랐죠' : '저장했죠';
+      return { axis, source: 'save', text: `「${save.title}」${koreanParticle(save.title, '을/를')} ${did}\n${feel} 결이에요` };
+    }
+  }
+  return null;
 }

@@ -1705,6 +1705,9 @@ export default function DiscoverScreen() {
       ...tastePool.poolProps(currentRec),
     });
     setCardsSeen((n) => n + 1);
+    // 항목 258 E — 이유 인용이 붙은 카드가 보였을 때 (3편 고르기 이유가 있으면 그쪽이 보이므로 제외)
+    const quote = inMix || pickReasons.get(currentRec.tmdbId) ? null : tastePool.quote(currentRec);
+    if (quote) track('pool_reason_shown', { tmdb_id: currentRec.tmdbId, axis: quote.axis, source: quote.source });
     // 온보딩 A안 — 설치 후 첫 카드 순간 1회 (A안 신규만, 기존 사용자의 "첫 카드"는 이미 지났다)
     const rec = currentRec;
     const source = inMix ? 'mix_deck' : 'discover_stack';
@@ -2137,6 +2140,7 @@ export default function DiscoverScreen() {
                     frame={frame}
                     stretchSV={stretchSV}
                     pickReason={inMix ? null : pickReasons.get(rec.tmdbId) || null}
+                    poolReason={inMix ? null : (tastePool.quote(rec)?.text ?? null)}
                     onInfoHeight={hintsLeft ? onInfoHeight : undefined}
                     revealX={revealXSV}
                   />
