@@ -10,7 +10,7 @@
  *   - 비입력 (idle):  최근 검색어 / 추천 (현재는 hint 텍스트 — 별도 트랙)
  *   - 로딩 (loading): <NeqSpinner size="md" />
  *   - 결과 0 (empty): <Illust name="noResults" /> + "다른 키워드를 시도해보세요"
- *   - 에러 (error):   <Illust name="error" /> + <Button>다시 시도</Button> + toast
+ *   - 에러 (error):   <Illust name="error" /> + 이유 + <Button>다시 시도</Button>
  *   - 정상 (ok):      카테고리 그룹 카로셀
  *
  * 디바운싱 200ms — 빠른 입력 시 이전 fetch는 AbortController 로 취소.
@@ -52,8 +52,10 @@ import type {
 import { useToast } from "@neq/design";
 import {
   resolveSearchUiState,
+  fetchGroupedSearch,
   buildCategoryGroups,
   SEARCH_DEBOUNCE_MS,
+  type SearchFailure,
   type SearchUiState,
   type SearchUiInput,
   type CategoryGroup,
@@ -121,7 +123,7 @@ export default function SearchSheet({
   const [query, setQuery] = useState("");
   const [data, setData] = useState<GroupedSearchResponse | null>(null);
   const [isFetching, setIsFetching] = useState(false);
-  const [hasError, setHasError] = useState(false);
+  const [failure, setFailure] = useState<SearchFailure | null>(null);
 
   const [selectedWork, setSelectedWork] = useState<SearchResult | null>(null);
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
@@ -153,55 +155,44 @@ export default function SearchSheet({
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const cancelSearch = useCallback(() => {
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    abortRef.current?.abort();
+    abortRef.current = null; // 취소한 요청을 '실패'로 처리하지 않게
+  }, []);
+
   // 본 리뉴얼 fetch — grouped=1 으로 호출. AbortController 로 빠른 입력 시 이전 fetch 취소.
   const search = useCallback(async (q: string) => {
     if (q.trim().length < 1) {
       setData(null);
-      setHasError(false);
+      setFailure(null);
       setIsFetching(false);
       return;
     }
-    // 이전 in-flight 취소
-    if (abortRef.current) {
-      abortRef.current.abort();
-    }
+    cancelSearch();
     const controller = new AbortController();
     abortRef.current = controller;
 
     setIsFetching(true);
-    setHasError(false);
+    setFailure(null);
 
-    try {
-      const res = await fetch(
-        `/api/search?q=${encodeURIComponent(q)}&grouped=1`,
-        { signal: controller.signal },
-      );
-      if (!res.ok) {
-        throw new Error(`search failed (${res.status})`);
-      }
-      const body = (await res.json()) as GroupedSearchResponse;
-      // 응답 직전에 새 controller 가 갈아탄 경우 — 이 응답은 stale, 무시
-      if (controller.signal.aborted) return;
-      setData(body);
-      setIsFetching(false);
-      // D10b — 결과가 있을 때만 recent 에 기록 (0건 검색 / 오타 노이즈 제외)
-      const total =
-        (body.works?.length ?? 0) +
-        (body.directors?.length ?? 0) +
-        (body.actors?.length ?? 0);
-      if (shouldAutoRecordRecentOnFetch({ totalResults: total })) {
-        addRecentSearch(q);
-        setRecents(getRecentSearches());
-      }
-    } catch (err) {
-      if (controller.signal.aborted) return; // 정상 취소
-      if (err instanceof DOMException && err.name === "AbortError") return;
-      setHasError(true);
-      setData(null);
-      setIsFetching(false);
-      toast.error("검색 중 문제가 생겼어요");
+    const res = await fetchGroupedSearch("", q, controller);
+    if (abortRef.current !== controller) return; // 새 입력·닫기로 버린 요청
+    setData(res.data);
+    setFailure(res.failure);
+    setIsFetching(false);
+    if (res.failure) {
+      track("search_failed", res.failure);
+      return;
     }
-  }, [toast]);
+    // D10b — 결과가 있을 때만 recent 에 기록 (0건 검색 / 오타 노이즈 제외)
+    const { works, directors, actors } = res.data;
+    const total = works.length + directors.length + actors.length;
+    if (shouldAutoRecordRecentOnFetch({ totalResults: total })) {
+      addRecentSearch(q);
+      setRecents(getRecentSearches());
+    }
+  }, [cancelSearch]);
 
   const handleInput = (value: string) => {
     setQuery(value);
@@ -213,16 +204,16 @@ export default function SearchSheet({
     setSelectedPerson(null);
     setPersonWorks([]);
 
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    cancelSearch();
+    setFailure(null);
+    setData(null);
 
     if (value.trim().length === 0) {
       // 즉시 idle 처리 — 디바운스 대기 X
-      if (abortRef.current) abortRef.current.abort();
-      setData(null);
       setIsFetching(false);
-      setHasError(false);
       return;
     }
+    setIsFetching(true); // 디바운스 동안 '겹치는 게 없어요'가 비치지 않게
     debounceTimerRef.current = setTimeout(() => {
       void search(value);
     }, SEARCH_DEBOUNCE_MS);
@@ -231,11 +222,10 @@ export default function SearchSheet({
   // unmount 정리
   useEffect(() => {
     return () => {
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-      if (abortRef.current) abortRef.current.abort();
+      cancelSearch();
       voiceHandleRef.current?.stop();
     };
-  }, []);
+  }, [cancelSearch]);
 
   // 위임 J #3 — initialQuery 가 들어오면 sheet 가 보일 때 자동 검색 트리거.
   // initialQuery 변경 또는 show=true 전이 시 발동. 빈 문자열은 무시.
@@ -266,19 +256,18 @@ export default function SearchSheet({
 
   useEffect(() => {
     if (show) return;
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    if (abortRef.current) abortRef.current.abort();
+    cancelSearch();
     setQuery("");
     setData(null);
     setIsFetching(false);
-    setHasError(false);
+    setFailure(null);
     setSelectedWork(null);
     setProviders([]);
     setDetailRec(null);
     setSelectedPerson(null);
     setPersonWorks([]);
     setPersonWorksError(false);
-  }, [show]);
+  }, [show, cancelSearch]);
 
   // D10b — sheet open 시 idle 컨텐츠 (recents / trending / voice 지원) 준비
   useEffect(() => {
@@ -353,6 +342,11 @@ export default function SearchSheet({
         lang: "ko-KR",
         onResult: (transcript, isFinal) => {
           // interim 은 input 에 표시, final 일 때 검색 트리거
+          // 이전 검색의 0건·오류가 새로 말한 검색어 옆에 남지 않게
+          cancelSearch();
+          setData(null);
+          setFailure(null);
+          setIsFetching(false);
           setQuery(transcript);
           if (isFinal) {
             const trimmed = transcript.trim();
@@ -590,7 +584,7 @@ export default function SearchSheet({
   const uiState = resolveSearchUiState({
     query,
     isFetching,
-    hasError,
+    hasError: failure !== null,
     data,
   });
 
@@ -685,7 +679,7 @@ export default function SearchSheet({
 
           {uiState === "loading" && <LoadingState />}
 
-          {uiState === "error" && <ErrorState onRetry={handleRetry} />}
+          {uiState === "error" && <ErrorState reason={failure?.reason} onRetry={handleRetry} />}
 
           {uiState === "empty" && <EmptyState query={query} />}
 

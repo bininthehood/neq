@@ -14,6 +14,7 @@
 import { track } from "@/lib/analytics";
 import { type RecentSearch } from "@/lib/recent-searches";
 import { Illust, Button, NeqSpinner } from "@neq/design";
+import { searchFailureHint, type SearchFailure } from "@neq/core";
 
 // idle 상태에서 호출되는 trending API 응답 (apps/web/src/app/api/trending/route.ts)
 export interface TrendingItem {
@@ -270,22 +271,22 @@ export function LoadingState() {
   );
 }
 
-export function ErrorState({ onRetry }: { onRetry: () => void }) {
+export function ErrorState({ reason, onRetry }: { reason?: SearchFailure["reason"]; onRetry: () => void }) {
   return (
-    <div className="flex flex-col items-center justify-center px-8 py-12 gap-4 text-center">
+    <div role="alert" className="flex flex-col items-center justify-center px-8 py-12 gap-4 text-center">
       <Illust
         name="error"
         style="editorial"
         size="lg"
         aria-label="검색 오류"
       />
-      <p
-        className="text-sm"
-        style={{ color: "var(--text-secondary)" }}
-      >
-        검색 중 문제가 생겼어요
-      </p>
-      <Button variant="secondary" size="md" onClick={onRetry}>
+      <div>
+        <p className="text-[15px] font-semibold">검색이 안 됐어요</p>
+        <p className="text-sm mt-1.5" style={{ color: "var(--text-secondary)" }}>
+          {searchFailureHint(reason)}
+        </p>
+      </div>
+      <Button variant="secondary" size="md" className="min-h-[44px]" onClick={onRetry}>
         다시 시도
       </Button>
     </div>
@@ -303,7 +304,7 @@ export function EmptyState({ query }: { query: string }) {
         aria-label="검색 결과 없음"
       />
       <div>
-        <p className="font-display text-lg">
+        <p className="text-[15px] font-semibold">
           &quot;{query.trim()}&quot;와 겹치는 게 없어요
         </p>
         <p

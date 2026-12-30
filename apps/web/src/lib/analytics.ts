@@ -136,6 +136,8 @@ export type NekoEvent =
   | "filter_bar_toggled"
   // 검색
   | "search_opened"
+  // 검색 시트 실패 (결과 0건과 구분). props: reason(http_error|network_error|timeout), status(http_error 만). 검색어는 싣지 않는다.
+  | "search_failed"
   | "search_item_selected"
   | "search_item_saved"
   | "search_ott_clicked"

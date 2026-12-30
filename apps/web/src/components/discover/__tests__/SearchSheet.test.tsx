@@ -93,13 +93,13 @@ describe("resolveSearchUiState", () => {
     ).toBe("error");
   });
 
-  it("data 가 null + 비-fetch + 비-error 면 empty", () => {
+  it("data 가 null + 비-fetch + 비-error 면 idle (아직 응답 없음 ≠ 0건)", () => {
     expect(
       resolveSearchUiState({
         ...baseInput,
         query: "박찬욱",
       }),
-    ).toBe("empty");
+    ).toBe("idle");
   });
 
   it("data 의 모든 그룹이 0건이면 empty", () => {

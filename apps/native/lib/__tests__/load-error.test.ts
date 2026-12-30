@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { searchFailureHint } from '@neq/core';
 import { loadErrorMessage } from '../load-error';
 
 describe('loadErrorMessage', () => {
@@ -15,4 +16,8 @@ describe('loadErrorMessage', () => {
     expect(loadErrorMessage('추천 요청 실패 (503) {"error":"x"}')).toBe('잠시 후 다시 시도해 주세요');
     expect(loadErrorMessage(undefined)).toBe('잠시 후 다시 시도해 주세요');
   });
+});
+
+it.each(['timeout', 'network_error', 'http_error'] as const)('검색 실패 코드 %s 는 웹과 같은 문구', (reason) => {
+  expect(loadErrorMessage(reason)).toBe(searchFailureHint(reason));
 });

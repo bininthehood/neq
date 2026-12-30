@@ -34,15 +34,16 @@ export interface SearchUiInput {
  *   1. query 비어있으면 → idle
  *   2. fetch 진행 중이면 → loading
  *   3. 에러 발생했으면 → error
- *   4. data 가 null (아직 응답 X) 또는 모든 그룹 0건 → empty
- *   5. 그 외 → ok
+ *   4. data 가 null (아직 응답 X — 음성 입력 중 등) → idle. 0건이라고 단정하지 않는다
+ *   5. 모든 그룹 0건 → empty
+ *   6. 그 외 → ok
  */
 export function resolveSearchUiState(input: SearchUiInput): SearchUiState {
   const trimmed = input.query.trim();
   if (trimmed.length === 0) return "idle";
   if (input.isFetching) return "loading";
   if (input.hasError) return "error";
-  if (!input.data) return "empty";
+  if (!input.data) return "idle";
   const total =
     input.data.works.length +
     input.data.directors.length +
@@ -86,29 +87,38 @@ export function buildCategoryGroups(
 export const SEARCH_DEBOUNCE_MS = 200;
 
 // ─────────────────────────────────────────────────────
-// 온보딩 작품 검색 요청
+// 검색 요청 (온보딩·검색 시트 공용)
 // ─────────────────────────────────────────────────────
 
 /** 응답이 이만큼 안 오면 실패로 본다 — 무한 로딩 방지. */
 export const TITLE_SEARCH_LIMIT_MS = 8000;
 
-export type TitleSearchFailure =
+export type SearchFailure =
   | { reason: "http_error"; status: number }
   | { reason: "network_error" | "timeout" };
 
-export type TitleSearchResult<T> =
-  | { items: T[]; failure: null }
-  | { items: null; failure: TitleSearchFailure };
+/** 웹 실패 화면의 둘째 줄. 네이티브는 lib/load-error 가 같은 문구를 낸다. */
+export function searchFailureHint(reason: SearchFailure["reason"] | undefined): string {
+  return reason === "network_error" || reason === "timeout"
+    ? "인터넷 연결을 확인하고 다시 시도해 주세요"
+    : "잠시 후 다시 시도해 주세요";
+}
+
+export type SearchOutcome<T> =
+  | { data: T; failure: null }
+  | { data: null; failure: SearchFailure };
 
 /**
  * `/api/search` 호출 — 실패와 '결과 0건'을 구분해 돌려준다 (던지지 않음).
  * 새 입력으로 취소한 요청도 실패로 나오므로, 호출자는 자기 controller 가 최신인지 먼저 본다.
  */
-export async function fetchTitleSearch<T>(
+async function requestSearch<T>(
   baseUrl: string,
   query: string,
+  suffix: string,
+  isValid: (body: unknown) => boolean,
   controller: AbortController,
-): Promise<TitleSearchResult<T>> {
+): Promise<SearchOutcome<T>> {
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;
@@ -116,14 +126,33 @@ export async function fetchTitleSearch<T>(
   }, TITLE_SEARCH_LIMIT_MS);
   try {
     // encodeURIComponent 는 반쪽 이모지에서 던진다 — try 안에 둔다
-    const res = await fetch(`${baseUrl}/api/search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
-    if (!res.ok) return { items: null, failure: { reason: "http_error", status: res.status } };
-    const data: unknown = await res.json();
-    if (!Array.isArray(data)) throw new Error("unexpected search response");
-    return { items: data as T[], failure: null };
+    const res = await fetch(`${baseUrl}/api/search?q=${encodeURIComponent(query)}${suffix}`, { signal: controller.signal });
+    if (!res.ok) return { data: null, failure: { reason: "http_error", status: res.status } };
+    const body: unknown = await res.json();
+    if (!isValid(body)) throw new Error("unexpected search response");
+    return { data: body as T, failure: null };
   } catch {
-    return { items: null, failure: { reason: timedOut ? "timeout" : "network_error" } };
+    return { data: null, failure: { reason: timedOut ? "timeout" : "network_error" } };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** 온보딩 — 작품 배열. */
+export function fetchTitleSearch<T>(baseUrl: string, query: string, controller: AbortController) {
+  return requestSearch<T[]>(baseUrl, query, "", Array.isArray, controller);
+}
+
+/** 검색 시트 — 작품·감독·배우 묶음. */
+export function fetchGroupedSearch(baseUrl: string, query: string, controller: AbortController) {
+  return requestSearch<GroupedSearchResponse>(
+    baseUrl,
+    query,
+    "&grouped=1",
+    (body) => {
+      const b = body as Partial<GroupedSearchResponse> | null;
+      return Array.isArray(b?.works) && Array.isArray(b?.directors) && Array.isArray(b?.actors);
+    },
+    controller,
+  );
 }

@@ -27,6 +27,12 @@ function toPersonResult(p: TMDBPersonRaw): PersonResult {
   };
 }
 
+function searchFailed(err: unknown) {
+  // 메시지만 — 요청 URL 에는 api_key 가 들어 있다
+  console.error("[search]", err instanceof Error ? err.message : "unknown");
+  return NextResponse.json({ error: "search_failed" }, { status: 502 });
+}
+
 export async function GET(req: NextRequest) {
   const query = req.nextUrl.searchParams.get("q");
   const grouped = req.nextUrl.searchParams.get("grouped") === "1";
@@ -45,9 +51,7 @@ export async function GET(req: NextRequest) {
     try {
       results = await searchMulti(query);
     } catch (err) {
-      // 메시지만 — 요청 URL 에는 api_key 가 들어 있다
-      console.error("[search]", err instanceof Error ? err.message : "unknown");
-      return NextResponse.json({ error: "search_failed" }, { status: 502 });
+      return searchFailed(err);
     }
     return NextResponse.json(
       results.map((r) => ({
@@ -62,7 +66,13 @@ export async function GET(req: NextRequest) {
   }
 
   // grouped=1: works + directors + actors 분리 응답
-  const { works: workResults, persons } = await searchMultiGrouped(query);
+  let found;
+  try {
+    found = await searchMultiGrouped(query);
+  } catch (err) {
+    return searchFailed(err);
+  }
+  const { works: workResults, persons } = found;
 
   const works = workResults.map((r) => ({
     id: r.id,
