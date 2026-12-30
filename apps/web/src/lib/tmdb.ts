@@ -141,8 +141,11 @@ function normalizeMatchTitle(s: string): string {
 
 export async function searchMulti(query: string): Promise<TMDBResult[]> {
   const res = await fetch(
-    `${BASE}/search/multi?api_key=${API_KEY}&query=${encodeURIComponent(query)}&language=ko-KR`
+    `${BASE}/search/multi?api_key=${API_KEY}&query=${encodeURIComponent(query)}&language=ko-KR`,
+    { signal: AbortSignal.timeout(6000) } // 앱의 검색 제한 8초보다 먼저 끊어 502 로 알린다
   );
+  // 빈 결과로 바꾸면 앱이 '찾는 작품이 없어요'로 잘못 안내한다 — 라우트가 502 로 돌려준다
+  if (!res.ok) throw new Error(`TMDB search failed (${res.status})`);
   const data = await res.json();
   return (data.results ?? [])
     .filter((r: TMDBResult & { media_type?: string }) => r.media_type === "movie" || r.media_type === "tv")
