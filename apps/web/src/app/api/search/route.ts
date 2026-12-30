@@ -41,7 +41,14 @@ export async function GET(req: NextRequest) {
 
   if (!grouped) {
     // V1 응답 (회귀 0): 기존 호출자 영향 X
-    const results = await searchMulti(query);
+    let results;
+    try {
+      results = await searchMulti(query);
+    } catch (err) {
+      // 메시지만 — 요청 URL 에는 api_key 가 들어 있다
+      console.error("[search]", err instanceof Error ? err.message : "unknown");
+      return NextResponse.json({ error: "search_failed" }, { status: 502 });
+    }
     return NextResponse.json(
       results.map((r) => ({
         id: r.id,

@@ -55,6 +55,14 @@ afterEach(() => {
 });
 
 describe("GET /api/search — V1 회귀", () => {
+  it("TMDB 오류·네트워크 예외는 빈 배열이 아니라 502", async () => {
+    const { GET } = await import("../route");
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 429, json: async () => ({}) } as unknown as Response);
+    expect((await GET(makeReq("q=x"))).status).toBe(502);
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
+    expect((await GET(makeReq("q=x"))).status).toBe(502);
+  });
+
   it("grouped 미지정: V1 배열 응답 (movie/tv 만)", async () => {
     fetchMock.mockResolvedValueOnce(
       buildTmdbResponse([

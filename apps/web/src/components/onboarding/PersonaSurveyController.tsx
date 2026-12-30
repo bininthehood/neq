@@ -405,6 +405,7 @@ export default function PersonaSurveyController({
         <TasteSurveyFavoritesPicker
           onNext={handleFavoritesNext}
           onSkip={handleFavoritesSkip}
+          isOnboarding={!!embedded}
         />
       )}
 

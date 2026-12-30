@@ -84,3 +84,46 @@ export function buildCategoryGroups(
 
 /** 디바운스 ms — UI/테스트 모두 동일 상수 사용. */
 export const SEARCH_DEBOUNCE_MS = 200;
+
+// ─────────────────────────────────────────────────────
+// 온보딩 작품 검색 요청
+// ─────────────────────────────────────────────────────
+
+/** 응답이 이만큼 안 오면 실패로 본다 — 무한 로딩 방지. */
+export const TITLE_SEARCH_LIMIT_MS = 8000;
+
+export type TitleSearchFailure =
+  | { reason: "http_error"; status: number }
+  | { reason: "network_error" | "timeout" };
+
+export type TitleSearchResult<T> =
+  | { items: T[]; failure: null }
+  | { items: null; failure: TitleSearchFailure };
+
+/**
+ * `/api/search` 호출 — 실패와 '결과 0건'을 구분해 돌려준다 (던지지 않음).
+ * 새 입력으로 취소한 요청도 실패로 나오므로, 호출자는 자기 controller 가 최신인지 먼저 본다.
+ */
+export async function fetchTitleSearch<T>(
+  baseUrl: string,
+  query: string,
+  controller: AbortController,
+): Promise<TitleSearchResult<T>> {
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, TITLE_SEARCH_LIMIT_MS);
+  try {
+    // encodeURIComponent 는 반쪽 이모지에서 던진다 — try 안에 둔다
+    const res = await fetch(`${baseUrl}/api/search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
+    if (!res.ok) return { items: null, failure: { reason: "http_error", status: res.status } };
+    const data: unknown = await res.json();
+    if (!Array.isArray(data)) throw new Error("unexpected search response");
+    return { items: data as T[], failure: null };
+  } catch {
+    return { items: null, failure: { reason: timedOut ? "timeout" : "network_error" } };
+  } finally {
+    clearTimeout(timer);
+  }
+}

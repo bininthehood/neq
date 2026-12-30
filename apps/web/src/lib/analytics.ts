@@ -86,6 +86,9 @@ export type NekoEvent =
   // 온보딩
   | "onboarding_started"
   | "onboarding_favorite_added"
+  // 온보딩 작품 검색 실패 (결과 0건과 구분). props: reason(http_error|network_error|timeout), status(http_error 만).
+  // 첫 온보딩만 — 취향 다시 설정·프로필 재설문·저장 뒤 취향 제안에서는 쏘지 않는다.
+  | "onboarding_search_failed"
   | "onboarding_completed"
   // Onboarding V2 (D4a, 5단계 라우팅): 단계 진입/완료 추적
   | "onboarding_step_viewed"

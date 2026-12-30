@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { IconCheck } from "@/components/Icons";
-import { FALLBACK_FAVORITES } from "@neq/core";
+import { IconCheck, IconRefresh } from "@/components/Icons";
+import { FALLBACK_FAVORITES, fetchTitleSearch, type TitleSearchFailure } from "@neq/core";
+import { Button } from "@neq/design";
+import { track } from "@/lib/analytics";
 
 /**
  * Persona v2 — 작품 swipe step (design doc step 5).
@@ -28,6 +30,8 @@ export interface FavoritePickItem {
 interface Props {
   onNext: (items: FavoritePickItem[]) => void;
   onSkip: () => void;
+  /** 온보딩 안에서 열렸을 때만 true — 프로필 재설문이 onboarding_* 지표에 섞이지 않게. */
+  isOnboarding?: boolean;
 }
 
 const MINI_FALLBACK: FavoritePickItem[] = FALLBACK_FAVORITES.slice(0, 8);
@@ -35,12 +39,14 @@ const MINI_FALLBACK: FavoritePickItem[] = FALLBACK_FAVORITES.slice(0, 8);
 const MAX_SELECT = 5;
 const RECOMMENDED_SELECT = 3;
 
-export default function TasteSurveyFavoritesPicker({ onNext, onSkip }: Props) {
+export default function TasteSurveyFavoritesPicker({ onNext, onSkip, isOnboarding = false }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<FavoritePickItem[]>([]);
   const [selected, setSelected] = useState<FavoritePickItem[]>([]);
   const [suggestions, setSuggestions] = useState<FavoritePickItem[]>(MINI_FALLBACK);
   const [searching, setSearching] = useState(false);
+  const [failure, setFailure] = useState<TitleSearchFailure | null>(null);
+  const searchAbortRef = useRef<AbortController | null>(null);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -62,23 +68,34 @@ export default function TasteSurveyFavoritesPicker({ onNext, onSkip }: Props) {
     return () => { cancelled = true; };
   }, [fetchTrending]);
 
-  const runSearch = useCallback(async (q: string) => {
-    if (q.length < 1) { setResults([]); return; }
+  const runSearch = async (q: string) => {
+    const ac = new AbortController();
+    searchAbortRef.current = ac;
     setSearching(true);
-    try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
-      if (!res.ok) { setResults([]); setSearching(false); return; }
-      const data = await res.json();
-      setResults(Array.isArray(data) ? data : []);
-    } catch { setResults([]); }
+    setFailure(null);
+    const res = await fetchTitleSearch<FavoritePickItem>("", q, ac);
+    if (searchAbortRef.current !== ac) return; // 새 입력·화면 이탈로 버린 요청
+    setResults(res.items ?? []);
+    setFailure(res.failure);
+    if (res.failure && isOnboarding) track("onboarding_search_failed", res.failure);
     setSearching(false);
-  }, []);
+  };
+
+  const cancelSearch = () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
+  };
+  useEffect(() => cancelSearch, []);
 
   const handleInput = (value: string) => {
     setQuery(value);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (value.length < 1) { setResults([]); return; }
-    debounceRef.current = setTimeout(() => runSearch(value), 300);
+    cancelSearch();
+    setFailure(null);
+    setResults([]);
+    const hasQuery = value.trim().length > 0;
+    setSearching(hasQuery);
+    if (hasQuery) debounceRef.current = setTimeout(() => runSearch(value), 300);
   };
 
   const toggleSelect = (item: FavoritePickItem) => {
@@ -91,6 +108,7 @@ export default function TasteSurveyFavoritesPicker({ onNext, onSkip }: Props) {
 
   const reachedMin = selected.length >= RECOMMENDED_SELECT;
   const canNext = selected.length > 0; // 1개 이상이면 진행 가능
+  const showSearch = query.trim().length > 0;
 
   return (
     <div className="flex-1 flex flex-col">
@@ -147,7 +165,24 @@ export default function TasteSurveyFavoritesPicker({ onNext, onSkip }: Props) {
         {searching && (
           <div className="text-center py-4 text-sm" style={{ color: "var(--text-muted)" }}>검색 중...</div>
         )}
-        {query.length === 0 && results.length === 0 && (
+        {showSearch && !searching && failure && (
+          <div role="alert" className="flex flex-col items-center text-center py-8 max-w-[260px] mx-auto">
+            <IconRefresh size={48} color="var(--danger)" />
+            <p className="text-sm font-semibold mt-4" style={{ color: "var(--text-primary)" }}>검색이 안 됐어요</p>
+            <p className="text-sm mt-1 mb-4" style={{ color: "var(--text-secondary)" }}>
+              {failure.reason === "http_error"
+                ? "잠시 후 다시 시도해 주세요"
+                : "인터넷 연결을 확인하고 다시 시도해 주세요"}
+            </p>
+            <Button variant="secondary" size="md" className="min-h-[44px]" onClick={() => runSearch(query)}>
+              다시 시도
+            </Button>
+          </div>
+        )}
+        {showSearch && !searching && !failure && results.length === 0 && (
+          <p className="text-center py-8 text-sm" style={{ color: "var(--text-secondary)" }}>찾는 작품이 없어요</p>
+        )}
+        {!showSearch && (
           <div>
             <p className="text-xs mb-2" style={{ color: "var(--text-muted)" }}>이런 작품은 어때요?</p>
             <div className="grid grid-cols-2 gap-2" style={{ gridAutoRows: "auto" }}>

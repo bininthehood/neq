@@ -128,6 +128,9 @@ export type NekoEvent =
   | 'onboarding_grid_shown'
   | 'onboarding_grid_completed'
   | 'onboarding_grid_skipped'
+  // 2026-12-30 온보딩 작품 검색 실패 (결과 0건과 구분). props: reason(http_error|network_error|timeout), status(http_error 만).
+  // 첫 온보딩만 — 취향 다시 설정·프로필 재설문·저장 뒤 취향 제안에서는 쏘지 않는다.
+  | 'onboarding_search_failed'
   // 2026-12-21 프로필(·발견 제안) '취향 다시 설정' — 같은 그리드를 다시 연다. onboarding_* 와 섞이지 않게 별도 이름.
   // props: from('profile'|'discover') + completed: picked·seeded·removed·duration_ms / cancelled: selected_before_cancel·duration_ms
   | 'taste_repick_started'

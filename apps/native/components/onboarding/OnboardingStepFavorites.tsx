@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet, Keyboard, useWindowDimensions } from 'react-native';
 import { Text, TextInput, type TextInputHandle } from '../Text';
 import { Image } from 'expo-image';
+import { fetchTitleSearch } from '@neq/core';
 import { prefetchPosters } from '../../lib/image-prefetch';
 import { Button } from '../Button';
 import { IconClose, IconRefresh } from '../Icons';
 import ApertureBreathLoader from '../feedback/ApertureBreathLoader';
 import { env } from '../../lib/env';
 import { track } from '../../lib/analytics';
+import { loadErrorMessage } from '../../lib/load-error';
 import { interleaveGrid, GRID_SIZE, type PickItem } from '../../lib/onboarding';
 import { colors, spacing, radius, fontSizePx, fontsV2, MAX_FONT_SCALE } from '../../lib/tokens';
 
@@ -57,6 +59,8 @@ export default function OnboardingStepFavorites({ mode = 'onboarding', onDone, o
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PickItem[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null); // 실패 안내 문구 — null 이면 정상
+  const searchAbortRef = useRef<AbortController | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<TextInputHandle>(null);
 
@@ -102,26 +106,36 @@ export default function OnboardingStepFavorites({ mode = 'onboarding', onDone, o
     setAttempt((n) => n + 1);
   };
 
-  const search = useCallback(async (q: string) => {
-    if (q.trim().length < 1) {
-      setResults([]);
-      return;
-    }
+  const search = async (q: string) => {
+    const ac = new AbortController();
+    searchAbortRef.current = ac;
     setSearching(true);
-    try {
-      const res = await fetch(`${env.API_BASE_URL}/api/search?q=${encodeURIComponent(q)}`);
-      const data = res.ok ? await res.json() : [];
-      setResults(Array.isArray(data) ? (data as PickItem[]).filter((w) => w.posterUrl) : []);
-    } catch {
-      setResults([]);
+    setSearchError(null);
+    const { items, failure } = await fetchTitleSearch<PickItem>(env.API_BASE_URL, q, ac);
+    if (searchAbortRef.current !== ac) return; // 새 입력·화면 이탈로 버린 요청
+    setResults((items ?? []).filter((w) => w.posterUrl));
+    if (failure) {
+      setSearchError(loadErrorMessage(failure.reason));
+      if (!repick) track('onboarding_search_failed', failure);
     }
     setSearching(false);
-  }, []);
+  };
+
+  const cancelSearch = () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
+  };
+  useEffect(() => cancelSearch, []);
 
   const handleInput = (value: string) => {
     setQuery(value);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => search(value), 300);
+    cancelSearch();
+    setSearchError(null);
+    setResults([]);
+    const hasQuery = value.trim().length > 0;
+    setSearching(hasQuery); // 기다리는 300ms 에 '찾는 작품이 없어요'가 비치지 않게
+    if (hasQuery) debounceRef.current = setTimeout(() => search(value), 300);
   };
 
   const toggle = (item: PickItem) => {
@@ -132,12 +146,12 @@ export default function OnboardingStepFavorites({ mode = 'onboarding', onDone, o
       return;
     }
     if (selected.length >= MAX_PICKS) return;
-    if (!repick) track('onboarding_favorite_added', { total: selected.length + 1, tmdb_id: item.id, source: query ? 'search' : 'grid' });
+    if (!repick) track('onboarding_favorite_added', { total: selected.length + 1, tmdb_id: item.id, source: showSearch ? 'search' : 'grid' });
     setSelected([...selected, item]);
   };
 
   const elapsed = () => Date.now() - shownAtRef.current;
-  const showSearch = query.length > 0;
+  const showSearch = query.trim().length > 0;
   const list = showSearch ? results : grid;
   const ctaLabel =
     selected.length === 0 ? '재밌게 본 작품을 눌러 주세요' : `${selected.length}편으로 ${repick ? '다시 설정하기' : '시작하기'}`;
@@ -200,6 +214,13 @@ export default function OnboardingStepFavorites({ mode = 'onboarding', onDone, o
         {(loading && !showSearch) || searching ? (
           <View style={styles.loader}>
             <ApertureBreathLoader size={44} />
+          </View>
+        ) : showSearch && searchError ? (
+          <View style={styles.error} accessibilityLiveRegion="polite">
+            <IconRefresh size={48} color={colors.danger} />
+            <Text style={styles.errorTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>검색이 안 됐어요</Text>
+            <Text style={styles.errorHint} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>{searchError}</Text>
+            <Button label="다시 시도" onPress={() => search(query)} maxFontSizeMultiplier={MAX_FONT_SCALE.body} containerStyle={styles.errorCta} />
           </View>
         ) : list.length === 0 && showSearch ? (
           <Text style={styles.empty} maxFontSizeMultiplier={MAX_FONT_SCALE.body}>찾는 작품이 없어요</Text>
