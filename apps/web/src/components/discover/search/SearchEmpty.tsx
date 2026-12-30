@@ -293,8 +293,8 @@ export function ErrorState({ reason, onRetry }: { reason?: SearchFailure["reason
   );
 }
 
-export function EmptyState() {
-  // D7 / Round 3 v2 — SR-03 행동 가이드
+export function EmptyState({ query }: { query: string }) {
+  // D7 / Round 3 v2 — SR-02 "맞는" → "겹치는", SR-03 행동 가이드 추가
   return (
     <div className="flex flex-col items-center justify-center px-8 py-12 gap-4 text-center">
       <Illust
@@ -304,7 +304,9 @@ export function EmptyState() {
         aria-label="검색 결과 없음"
       />
       <div>
-        <p className="text-[15px] font-semibold">찾는 작품이 없어요</p>
+        <p className="text-[15px] font-semibold">
+          &quot;{query.trim()}&quot;와 겹치는 게 없어요
+        </p>
         <p
           className="text-sm mt-1.5 leading-relaxed"
           style={{ color: "var(--text-secondary)" }}

@@ -213,7 +213,7 @@ export default function SearchSheet({
       setIsFetching(false);
       return;
     }
-    setIsFetching(true); // 디바운스 동안 '찾는 작품이 없어요'가 비치지 않게
+    setIsFetching(true); // 디바운스 동안 '겹치는 게 없어요'가 비치지 않게
     debounceTimerRef.current = setTimeout(() => {
       void search(value);
     }, SEARCH_DEBOUNCE_MS);
@@ -681,7 +681,7 @@ export default function SearchSheet({
 
           {uiState === "error" && <ErrorState reason={failure?.reason} onRetry={handleRetry} />}
 
-          {uiState === "empty" && <EmptyState />}
+          {uiState === "empty" && <EmptyState query={query} />}
 
           {uiState === "ok" && data && (
             <SearchResults

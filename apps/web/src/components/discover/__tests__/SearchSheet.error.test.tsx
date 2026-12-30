@@ -37,20 +37,20 @@ const open = () =>
     </ToastProvider>,
   );
 
-it("502 는 오류 안내 + 다시 시도, 다시 불러 0건이면 '찾는 작품이 없어요'", async () => {
+it("502 는 오류 안내 + 다시 시도, 다시 불러 0건이면 '겹치는 게 없어요'", async () => {
   respond = async () => new Response("{}", { status: 502 });
   open();
   fireEvent.change(input(), { target: { value: "기생충" } });
-  expect(screen.queryByText("찾는 작품이 없어요")).toBeNull(); // 디바운스 중
+  expect(screen.queryByText(/겹치는 게 없어요/)).toBeNull(); // 디바운스 중
   await screen.findByText("검색이 안 됐어요");
-  expect(screen.queryByText("찾는 작품이 없어요")).toBeNull();
+  expect(screen.queryByText(/겹치는 게 없어요/)).toBeNull();
   expect(mockTrack.mock.calls.filter(([e]) => e === "search_failed")).toEqual([
     ["search_failed", { reason: "http_error", status: 502 }],
   ]);
 
   respond = async () => new Response(JSON.stringify(EMPTY));
   fireEvent.click(screen.getByText("다시 시도"));
-  await screen.findByText("찾는 작품이 없어요");
+  await screen.findByText('"기생충"와 겹치는 게 없어요');
   expect(screen.queryByText("검색이 안 됐어요")).toBeNull();
 });
 
@@ -67,16 +67,16 @@ it("새 입력으로 취소된 검색은 오류도 계측도 남기지 않는다
   fireEvent.change(input(), { target: { value: "올드보이" } });
   await new Promise((r) => setTimeout(r, 50));
   expect(screen.queryByText("검색이 안 됐어요")).toBeNull();
-  await screen.findByText("찾는 작품이 없어요");
+  await screen.findByText(/겹치는 게 없어요/);
   expect(mockTrack.mock.calls.some(([e]) => e === "search_failed")).toBe(false);
 });
 
-it("0건 뒤 음성으로 새로 말하는 동안에는 '찾는 작품이 없어요'를 지운다", async () => {
+it("0건 뒤 음성으로 새로 말하는 동안에는 '겹치는 게 없어요'를 지운다", async () => {
   respond = async () => new Response(JSON.stringify(EMPTY));
   open();
   fireEvent.click(screen.getByLabelText(/음성/));
   act(() => voice.onResult("기생충", true));
-  await screen.findByText("찾는 작품이 없어요");
+  await screen.findByText(/겹치는 게 없어요/);
   act(() => voice.onResult("올드", false));
-  expect(screen.queryByText("찾는 작품이 없어요")).toBeNull();
+  expect(screen.queryByText(/겹치는 게 없어요/)).toBeNull();
 });
