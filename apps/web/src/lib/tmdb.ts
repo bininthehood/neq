@@ -139,15 +139,20 @@ function normalizeMatchTitle(s: string): string {
   return s.toLowerCase().trim().replace(/\s+/g, " ");
 }
 
-export async function searchMulti(query: string): Promise<TMDBResult[]> {
+/** search/multi 원본 결과. TMDB 오류·6초 무응답은 던진다 — 빈 결과로 바꾸면 앱이 '찾는 작품이 없어요'로 잘못 안내한다 (라우트가 502 로 응답). */
+async function fetchSearchMulti(query: string) {
   const res = await fetch(
     `${BASE}/search/multi?api_key=${API_KEY}&query=${encodeURIComponent(query)}&language=ko-KR`,
-    { signal: AbortSignal.timeout(6000) } // 앱의 검색 제한 8초보다 먼저 끊어 502 로 알린다
+    { signal: AbortSignal.timeout(6000) } // 앱의 검색 제한 8초보다 먼저 끊는다
   );
-  // 빈 결과로 바꾸면 앱이 '찾는 작품이 없어요'로 잘못 안내한다 — 라우트가 502 로 돌려준다
   if (!res.ok) throw new Error(`TMDB search failed (${res.status})`);
   const data = await res.json();
-  return (data.results ?? [])
+  if (!Array.isArray(data.results)) throw new Error("TMDB search: no results field");
+  return data.results;
+}
+
+export async function searchMulti(query: string): Promise<TMDBResult[]> {
+  return (await fetchSearchMulti(query))
     .filter((r: TMDBResult & { media_type?: string }) => r.media_type === "movie" || r.media_type === "tv")
     .slice(0, 6)
     .map((r: TMDBResult) => ({
@@ -191,12 +196,7 @@ export interface TMDBMultiGroupedRaw {
  * 추가 API 호출 0 — known_for / known_for_department / profile_path 모두 search/multi 응답에 포함.
  */
 export async function searchMultiGrouped(query: string): Promise<TMDBMultiGroupedRaw> {
-  const res = await fetch(
-    `${BASE}/search/multi?api_key=${API_KEY}&query=${encodeURIComponent(query)}&language=ko-KR`
-  );
-  if (!res.ok) return { works: [], persons: [] };
-  const data = await res.json();
-  const all: Array<TMDBResult & { media_type?: string } | TMDBPersonRaw> = data.results ?? [];
+  const all: Array<TMDBResult & { media_type?: string } | TMDBPersonRaw> = await fetchSearchMulti(query);
 
   const works = all
     .filter((r): r is TMDBResult & { media_type?: string } =>

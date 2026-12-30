@@ -111,9 +111,9 @@ export default function OnboardingStepFavorites({ mode = 'onboarding', onDone, o
     searchAbortRef.current = ac;
     setSearching(true);
     setSearchError(null);
-    const { items, failure } = await fetchTitleSearch<PickItem>(env.API_BASE_URL, q, ac);
+    const { data, failure } = await fetchTitleSearch<PickItem>(env.API_BASE_URL, q, ac);
     if (searchAbortRef.current !== ac) return; // 새 입력·화면 이탈로 버린 요청
-    setResults((items ?? []).filter((w) => w.posterUrl));
+    setResults((data ?? []).filter((w) => w.posterUrl));
     if (failure) {
       setSearchError(loadErrorMessage(failure.reason));
       if (!repick) track('onboarding_search_failed', failure);

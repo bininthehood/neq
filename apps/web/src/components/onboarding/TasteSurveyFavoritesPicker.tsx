@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { IconCheck, IconRefresh } from "@/components/Icons";
-import { FALLBACK_FAVORITES, fetchTitleSearch, type TitleSearchFailure } from "@neq/core";
+import { FALLBACK_FAVORITES, fetchTitleSearch, searchFailureHint, type SearchFailure } from "@neq/core";
 import { Button } from "@neq/design";
 import { track } from "@/lib/analytics";
 
@@ -45,7 +45,7 @@ export default function TasteSurveyFavoritesPicker({ onNext, onSkip, isOnboardin
   const [selected, setSelected] = useState<FavoritePickItem[]>([]);
   const [suggestions, setSuggestions] = useState<FavoritePickItem[]>(MINI_FALLBACK);
   const [searching, setSearching] = useState(false);
-  const [failure, setFailure] = useState<TitleSearchFailure | null>(null);
+  const [failure, setFailure] = useState<SearchFailure | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -75,7 +75,7 @@ export default function TasteSurveyFavoritesPicker({ onNext, onSkip, isOnboardin
     setFailure(null);
     const res = await fetchTitleSearch<FavoritePickItem>("", q, ac);
     if (searchAbortRef.current !== ac) return; // 새 입력·화면 이탈로 버린 요청
-    setResults(res.items ?? []);
+    setResults(res.data ?? []);
     setFailure(res.failure);
     if (res.failure && isOnboarding) track("onboarding_search_failed", res.failure);
     setSearching(false);
@@ -170,9 +170,7 @@ export default function TasteSurveyFavoritesPicker({ onNext, onSkip, isOnboardin
             <IconRefresh size={48} color="var(--danger)" />
             <p className="text-sm font-semibold mt-4" style={{ color: "var(--text-primary)" }}>검색이 안 됐어요</p>
             <p className="text-sm mt-1 mb-4" style={{ color: "var(--text-secondary)" }}>
-              {failure.reason === "http_error"
-                ? "잠시 후 다시 시도해 주세요"
-                : "인터넷 연결을 확인하고 다시 시도해 주세요"}
+              {searchFailureHint(failure.reason)}
             </p>
             <Button variant="secondary" size="md" className="min-h-[44px]" onClick={() => runSearch(query)}>
               다시 시도

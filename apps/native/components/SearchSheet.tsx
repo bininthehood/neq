@@ -50,9 +50,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import {
   resolveSearchUiState,
+  fetchGroupedSearch,
   buildCategoryGroups,
   SEARCH_DEBOUNCE_MS,
   type CategoryGroup,
+  type SearchFailure,
 } from '@neq/core';
 import type {
   GroupedSearchResponse,
@@ -62,6 +64,7 @@ import type {
 } from '../lib/types';
 import { env } from '../lib/env';
 import { track } from '../lib/analytics';
+import { loadErrorMessage } from '../lib/load-error';
 import {
   addRecentSearch,
   getRecentSearches,
@@ -128,7 +131,7 @@ export default function SearchSheet({
   const [query, setQuery] = useState('');
   const [data, setData] = useState<GroupedSearchResponse | null>(null);
   const [isFetching, setIsFetching] = useState(false);
-  const [hasError, setHasError] = useState(false);
+  const [failure, setFailure] = useState<SearchFailure | null>(null);
   // 2026-05-20 — PWA 정합. 인물 카드 클릭 시 person-works 표시 (필모그래피).
   // selectedPersonId 가 매칭되는 PeopleCarousel 항목 아래에 inline 카로셀 노출.
   const [selectedPersonId, setSelectedPersonId] = useState<number | null>(null);
@@ -154,49 +157,35 @@ export default function SearchSheet({
   // ─────────────────────────────────────────────────────
   // grouped fetch — AbortController 로 빠른 입력 시 이전 fetch 취소.
   // ─────────────────────────────────────────────────────
+  const cancelSearch = useCallback(() => {
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    abortRef.current?.abort();
+    abortRef.current = null; // 취소한 요청을 '실패'로 처리하지 않게
+  }, []);
+
   const search = useCallback(async (q: string) => {
     if (q.trim().length < 1) {
       setData(null);
-      setHasError(false);
+      setFailure(null);
       setIsFetching(false);
       return;
     }
-    if (abortRef.current) abortRef.current.abort();
+    cancelSearch();
     const controller = new AbortController();
     abortRef.current = controller;
 
     setIsFetching(true);
-    setHasError(false);
+    setFailure(null);
 
-    try {
-      const res = await fetch(
-        `${env.API_BASE_URL}/api/search?q=${encodeURIComponent(q)}&grouped=1`,
-        { signal: controller.signal },
-      );
-      if (!res.ok) throw new Error(`search failed (${res.status})`);
-      const body = (await res.json()) as GroupedSearchResponse;
-      if (controller.signal.aborted) return;
-      setData(body);
-      setIsFetching(false);
-      // 2026-05-29 — recent 기록은 명시 의도 (submit 또는 결과 클릭) 시점에만 (PWA
-      // 정책과 의도적 차이). 디바운싱 중간 키스트로크가 누적 저장되는 회귀 차단.
-    } catch (err) {
-      if (controller.signal.aborted) return;
-      // RN fetch 에서 AbortError 는 DOMException 이 아니라 일반 Error 로 올 수 있음.
-      // 어떤 형태든 controller 가 abort 됐으면 stale 응답이므로 무시.
-      const msg = err instanceof Error ? err.message : '';
-      if (
-        msg.includes('aborted') ||
-        msg.includes('Abort') ||
-        (err as { name?: string })?.name === 'AbortError'
-      ) {
-        return;
-      }
-      setHasError(true);
-      setData(null);
-      setIsFetching(false);
-    }
-  }, []);
+    const res = await fetchGroupedSearch(env.API_BASE_URL, q, controller);
+    if (abortRef.current !== controller) return; // 새 입력·닫기로 버린 요청
+    // 2026-05-29 — recent 기록은 명시 의도 (submit 또는 결과 클릭) 시점에만 (PWA
+    // 정책과 의도적 차이). 디바운싱 중간 키스트로크가 누적 저장되는 회귀 차단.
+    setData(res.data);
+    setFailure(res.failure);
+    if (res.failure) track('search_failed', res.failure);
+    setIsFetching(false);
+  }, [cancelSearch]);
 
   // ─────────────────────────────────────────────────────
   // 입력 핸들러 — 디바운싱 200ms (web 과 동일 상수)
@@ -204,29 +193,24 @@ export default function SearchSheet({
   const handleInput = useCallback(
     (value: string) => {
       setQuery(value);
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      cancelSearch();
+      setFailure(null);
+      setData(null);
 
       if (value.trim().length === 0) {
-        if (abortRef.current) abortRef.current.abort();
-        setData(null);
         setIsFetching(false);
-        setHasError(false);
         return;
       }
+      setIsFetching(true); // 디바운스 동안 '찾는 작품이 없어요'가 비치지 않게
       debounceTimerRef.current = setTimeout(() => {
         void search(value);
       }, SEARCH_DEBOUNCE_MS);
     },
-    [search],
+    [search, cancelSearch],
   );
 
   // unmount 정리
-  useEffect(() => {
-    return () => {
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-      if (abortRef.current) abortRef.current.abort();
-    };
-  }, []);
+  useEffect(() => cancelSearch, [cancelSearch]);
 
   // 2026-05-29 — sheet open 시 idle 컨텐츠 (Recent / Trending) 준비 (PWA D10b 정합).
   useEffect(() => {
@@ -271,20 +255,19 @@ export default function SearchSheet({
       translateY.value = withTiming(SHEET_MAX_HEIGHT, { duration: 280 });
       // 2026-05-20 — preserveStateOnClose 면 query/data 유지 (DetailSheet → 복귀 흐름).
       // in-flight fetch 는 어느 경우든 취소 (안 끝난 요청 stale 응답 방지).
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-      if (abortRef.current) abortRef.current.abort();
+      cancelSearch();
+      setIsFetching(false); // 취소했으니 다시 열 때 로딩에 갇히지 않게
       if (!preserveStateOnClose) {
         setQuery('');
         setData(null);
-        setIsFetching(false);
-        setHasError(false);
+        setFailure(null);
         // 인물 선택 상태도 같이 정리.
         setSelectedPersonId(null);
         setPersonWorks([]);
         setPersonWorksError(false);
       }
     }
-  }, [visible, translateY, preserveStateOnClose]);
+  }, [visible, translateY, preserveStateOnClose, cancelSearch]);
 
   // 2026-05-29 — recent 기록 헬퍼. 현재 query 가 의미 있을 때만 add + UI 갱신.
   // 호출 시점 — onSubmitEditing (return 키) / 결과 클릭 (작품 / 인물).
@@ -354,10 +337,10 @@ export default function SearchSheet({
   // (web SearchSheet 의 initialQuery effect 와 동등.)
   useEffect(() => {
     if (!visible) return;
-    if (!initialQuery || initialQuery.trim().length === 0) return;
-    const q = initialQuery.trim();
+    // 닫을 때 취소된 검색이면(검색어만 남고 답이 없음) 다시 열 때 이어서 찾는다.
+    const q = initialQuery?.trim() || (data || failure ? '' : query.trim());
+    if (!q) return;
     setQuery(q);
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     void search(q);
     // visible / initialQuery 변경 시에만 — search 는 stable callback.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -415,7 +398,7 @@ export default function SearchSheet({
     if (query.trim().length > 0) void search(query);
   };
 
-  const uiState = resolveSearchUiState({ query, isFetching, hasError, data });
+  const uiState = resolveSearchUiState({ query, isFetching, hasError: failure !== null, data });
   const groups: CategoryGroup[] = data ? buildCategoryGroups(data) : [];
 
   return (
@@ -530,14 +513,15 @@ export default function SearchSheet({
               )}
 
               {uiState === 'error' && (
-                <View style={styles.statusWrap}>
+                <View style={styles.statusWrap} accessibilityLiveRegion="polite">
                   <Illust
                     name="error"
                     style="editorial"
                     size="lg"
                     accessibilityLabel="검색 오류"
                   />
-                  <Text style={styles.statusBody}>검색 중 문제가 생겼어요</Text>
+                  <Text style={styles.emptyTitle}>검색이 안 됐어요</Text>
+                  <Text style={styles.emptyHint}>{loadErrorMessage(failure?.reason)}</Text>
                   <JellyPressable
                     onPress={handleRetry}
                     accessibilityRole="button"
@@ -560,9 +544,7 @@ export default function SearchSheet({
                     size="lg"
                     accessibilityLabel="검색 결과 없음"
                   />
-                  <Text style={styles.emptyTitle}>
-                    &ldquo;{query.trim()}&rdquo;에 맞는 게 없어요
-                  </Text>
+                  <Text style={styles.emptyTitle}>찾는 작품이 없어요</Text>
                   <Text style={styles.emptyHint}>
                     다른 키워드를 시도해보세요
                   </Text>
@@ -1200,15 +1182,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
-  statusBody: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    textAlign: 'center',
-  },
   emptyTitle: {
     color: colors.textPrimary,
-    fontSize: 18,
-    fontFamily: fontsV2.title,
+    fontSize: 15,
+    fontFamily: fontsV2.bodySemi,
     textAlign: 'center',
   },
   emptyHint: {
@@ -1221,6 +1198,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm + 2,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: 999,
     backgroundColor: colors.surface,
   },
